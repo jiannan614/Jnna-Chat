@@ -1,0 +1,214 @@
+# Jnna 架构说明
+
+**适用版本：1.1.0（`uk.jnna.chat`）**
+本文描述**当前代码**的结构与所有权边界，不描述上游 Agora 的智能体平台。上游遗留的架构说明已随
+`docs/` 与相关模块契约一并清理；需要追溯上游设计时请查阅上游仓库。
+
+---
+
+## 1. 系统形态
+
+单模块 Android 应用，`:app`。没有多模块拆分，没有注解处理器之外的代码生成，没有第三方 DI 框架。
+
+| 关注点 | 选型 |
+|---|---|
+| UI | Jetpack Compose + Material 3，单 Activity（`MainActivity`） |
+| 状态 | `StateFlow` + Compose `collectAsState()`，单向数据流 |
+| 持久化 | Room（版本 37）、DataStore Preferences、应用私有文件 |
+| 网络 | OkHttp + kotlinx.serialization，SSE 流式解析 |
+| DI | 手动容器 `di/AppContainer.kt`，通过 `AgoraApplication.container` 暴露 |
+| 并发 | kotlinx.coroutines，结构化作用域 + 单会话命令邮箱 |
+
+只有远端 API 提供商：DeepSeek 内置、3 家精选国产预设（千问/豆包/混元）、Ollama（本机 HTTP 端点）与用户自建的
+OpenAI 兼容端点。0.5.0 移除了本机 llama.cpp 推理；0.6.0 起 Ollama 仅作为 OpenAI 兼容端点接入
+（`VendorFlavor.GENERIC`，只发标准请求体），应用本体仍不含任何本地推理与原生代码。
+
+请求层有两条投影路径，二者互斥：
+
+- **厂商风味**（`api/DomesticRequestAdapter.kt`）：预设创建的提供商持久化 `VendorFlavor`，按厂商文档
+  把思考/联网开关写成私有字段。
+- **兼容模式**（`DomesticRequestAdapter.applyCompatibilityMode`）：`VendorFlavor.GENERIC` 只发标准
+  OpenAI 字段（`reasoning_effort`、`web_search_options`），不按域名或模型名推测厂商方言。
+  `ThinkingDialect.NONE` 连 `reasoning_effort` 也不发（Ollama 预设即如此）。
+
+联网搜索的**路由**由端点协议决定，而不是模型名：`VendorFlavor.webSearchTransport` 声明
+`CHAT_TOOLS`（tools 内托管工具）、`CHAT_BODY`（请求体顶层开关）、`RESPONSES_API`（只有 Responses
+支持，开启时该次生成切到 `/v1/responses`，如 MiniMax）或 `CLIENT_SIDE`（需客户端自行搜索，未实现）。
+可用性判断、请求构建与工具声明都读这一个属性；新增厂商时改这里，不要在调用点写
+`modelId.contains(...)`。
+
+返回方向有两条来源通道：DeepSeek 的 `delta.annotations`（带字符偏移，可内联锚点）与
+`api/openai/VendorSearchCitations.kt` 的容错读取（Qwen `search_info`、Hunyuan `search_results`、
+GLM `web_search` 等，只取带 http(s) URL 的条目，无偏移则只进来源条）。思考内容依次读
+`reasoning_content` → `reasoning` → `reasoning_details[].text`。
+
+## 2. 源码布局
+
+```
+uk.jnna.chat
+├── AgoraApplication.kt      进程入口：容器构建、数据库门、延迟初始化
+├── DatabaseStartupGate.kt   数据库生命周期的唯一串行化点
+├── MainActivity.kt          单 Activity，承载 Compose 树与窗口配置
+├── api/                     提供商协议层
+│   ├── LlmProvider.kt       Provider 接口与 StreamEvent 定义
+│   ├── openai/              OpenAI 兼容实现：BaseOpenAiProvider、DeepSeekProvider、CustomOpenAiProvider
+│   └── util/tokens/bpe/     o200k 分词表解析（云端上下文估算）
+├── data/                    Room 实体与 DAO、设置、导入导出、备份、内置提示词、厂商预设（云 + 本机）
+├── viewmodel/              会话运行时：邮箱、生成管线、上下文、Compact、分支、标题生成
+├── ui/
+│   ├── chat/               会话列表、消息项、输入框（bottombar/）、侧边栏、覆盖层
+│   ├── settings/           设置页与各分类子页
+│   ├── onboarding/         引导流程（含 Compose 绘制的首屏动画）
+│   ├── theme/              配色、字体、玻璃/背景效果
+│   ├── common/             跨页面复用组件（思考卡片、粒子滑块等）
+│   └── motion/             动效策略（LocalAgoraMotionPolicy）
+├── diagnostics/            本地诊断事件缓冲与脱敏
+├── service/                前台生成服务、自动备份 Worker、维护债务 Worker
+└── util/                   加密、语言、日志、启动打点、权限提示
+```
+
+## 3. 启动路径
+
+启动是**显式排序**的，顺序写在 `AgoraApplication` 里，任何新增初始化都必须问一句「首帧真的需要它吗」。
+
+1. `Application.attachBaseContext` → `AppLanguageCache` 读 SharedPreferences 镜像（**不读 DataStore**，
+   不 `runBlocking`）。
+2. `Application.onCreate` → 构建 `AppContainer`（只装配对象，不做 I/O），随后**第一个** `launch` 就是
+   `DatabaseStartupGate`。
+3. `MainActivity.onCreate` 同步调用 `enableEdgeToEdge()`、请求最高刷新率、关闭导航栏对比度；这些是窗口属性，
+   晚调会在 splash 仍可见时触发整屏重排。
+4. 数据库门 `Ready` → `setContent`，splash 放行。
+
+**开屏不画 logo**：`Theme.JnnaChat.Starting` 的 `windowSplashScreenAnimatedIcon` 指向空白矢量
+（`splash_blank.xml`），`windowSplashScreenAnimationDuration = 0`。闪屏只保留背景色，避免图标动画
+把「交接给首帧」拖成一段 logo 停留；桌面图标不受影响。闪屏停留时长由
+`setKeepOnScreenCondition { !startupReady }` 决定，真正的成本是数据库门，不是图标。
+5. 门就绪 **之后** 才允许：诊断事件回放、o200k 词表解析、首装默认值写入。
+   它们跑在 `jnna-startup-idle` 单线程（`Thread.MIN_PRIORITY`）或 IO 调度器上。
+
+`util/StartupTrace` 用 `Process.getStartUptimeMillis()` 打点，logcat tag `JnnaStartup`，依次输出
+`applicationCreate / dbInspectEnd / dbOpenEnd / activityCreate / dbReady / firstFrame`。
+冷启动时间只在这里测量，不依赖外部秒表。
+
+**输入法**：启动时**不**自动聚焦输入框。焦点只跟随点击，因此键盘不会与 splash 交接或权限弹窗抢焦点。
+`ChatComposerSurface` 使用 `WindowInsets.navigationBars.union(WindowInsets.ime)` 单次内边距；
+`ChatApp` 里的 IME inset 经 `derivedStateOf` + 16dp 量化，键盘动画期间的重组次数从十余次降到一两次。
+
+## 4. 会话状态所有权
+
+- **Room 是唯一持久真相。** 消息、消息树、分支选择、生成 Run、队列、附件都在数据库里。
+- **单会话命令邮箱**：`ConversationCommandMailbox` 是进程内唯一的转换权威。所有会改变会话图的意图
+  （发送、编辑、重生成、切换分支、Stop、删除）都作为命令进入邮箱，串行执行。
+- **每次生成有独立 Run 身份**：`BoundRunGenerationLauncher` 在启动外部 Provider 工作**之前**绑定
+  durable Run；异步结果只在 conversation/owner/Run/pass 全部匹配时被接受，过期结果一律丢弃。
+- **流式覆盖层不是第二个图**：`ConversationGenerationMirror` 持有内存中的增量文本与思考片段，
+  `StreamingCheckpointWriter` 周期性落盘；终态由 `GenerationTerminalSettlementController` 与
+  `GenerationRunFinalizationExecutor` 一次性结算，覆盖层随后释放。
+- **分支**：`ConversationBranchPath` 解析当前可见路径，`ConversationBranchMutationService` 负责
+  追加/替换/删除分支节点。编辑与重生成都表现为在树上新建节点，不原地改写既有消息。
+- **超长上下文**：`ContextCompactor` 生成 Compact 胶囊；压缩摘要作为消息参与投影，而不是替换历史。
+
+## 5. 生成管线
+
+```
+用户发送
+  → ConversationCommandMailbox（串行化、准入）
+  → SendAcceptance / AcceptedInputGraphWriter（写入用户消息与 Run）
+  → GenerationRequestBuilder（取设置快照：模型、思考档位、联网开关、上下文预算）
+  → GenerationApiPathBuilder（组装消息路径、系统提示、工具声明、思考方言）
+  → ProviderPassRunner → LlmProvider.stream(...)
+  → StreamEvent（TextChunk / ThoughtChunk / CitationUpdate / UsageUpdate / Error）
+  → GenerationOutputAccumulator + ConversationGenerationMirror（UI 投影 + 检查点）
+  → GenerationFinalizer → GenerationCompletionEffectsExecutor（落库、通知、标题、滚动）
+```
+
+要点：
+
+- **请求侧按当前设置实时解析**思考档位与联网开关，UI 改动不会回写进已发送的请求。
+- **系统提示**由 `effectiveSystemPrompt` + 内置默认提示词拼成；只有在声明服务端搜索工具时才追加
+  `DEEPSEEK_SERVER_TOOL_NOTICE`，告诉模型「搜索由服务端执行，你没有客户端函数」。
+- **历史清洗**：重放 assistant 消息前，`ServerToolMarkup.strip` 会移除模型自行写出的工具调用语法
+  （DSML 方言），避免模型在下一轮复读自己的伪调用。
+- **取消与 Stop**：`GenerationStopAdapter` 与 `StreamScope` 保证取消信号先到流、再到持久化；
+  终态写入是幂等的，重复回调不会产生第二条 Run。
+
+## 6. 上下文与分词
+
+- 云端模型优先使用提供商返回的 usage；缺失时用 o200k 词表估算，词表解析被移出启动关键路径。
+- `ConversationContextProjector` 按预算裁剪历史，保留系统提示、最近轮次与 Compact 摘要。
+- 附件图片按 `ImageProcessor` 压缩后以 data URL 或文件引用进入请求，超出预算时先丢弃最旧的图片。
+- `PersistedThinkingBoundaryRecovery` 处理「思考块在落盘时被截断」的历史数据，保证重开会话时结构完整。
+
+## 7. 提供商层
+
+两种入口，同一个 `LlmProvider` 接口：
+
+| 入口 | 实现 | 说明 |
+|---|---|---|
+| DeepSeek | `DeepSeekProvider` | 内置，默认 `https://api.deepseek.com`；唯一支持服务端联网搜索的提供商 |
+| 国产预设 | `CustomOpenAiProvider` | 3 家精选国产预设（`data/DomesticProviders.kt`）选中即创建底层 custom 记录（baseUrl + OpenAI 协议 + 思考方言）；0.6.0 起恢复自建任意端点入口，走兼容模式（`VendorFlavor.GENERIC`，只发标准 OpenAI 字段） |
+
+**注册表**：`viewmodel/ProviderRegistry.kt` 持有内置提供商实例；custom 提供商按持久化记录动态构造，
+记录来源于国产预设与用户自建的兼容模式端点。`Constants` 中的 `PROVIDER_LOCAL` / `PROVIDER_OLLAMA`
+仅作为历史会话 modelId 的遗留标识保留，不再注册为可用提供商。
+
+**思考方言**（`ThinkingDialectResolver`）：`thinking_object`、`enable_thinking`、`reasoning_effort`、`none`。
+档位（关/低/中/高/极高）先按模型 `supportedEfforts` 裁剪，再映射为方言参数；模型只支持开关时退化为布尔。
+
+**服务端联网**：`GenerationApiPathBuilder.resolveTools()` 只在「提供商是 DeepSeek 或端点/模型名含 deepseek」
+且「模型名含 flash」时返回 `[{"type":"deepseek_web_search"}]`。`ChatCitationEvents` 把响应
+`delta.annotations` 里的 `url_citation` 转成 `StreamEvent.CitationUpdate`，由消息层渲染来源列表。
+
+## 8. 持久化与数据
+
+- Room 版本 **37**。上游 `MIGRATION_36_37` 清空了语义索引与自动化表；`tasks` / `loops` / `embeddings`
+  表结构保留以维持迁移链，本分支不再读写。
+- 会话列表查询使用窄投影（`ChatDao` 显式列名），启动只加载列表所需字段；`lastUpdated` 用于侧边栏日期分组。
+- 设置存 DataStore；语言另有一份 SharedPreferences 镜像供 `attachBaseContext` 同步读取。
+- 导出格式为 `.agora`（ZIP + JSON + 媒体），沿用上游 `agora_export_version`；
+  `NativeBackupArchive` / `NativeBackupV5Writer` 负责写入，`DataImporter` 负责读取与降级。
+- 自动备份由 `AutoBackupWorker` 周期执行，按份数清理。
+
+## 9. UI 层
+
+- `ChatApp` 是会话页的根：消息列表 + 输入框 + 侧边栏 + 覆盖层。输入框不再是可展开的全屏模式，
+  高度上限为窗口的 1/3，超出后在框内滚动。
+- `ui/theme/GlassDesign.kt` 提供 `AppearanceEffects`、`Modifier.glassSurface(shape, weight, tint, fallbackColor)`
+  与 `AmbientOrSolidBackground`。玻璃关闭时一律回退为实色，保证低端设备可用。
+- 消息渲染：`MessageList` 计算可见路径与第 4 条回复的免责提示，`MessageItem` 组合思考块、正文、引用、
+  操作行；Markdown 渲染资产按消息记忆化。
+- 动效：`LocalAgoraMotionPolicy` 统一控制空间过渡与连续动画，系统「移除动画」时自动降级。
+- 设置页：`SettingsScaffold`（标题垂直渐变 + 玻璃分组）+ 分类子页；宽屏走 `SettingsTwoPane` 双栏。
+
+## 10. 构建与验证
+
+- `./gradlew :app:assembleFdroidRelease` 产出 release APK；`:app:compileFdroidReleaseKotlin` 可单独做编译检查。
+- `verifyKotlinFileSize`：手写 Kotlin 单文件上限 **800 行**，超限按职责拆分（基线见 `config/kotlin-source-size-baseline.txt`）。
+- 单元测试覆盖状态机、分支、导入导出、请求组装、源码合约（如启动路径无阻塞调用）。
+- CI：`.github/workflows/build.yml` 先跑 `build-logic` 与 `:app` 单测，再构建 F-Droid release；
+  `v*` 标签触发 Release 附件上传。
+
+## 11. 架构不变量
+
+以下约束仍然有效，修改代码时必须同时满足：
+
+1. Room 是持久真相；流式覆盖层与 UI 投影都不是第二份状态。
+2. 一个会话在同一进程内只有一个转换权威（命令邮箱），至多一个持久 Run。
+3. 每次发送/生成获得新身份；终态工作永不重开。
+4. 异步结果只在 conversation / owner / Run / pass / effect 身份完全匹配时接受。
+5. 建立同一条不变量的检查与写入属于同一个事务或同一个串行决策点。
+6. 纯策略保持纯：UI 分组、上下文装配、状态迁移、Provider 执行、持久化各自独立。
+7. 遇到过期身份、图漂移、不安全的旧状态、缺失/环状祖先、部分事务结果时**失败关闭**，不做猜测性修复。
+8. 用户数据优先：不丢失、不重复、不乱序、不扩大删除范围、不静默覆盖消息与附件。
+9. 锁只保护有界决策，不跨网络、Provider、JNI 或长时间挂起持有。
+10. 不为单个功能新建并行的生成、队列、Stop、结算、上下文或分支管线。
+
+## 12. 遗留代码说明
+
+上游的若干结构被保留但已不参与主流程，修改时不要误以为它们仍然生效：
+
+- `StreamEvent.ToolCallUpdate`、`GenerationToolOverlay`、`StreamingTextToolCallParser`：
+  工具层移除后仍留在协议解析里，用于容错（某些兼容端点会发送工具字段），不作为执行入口。
+- `automation/ConversationExecutionCoordinator`：名字带 automation，实际只负责普通生成的串行化。
+- `TaskEntity` / `LoopEntity` / `EmbeddingEntity`：仅为迁移链保留，无读写方。
+- `.agora` 归档中的 `loops` 字段：导入时按 `LoopPolicy` 钳制后丢弃。

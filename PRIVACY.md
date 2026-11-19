@@ -1,0 +1,93 @@
+# 隐私说明
+
+**适用版本：Jnna 1.1.0（`uk.jnna.chat`）**
+**最后更新：2026-11-19**
+
+Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**、不运营账号系统或分析后端：
+你的 API Key 与对话数据仅保存在本地设备，并直接发送至你选择的模型厂商；应用不会把你的对话发送给本项目，也没有任何自动上报通道。
+
+---
+
+## 1. 数据存在哪里
+
+以下数据全部保存在应用私有目录（Room 数据库、DataStore、文件目录）内，卸载或清除应用数据即删除：
+
+- 会话、消息树、分支选择、生成记录与队列
+- 附件（图片、文件、相机拍摄）及其缩略图
+- 系统提示词、自定义提供商配置、模型参数
+- 设置项、界面偏好、聊天背景图、自定义字体
+
+**API Key 与密钥类设置**使用 AES-256-GCM 信封加密，密钥由 Android Keystore 持有。若设备不支持或加解密失败，
+应用会退回明文保存以保证功能可用——此时数据保护依赖设备自身的存储加密与锁屏，请自行评估。
+
+## 2. 什么会离开设备
+
+只有你主动使用的功能才会产生网络请求，且目的地由你配置：
+
+| 场景 | 目的地 | 内容 |
+|---|---|---|
+| 发送消息 | 你选择的云提供商（默认 DeepSeek、国产预设厂商），或你自己添加的 OpenAI 兼容端点、Ollama 服务（本机或局域网） | 对话上下文、附件、系统提示词、模型参数 |
+| 开启联网搜索 | 同上（DeepSeek），搜索由**服务端**执行 | 由模型生成的搜索词；返回结果与引用一并回到对话 |
+| 语音转写 | 你配置的转写端点 | 你选择的音频 |
+| 标题生成 | 你配置的提供商 | 首条消息内容 |
+
+本项目不代理、不记录、不缓存这些请求。第三方端点各自的隐私政策与数据保留策略由其运营方决定。
+若你把 Base URL 指向自建服务或 Ollama，这些请求只在你与该地址之间传输；本机 Ollama 的数据仍会离开应用进程，
+是否落盘、保留多久由该服务的配置决定。
+
+**本应用不包含**：崩溃上报、使用统计、评分提交、启动时检查更新、广告 SDK、任何形式的遥测。
+上游版本中的 `newoether.space/api/rating` 与 `/crash` 调用已全部移除。
+
+## 3. 诊断信息
+
+「设置 → 开发者 → 诊断捕获」会在**本机**记录最近若干条协议事件（请求元数据、流式事件、错误），
+用于排查联网或解析问题。这些记录：
+
+- 只写入应用私有目录，不会自动上传；
+- API Key 等敏感字段在写入前被脱敏；
+- 只有你在该页面手动导出/分享时才会离开设备。
+
+关闭开发者模式或清除该页面数据即可删除。
+
+## 4. 备份与导出
+
+`.agora` 归档是一个 ZIP。若你在导出时勾选「包含密钥」，这些值在归档内是**明文**；请像对待密码一样保管导出的文件。
+自动备份写入你选择的目录（通常是应用外部文件目录），保留份数由设置决定。
+
+导入 ChatGPT / Claude 的对话记录只读取你选择的文件，不联网校验。
+
+## 5. 权限
+
+| 权限 | 用途 |
+|---|---|
+| `INTERNET` | 访问你配置的模型端点 |
+| `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` | 生成过程中保持前台服务，避免被系统回收 |
+| `POST_NOTIFICATIONS` | 生成完成与进行中的通知（仅询问一次） |
+| `VIBRATE` / `WAKE_LOCK` | 完成提醒、长生成期间保持唤醒 |
+| `CAMERA` | 仅在你在输入框选择拍照时使用 |
+| `WRITE_EXTERNAL_STORAGE`（≤ Android 9） | 导出归档到公共目录 |
+
+应用不申请通讯录、定位、通话状态、后台读取剪贴板等权限。
+
+## 6. 儿童与变更
+
+本应用不面向 13 岁以下儿童。本说明随版本更新，重大变更会写入 [CHANGELOG.md](CHANGELOG.md)。
+
+## 7. 联系
+
+问题请开在本仓库的 Issue；本项目不提供邮件或表单收集通道。
+
+---
+
+## English summary
+
+Jnna is a BYOK client. The maintainers run no relay, no accounts and no analytics backend.
+Conversations, attachments, prompts, settings, models and backups stay in app-private storage;
+API keys use AES-256-GCM with an Android Keystore-held key (plaintext fallback if the keystore
+fails). Data leaves the device only through features you invoke, and only to the endpoints you
+configure: the selected model provider, the transcription endpoint, the title-generation provider,
+and model download URLs. DeepSeek web search is executed server-side by DeepSeek. There is no crash
+reporting, telemetry, rating submission, update check or ad SDK. Local diagnostics are stored on
+device, redacted, and leave only if you export them. `.agora` archives may contain plaintext keys
+if you opt in. Permissions: internet, foreground service, notifications, vibrate, wake lock,
+camera, and legacy external storage for exports on Android 9 and below.

@@ -1,0 +1,41 @@
+package uk.jnna.chat.viewmodel
+
+import android.content.Context
+import uk.jnna.chat.data.repository.ConversationRepository
+import uk.jnna.chat.model.ChatMessage
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+internal class ConversationMessagePayloadHydration(
+    private val conversations: ConversationRepository,
+    private val appContext: Context,
+    projectionDispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private val projector = MessagePayloadProjector(projectionDispatcher)
+
+    fun observeMessage(
+        messageId: String,
+        transform: (ChatMessage) -> ChatMessage = { it },
+    ): Flow<ChatMessage?> = conversations.observeMessage(messageId).map { entity ->
+        entity?.takeIf { it.id == messageId }?.let { row ->
+            projector.project { transform(row.toUiChatMessage(appContext)) }
+        }
+    }
+
+    suspend fun loadMessages(
+        conversationId: String,
+        messageIds: List<String>,
+        transform: (ChatMessage) -> ChatMessage = { it },
+    ): List<ChatMessage> {
+        val requestedIds = messageIds.distinct()
+        val entitiesById = conversations.getMessagesByIds(requestedIds)
+            .filter { entity -> entity.conversationId == conversationId }
+            .associateBy { entity -> entity.id }
+        val orderedEntities = requestedIds.mapNotNull(entitiesById::get)
+        return projector.projectAll(orderedEntities) { entity ->
+            transform(entity.toUiChatMessage(appContext))
+        }
+    }
+}

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Cleartext is off by default: every cloud provider this app talks to is HTTPS, and a global
+    "allow cleartext" flag would let any mis-typed or downgraded endpoint send prompts and API
+    keys in the open.
+
+    The exception is a loopback endpoint — Ollama is documented at http://127.0.0.1:11434/v1 and
+    the Android emulator reaches the host at 10.0.2.2. Both stay on the device, so there is no
+    network segment in between to intercept them.
+
+    Consequence: a self-hosted endpoint on a LAN address over plain http will now be refused.
+    Point it at https (or tunnel it to localhost) instead. To allow all cleartext again, set
+    base-config cleartextTrafficPermitted="true" — but that is a deliberate downgrade.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">10.0.2.2</domain>
+    </domain-config>
+</network-security-config>

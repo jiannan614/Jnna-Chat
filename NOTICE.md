@@ -1,0 +1,171 @@
+# NOTICE — 来源、修改声明与第三方组件
+
+本文件按 **GNU GPL-3.0 §5(a)** 记录本衍生作品的来源、修改内容与日期，并保留上游版权声明。
+**中文为主，英文摘要见文末。**
+
+---
+
+## 1. 上游作品
+
+| 项目 | 内容 |
+|---|---|
+| 名称 | **Agora** |
+| 作者 | newo-ether（上游仓库版权归其各贡献者） |
+| 仓库 | <https://github.com/newo-ether/Agora> |
+| 作者官网 | <https://agora.newoether.com> |
+| 许可证 | GNU General Public License v3.0（自 v2.2.0 起重授权） |
+| 许可证全文 | 本仓库 [LICENSE](LICENSE)，未作任何修改 |
+
+上游将该版本树授权为 GPL-3.0 的原因与过程属于上游项目自身的历史，本分支不代为陈述、也不改写上游记录；本分支只沿用同一许可证。
+
+本衍生作品遵循原作者的 GPL-3.0 许可证，并同样以 **GPL-3.0** 发布（不是「基于 GPL-3.0 另行授权」，而是与上游同一许可证）。本衍生作品的完整源代码即本仓库，以同一许可证提供。
+
+## 2. 本衍生作品
+
+| 项目 | 内容 |
+|---|---|
+| 名称 | **Jnna** |
+| 应用 ID / 命名空间 | `uk.jnna.chat`（上游为 `com.newoether.agora`） |
+| 版本 | 1.1.0（versionCode 30） |
+| 修改起始 | 2026-11 |
+| 修改方 | Jnna 分支维护者 |
+
+**本作品与上游项目无隶属关系，未获上游背书，也不是 Agora 的官方发行版。**
+
+---
+
+## 3. 修改清单
+
+### 3.1 移除的子系统（相对上游 2.x）
+
+| 子系统 | 移除内容 |
+|---|---|
+| 智能体工具层 | `tool/`、`mcp/`、工具执行器、工具轮次构建器、生成循环中的多轮工具编排 |
+| 云提供商 | `api/anthropic/`、`api/gemini/`，以及 OpenAI、Qwen、Groq、OpenRouter、OpenCode Go 等内置适配器。保留 `CustomOpenAiProvider` 以支持任意 OpenAI 兼容端点 |
+| 本地推理（0.5.0 移除） | `api/ollama/`（Ollama 适配）、`api/local/LocalProvider`、`LocalModelRuntime`、`LlamaEngine` / `LlamaChatEngine` JNI 层、`app/src/main/cpp/`、`thirdparty/llama.cpp` 子模块、GGUF 导入与 `mmproj` 视觉投影、`EmbeddingModelType.LOCAL` |
+| 自动化 | `automation/` 中除 `ConversationExecutionCoordinator`（普通生成串行化，保留）外的全部；Tasks、Loops、cron 调度、WorkManager 运行器、开机接收器 |
+| 记忆与检索 | `MemoryManager`、`SkillManager`、嵌入索引、语义搜索、嵌入缓存 Worker |
+| 远程与加密传输 | `remote/`、`ui/remote/`、Conch 加密传输、SSH/Shell 工具 |
+| WebUI | `webui/` 及其 `assets/webui/` 前端资源、内嵌 HTTP 服务 |
+| 网络代理 | `ProxyConfig` / `ProxyType` 装配、代理设置页、`Authenticator` 接线 |
+| 沙箱 | PRoot 运行时、`agora_proot` 原生目标、`proot` 子模块、`build-proot.sh` |
+| 上游服务端依赖 | 评分表单与 `newoether.space/api/rating`、崩溃上报与 `newoether.space/crash`、启动时检查更新 |
+| 上游仓库附属物 | `docs/` MkDocs 用户手册、`mkdocs.yml`、MkDocs 部署工作流、`server/`（评分与崩溃后端）、`fastlane/` 元数据与截图、旧版界面截图资产、依赖旧包名的截图脚本 |
+
+### 3.2 新增与重做
+
+- **DeepSeek 提供商**（`api/openai/DeepSeekProvider.kt`）：内置默认端点 `https://api.deepseek.com`。
+- **服务端联网搜索**：按条件声明 `{"type":"deepseek_web_search"}`（提供商为 DeepSeek 且模型名含 `flash`），
+  解析 `delta.annotations` 中的 `url_citation` 生成本地引用事件（`api/openai/ChatCitationEvents.kt`）。
+- **工具语法清洗**（`api/ServerToolMarkup.kt`）：当模型把工具调用写成正文（DSML 方言）时，请求重放与界面渲染都会剥离，
+  并在声明服务端工具时追加一段系统提示，说明搜索由服务端执行、没有客户端函数可调。
+- **国产模型预设**（`data/DomesticProviders.kt`）：预设收敛为 3 家（千问/豆包/混元）的 baseUrl 与思考方言；
+  其余厂商的方言映射保留，仅用于历史记录与手动接入；
+  `ThinkingDialectResolver` 按 `thinking_object` / `enable_thinking` / `reasoning_effort` / `none` 生成请求参数。
+- **品牌与标识**：应用名、启动图标（含自适应图标）、主题名 `Theme.JnnaChat`、相册目录
+  `Pictures/JnnaChat`、引导页动画（由内置 MP4 改为 Compose 绘制）、关于页（0.6.0 起为
+  「缘起 / 定位 / 重构 / 合规与边界 / 声明」五块叙事 + 许可证全文入口）。
+- **提供商图标**：`res/drawable/provider_*.xml` 取自社区图标库 **lobe-icons**
+  （<https://github.com/lobehub/lobe-icons>，MIT，Copyright (c) 2023 LobeHub）并转换为
+  Android VectorDrawable；未知端点回落到本仓库绘制的通用端点符号，不再使用云朵占位。
+  MIT 许可证全文随 APK 收录于 `assets/licenses/LICENSE-LOBE-ICONS.txt`。
+- **内置字体**：`res/font/jetbrains_mono_*.ttf`（Copyright 2020 The JetBrains Mono Project Authors）、
+  `res/font/mioutfit_variable.ttf`（Copyright 2021 The Outfit Project Authors）与
+  `res/font/great_vibes.ttf`（Copyright 2010 The Great Vibes Pro Project Authors），均按
+  SIL Open Font License 1.1 分发；OFL 全文与三条版权声明收录于
+  `assets/licenses/LICENSE-OFL-1.1.txt`。
+- **界面重做**：亚克力玻璃主题（`ui/theme/GlassDesign.kt`）、自定义聊天背景、可选消息气泡、
+  粒子式思考档位滑块、120Hz 刷新率请求、侧边栏日期分组、输入框一体化布局。
+- **启动与输入法**：`util/StartupTrace` 启动打点、数据库启动门优先、诊断与分词表延后到空闲线程、
+  原生库改为按需 `dlopen`、语言设置改用 SharedPreferences 镜像、IME inset 量化以避免键盘抖动。
+- **免责声明**：设置页页脚与每第 4 条模型回复的操作行显示「由AI生成 注意甄别」。
+
+### 3.3 行为变化
+
+- 请求**不再携带任何客户端工具声明**；`GenerationApiPathBuilder` 只在上述 DeepSeek 联网条件下声明一个服务端工具。
+- Room 数据库版本 37：上游 `MIGRATION_36_37` 清空语义索引与自动化表；`tasks` / `loops` / `embeddings`
+  表结构保留以维持迁移链，但本分支不再写入或读取其内容。
+- 设置导航仅保留：服务（提供商、模型）、响应（提示词、生成、上下文、标题生成）、多模态（转写）、
+  记忆与数据（数据管理）、外观与语言、开发者（隐藏）、关于。
+- `AndroidManifest.xml` 不再声明 WebUI 服务、自动化/开机/Shell/询问用户等接收器、沙箱文档提供者及相关权限。
+- 应用不再发起任何遥测、评分、崩溃上传或更新检查请求。
+- 引导页不再播放上游内置的四段 MP4，改为代码绘制；提供商列表以 DeepSeek 与国产预设为主。
+- 0.5.0 起应用**不含任何本地推理**：Ollama 与本机 llama.cpp 推理整体移除，所有模型输出统一经
+  云端服务方处理与审核监管；APK 不再包含原生库，构建不再依赖 NDK/CMake。
+- 0.5.1 起移除**自建自定义提供商入口**：可用提供商收敛为 DeepSeek 内置与国产预设
+  （预设底层仍创建自定义提供商记录）；聊天背景新增选图后的裁剪选择步骤。
+- 0.5.2 起聊天背景改为「选图后直接保存 + 比例提示」，不再提供裁剪步骤。
+- 0.6.0 起**恢复自建自定义提供商入口与 Ollama**，但只走兼容模式：请求层只发送标准 OpenAI 字段
+  （`reasoning_effort`、`web_search_options`），不按端点域名或模型名推测厂商私有字段；Ollama 以
+  `http://127.0.0.1:11434/v1` 作为普通 OpenAI 兼容端点接入，不含本机推理或原生代码。
+- 0.6.0 起**删除提供商详情页的 Responses API 选项**：本分支聚焦对话，不承载 Responses 编排；
+  数据层的旧记录仍可解码。
+- 0.6.0 起**默认备份目录改为 `Download/JnnaChat/Backup`**，备份与导出文件名改用 `JnnaChat_` 前缀；
+  旧目录中由本分支早期版本写出的文件仍可被识别与清理。
+- 0.6.0 起**关于页改为五块叙事**（缘起 / 定位 / 重构 / 合规与边界 / 声明），并保留
+  「致谢与来源」分组（原作者、原仓库、原作者官网、本版本修改说明、许可证全文入口）；
+  移除的是 Issue、贡献、上游隐私政策外链与 MIT 历史等条目。
+- 0.6.0 起**默认压缩提示词改写为中文**（不再是上游的英文预设），控制消息标签改为
+  `<jnna_compact_control>`。
+- 0.7.0 起**内置预设收敛为 4 家**（千问/智谱/豆包/混元），Kimi、MiniMax、文心、星火、阶跃、
+  硅基流动的预设条目移除，改由用户以自定义端点（兼容模式）接入；已创建的记录与其
+  `VendorFlavor` 保留。`data/VendorFlavor.kt` 中的方言映射不删除，仅不再暴露预设入口。
+
+### 3.4 协议与署名
+
+- 上游版权声明与 `LICENSE` 全文均完整保留。
+- 应用内「设置 → 关于 → 致谢与来源」列明原作者、原仓库、原作者官网、许可证与
+  「本版本主要修改」的说明；本文件与 `LICENSE` 另在源码分发包中提供同一署名与修改清单。
+- 若再分发，请保留本文件与 `LICENSE`，注明修改，并以 GPL-3.0 提供完整对应源码。
+
+---
+
+## 4. 商标与标识
+
+上游的项目名称、图标与截图**不随代码许可证授权**。本分支因此：
+
+- 使用自有名称 **Jnna**、自有启动图标与引导动画；
+- 使用独立应用 ID `uk.jnna.chat` 与独立签名密钥，可与上游版本并存安装；
+- 不在应用内、文档中或以任何形式暗示本作品为官方版本或获上游背书。
+
+上游名称仅在第 1、3 节这类必要的来源说明中作为事实性引用出现。
+
+---
+
+## 5. 第三方组件
+
+| 组件 | 许可证 | 说明 |
+|---|---|---|
+| AndroidX / Compose / Material 3 | Apache-2.0 | UI 与生命周期 |
+| Room | Apache-2.0 | 本地数据库 |
+| OkHttp / Okio | Apache-2.0 | HTTP 与流式读取 |
+| kotlinx.serialization / coroutines | Apache-2.0 | JSON 与并发 |
+| Coil | Apache-2.0 | 图片加载 |
+| BouncyCastle | MIT | 加密辅助 |
+| 其余 Gradle 依赖 | 各自 | 全文见 `app/src/main/assets/licenses/`，应用内「关于 → 开源许可」可查看 |
+
+---
+
+## English summary
+
+This project is a derivative work of **Agora** (<https://github.com/newo-ether/Agora>), copyright
+its respective authors, licensed under **GPL-3.0**. The upstream licence text is retained verbatim
+in [LICENSE](LICENSE).
+
+Modifications began in November 2026. In summary: the agent platform was removed (tool layer, MCP,
+automation, memory/RAG, remote sessions, WebUI, network proxy, PRoot sandbox), cloud providers were
+reduced to DeepSeek plus user-defined OpenAI-compatible endpoints, DeepSeek server-side web search
+with citations was added, Chinese vendor presets and thinking dialects were added, the app was
+rebranded as **Jnna** with a new icon, application id `uk.jnna.chat` and a new signing key,
+and the UI was rebuilt (glass surfaces, custom wallpaper, particle thinking slider, 120 Hz, new
+startup and IME handling). Telemetry, rating submission, crash upload and update checks were
+removed entirely. As of 0.5.0, Ollama and on-device llama.cpp inference (including the llama.cpp
+submodule and all native code) were removed as well: model output is produced exclusively by cloud
+providers and moderated by them, and the build no longer needs NDK/CMake. The full list is in
+section 3 above.
+
+Upstream's name, logo and screenshots are not covered by the code licence and are not used as a
+claim of origin or endorsement. This build carries no native code and no bundled model runtime;
+dependencies keep their respective Apache-2.0 / MIT licences, listed in-app under About →
+open-source licences.
+

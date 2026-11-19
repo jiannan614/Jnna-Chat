@@ -1,0 +1,40 @@
+*.iml
+.gradle
+/local.properties
+/.idea/
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Kotlin/Tooling logs
+.kotlin/
+.kotlin-errors/
+
+# Build artifacts
+app/release/
+build_output.txt
+build_*.log
+
+# Personal tooling
+/.gemini/
+build*.ps1
+deploy.ps1
+logs/
+
+# Native build output
+app/src/main/jniLibs/arm64-v8a/
+
+# Signing material
+signing.properties
+*.jks
+*.keystore
+
+# Internal assistant notes / handoff data (must never be published)
+.workbuddy/
+
+# Claude Code
+/.claude/
+AGENTS.md

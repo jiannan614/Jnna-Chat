@@ -1,0 +1,33 @@
+package uk.jnna.chat.data
+
+import java.util.Locale
+
+internal const val DEFAULT_CONTEXT_COMPACT_ENABLED = true
+internal const val DEFAULT_CONTEXT_COMPACT_RETAIN_COUNT = 0
+internal const val DEFAULT_CONTEXT_COMPACT_PRESERVE_SYSTEM_PROMPT = true
+internal const val DEFAULT_CONTEXT_COMPACT_THRESHOLD_PERCENT = 90
+internal val CONTEXT_COMPACT_THRESHOLD_PERCENT_RANGE = 50..100
+internal const val DEFAULT_LOCAL_LOW_CONTEXT_MODE_ENABLED = false
+
+internal fun migrateUnmodifiedBuiltInDefault(
+    prompts: List<SystemPromptEntry>,
+    locale: Locale,
+): List<SystemPromptEntry> {
+    if (prompts.isEmpty()) return prompts
+    val currentDefault = DefaultSystemPrompt.create(locale)
+    return prompts.map { entry ->
+        if (DefaultSystemPrompt.isUnmodifiedPreviousVersion(entry)) {
+            entry.copy(
+                content = "",
+                systemItems = currentDefault.systemItems,
+                userItems = currentDefault.resolvedUserItems,
+                assistantItems = currentDefault.resolvedAssistantItems,
+                userPrependItems = emptyList(),
+                userPostpendItems = emptyList(),
+            )
+        } else {
+            entry
+        }
+    }
+}
+
