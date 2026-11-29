@@ -165,7 +165,7 @@ uk.jnna.chat
 ## 8. 持久化与数据
 
 - Room 版本 **40**。`MIGRATION_38_39` 建 `memories`，`MIGRATION_39_40` 建 `memory_op_records`
-  （见 `development/memory.md`）。上游 `MIGRATION_36_37` 清空了语义索引与自动化表；`tasks` / `loops` / `embeddings`
+  。上游 `MIGRATION_36_37` 清空了语义索引与自动化表；`tasks` / `loops` / `embeddings`
   表结构保留以维持迁移链，本分支不再读写。
 - 会话列表查询使用窄投影（`ChatDao` 显式列名），启动只加载列表所需字段；`lastUpdated` 用于侧边栏日期分组。
 - 设置存 DataStore；语言另有一份 SharedPreferences 镜像供 `attachBaseContext` 同步读取。

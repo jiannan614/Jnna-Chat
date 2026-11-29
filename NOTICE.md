@@ -153,7 +153,7 @@
 **字体使用声明（MiSans 许可第 2.1 条要求）**：本应用（Jnna / `uk.jnna.chat`）使用了 MiSans 字体，
 仅作界面文本显示，未对字体字形进行改编或二次开发；字形以 GB2312 子集形式与 Inter 合并嵌入，
 合并文件保留原始版权声明与许可说明（字体 `name` 表 ID 0/13/14）。构建流程见
-`development/字体-Inter-MiSans.md` 与 `scripts/build-app-font.py`。
+`scripts/build-app-font.py`。
 
 ---
 
