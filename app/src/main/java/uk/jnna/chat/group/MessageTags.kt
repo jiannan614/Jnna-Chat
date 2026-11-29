@@ -5,7 +5,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * The tag a program — never a model — attaches to a message
- * (`development/待落地-群聊式多智能体记忆与上下文方案.md` §6.4 + §7).
+ * (the tag category rules).
  *
  * Four fields, each with exactly one documented source:
  *  - [category] comes from the fixed keyword table, first match in priority order;

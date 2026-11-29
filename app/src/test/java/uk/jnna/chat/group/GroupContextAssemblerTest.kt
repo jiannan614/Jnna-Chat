@@ -45,7 +45,7 @@ class GroupContextAssemblerTest {
             recentMessages = listOf(message("u1", "第一轮"), message("a1", "回复一", Participant.MODEL)),
             hardRules = listOf("不要用敬语"),
             facts = listOf(GroupFactCard("f1", GroupFactCard.KIND_DECISION, "采用 A 方案", updatedAt = 2)),
-            groupMemory = "<user_memory>\n[1] 主人喜欢深夜写代码\n</user_memory>",
+            groupMemory = "<user_memory>\n[1] 用户喜欢深夜写代码\n</user_memory>",
         )
 
         assertEquals(

@@ -56,7 +56,7 @@ object GroupRouter {
         val addressed = addressedMemberIds(text, names)
         if (addressed.isNotEmpty()) return GroupRoute(addressed, GroupRouteReason.ADDRESSED)
 
-        // §6.2 触发词（主人 2026-11-28 升级为唤醒词）：正文命中触发词与命中成员名等效，
+        // 触发词等同唤醒词：正文命中触发词与命中成员名等效，
         // 但只作用于程序判断模式的"正文命中"，不参与点名。
         val matchers = names + members.flatMap { member ->
             member.triggers.map { trigger -> member.id to trigger.trim() }

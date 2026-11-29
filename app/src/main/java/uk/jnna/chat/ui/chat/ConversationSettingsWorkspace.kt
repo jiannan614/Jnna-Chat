@@ -41,7 +41,7 @@ internal data class EffectiveConversationControls(
      * different, so the copy is selected from this instead of from the model name.
      */
     val webSearchVendorFlavor: VendorFlavor,
-    /** 群聊：模型/联网/思考由成员各自配置，输入框里那三个开关要被隐藏（主人 2026-11-28）。 */
+    /** 群聊：模型/联网/思考由成员各自配置，输入框里那三个开关要被隐藏。 */
     val isGroupChat: Boolean,
     val openAiServiceTierState: OpenAiConversationServiceTierState,
     val webSearchAvailable: Boolean,

@@ -11,7 +11,7 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 /**
- * §6.4 事实卡落库（主人 2026-11-28 决定：新建表，DB 升 v42）。
+ * 群事实卡：独立成表，DB v42。
  *
  * One row per conclusion the group should remember without replaying the thread. `kind` is
  * `decision` (kept until superseded by a newer decision on the same subject) or `progress`

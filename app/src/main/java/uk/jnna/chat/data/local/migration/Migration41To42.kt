@@ -4,7 +4,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * Adds the group fact-card store (`development/待落地-群聊式多智能体记忆与上下文方案.md` §6.4).
+ * Adds the group fact-card store.
  *
  * Create-only: one table and one index. The owner decided on 2026-11-28 that fact cards get their
  * own table rather than being folded into `memories`, because the memory board answers "which role

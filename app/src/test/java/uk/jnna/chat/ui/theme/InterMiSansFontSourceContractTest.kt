@@ -11,7 +11,7 @@ import org.junit.Test
  *
  * The default family is one file per weight that carries Inter glyphs for Latin/digits and MiSans
  * glyphs for hanzi — Compose cannot express a per-character fallback across weights, so the two
- * faces are merged at build preparation time (see `development/字体-Inter-MiSans.md`). These tests
+ * faces are merged at build preparation time. These tests
  * exist because the failure modes are silent: dropping a weight quietly degrades bold text to the
  * nearest neighbour, and shipping a full-range CJK font instead of the GB2312 subset silently adds
  * ~30 MB to the APK.

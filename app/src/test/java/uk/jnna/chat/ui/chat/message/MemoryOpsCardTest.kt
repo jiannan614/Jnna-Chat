@@ -77,17 +77,17 @@ class MemoryOpsCardTest {
 
     @Test
     fun cardStartsCollapsedAndExpandsToShowTheRememberedText() {
-        setContent(listOf(record("1", MemoryOpRecordEntity.OP_SAVE, "主人喜欢深夜写代码")))
+        setContent(listOf(record("1", MemoryOpRecordEntity.OP_SAVE, "用户喜欢深夜写代码")))
 
         compose.onNodeWithText(resources.getString(R.string.memory_ops_card_title_saved, 1))
             .assertIsDisplayed()
         // Collapsed: the row's text is not composed at all.
-        compose.onNodeWithText("主人喜欢深夜写代码").assertDoesNotExist()
+        compose.onNodeWithText("用户喜欢深夜写代码").assertDoesNotExist()
 
         compose.onNodeWithText(resources.getString(R.string.memory_ops_card_title_saved, 1))
             .performClick()
 
-        compose.onNodeWithText("主人喜欢深夜写代码").assertIsDisplayed()
+        compose.onNodeWithText("用户喜欢深夜写代码").assertIsDisplayed()
     }
 
     @Test

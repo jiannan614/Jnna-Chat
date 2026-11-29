@@ -69,7 +69,7 @@ internal fun MessageSenderHeader(name: String, avatarUri: String?, speaking: Boo
             fontWeight = FontWeight.SemiBold,
             color = accent,
         )
-        // §11 状态点：主人 2026-11-28 定为「发言中」而不是在线/离线——应用没有 presence 数据源，
+        // 状态点：「发言中」而不是在线/离线——应用没有 presence 数据源，
         // 而"这条回复还在生成"是真实且已存在的信号。
         if (speaking) {
             Spacer(modifier = Modifier.width(6.dp))

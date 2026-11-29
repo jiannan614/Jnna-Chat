@@ -130,7 +130,7 @@ internal fun ChatBottomBar(
     onModelSelect: (String) -> Unit,
     /**
      * 群聊：模型、联网、思考都由**每个成员**自己配，输入框里再放这三个开关只会与实际请求打架
-     * （主人 2026-11-28）。隐藏它们，其余（附件、上下文环、发送）保留。
+     * 。隐藏它们，其余（附件、上下文环、发送）保留。
      */
     groupMode: Boolean = false,
     onAllMediaClick: ((urls: List<String>, index: Int) -> Unit)? = null,

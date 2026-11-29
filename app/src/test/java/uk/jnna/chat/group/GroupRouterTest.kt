@@ -124,7 +124,7 @@ class GroupRouterTest {
 
     @Test
     fun aTriggerWordWakesItsMemberInProgramMode() {
-        // 主人 2026-11-28：触发词升级为唤醒词——与成员名等效，但只作用于程序判断的正文命中。
+        // 触发词升级为唤醒词——与成员名等效，但只作用于程序判断的正文命中。
         val members = listOf(
             member("m1", "张三", triggers = listOf("产品")),
             member("m2", "李四", triggers = listOf("接口")),

@@ -23,7 +23,7 @@ val MonoFamily = FontFamily(
  * free-for-commercial-use release). They are *merged per weight into single files* rather than
  * shipped as two families, because Compose's `FontFamily` cannot express a per-character fallback
  * across multiple weights — a text run must resolve to one family, and only that family can
- * declare four weights. Preparation (documented in `development/字体-Inter-MiSans.md`):
+ * declare four weights. Preparation:
  * Inter scaled from 2048 to MiSans's 1000 upem, MiSans subsetted to GB2312 (6763 hanzi + symbol
  * rows, ~1.8 MB per weight). Latin and digits therefore come from Inter, hanzi and full-width
  * punctuation from MiSans, and characters outside GB2312 fall back to the platform font.

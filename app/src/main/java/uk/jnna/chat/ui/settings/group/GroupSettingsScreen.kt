@@ -65,7 +65,7 @@ import java.io.File
 import java.util.UUID
 
 /**
- * 群设置（§6.1/§6.2/§10，主人 2026-11-28 要求：**独立设置界面**，不是悬浮窗）。
+ * 群设置（**独立设置界面**，不是悬浮窗）。
  *
  * Built from the app's own settings components (`CollapsingSettingsScaffold`, `SettingsGroup`,
  * `SettingsItem`), so the theme, the glass material, the top bar and the two-pane layout are the
@@ -303,7 +303,7 @@ private fun MemberAvatar(member: GroupMemberEntity, size: Int) {
 }
 
 /**
- * 成员编辑（§6.2 修订版，主人 2026-11-28）：
+ * 成员编辑：
  *  - 模型从「设置 → 模型」里勾选的聊天模型里选；
  *  - 角色提示词与用户提示词**合并成一个选择器**，直接套用「设置 → 系统提示词」的模板；
  *  - 头像用系统相册选择，图片复制进应用私有目录（卸载前一直有效）。

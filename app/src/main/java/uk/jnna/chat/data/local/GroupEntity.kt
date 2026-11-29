@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 /**
  * A group chat.
  *
- * 群聊本身就是一个会话（`development/待落地-群聊式多智能体记忆与上下文方案.md` §4）：[id] **就是**会话 id，
+ * 群聊本身就是一个会话：`id` **就是**会话 id，
  * 没有第二个关联字段。历史抽屉里靠「这个 id 在 groups 里存在」判断该行是群聊并换图标（§10），
  * 记忆则直接复用 `scope = conversation:<群 id>`，因此不需要新的记忆表。
  *

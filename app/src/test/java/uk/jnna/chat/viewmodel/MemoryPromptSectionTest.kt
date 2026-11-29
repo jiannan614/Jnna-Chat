@@ -80,12 +80,12 @@ class MemoryPromptSectionTest {
     fun `read-only mode injects the facts but not the write protocol`() {
         val injection = MemoryPromptSection.build(
             conversationId = "c1",
-            rows = listOf(row("a", "主人喜欢深夜写代码", 10)),
+            rows = listOf(row("a", "用户喜欢深夜写代码", 10)),
             autoWrite = false,
         )
 
         val section = requireNotNull(injection.section)
-        assertTrue(section.contains("主人喜欢深夜写代码"))
+        assertTrue(section.contains("用户喜欢深夜写代码"))
         assertFalse(section.contains("memory_protocol"))
         assertFalse(section.contains("memory_ops"))
     }

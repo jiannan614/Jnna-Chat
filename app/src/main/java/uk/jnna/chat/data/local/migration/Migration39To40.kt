@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * Create-only on purpose, for the same reason as [MIGRATION_38_39]: a v39 database holds the user's
  * whole history plus their memories, and nothing about this feature justifies rewriting an existing
  * table. Messages stay exactly as they are — the card reads its own table, not a new message column
- * (that contract is recorded in `development/memory.md` §5).
+ * (the contract: the card owns its own table and the message row stays unchanged).
  *
  * Old replies simply have no records, so they show no card. That is the correct answer, not a gap:
  * the operations of those turns were applied before records existed and cannot be reconstructed.

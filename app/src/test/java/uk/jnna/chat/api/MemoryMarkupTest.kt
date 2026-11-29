@@ -8,7 +8,7 @@ import org.junit.Test
 class MemoryMarkupTest {
     @Test
     fun `a complete block is removed with its surrounding blank lines`() {
-        val raw = "记住这件事。\n\n<memory_ops>{\"ops\":[{\"op\":\"save\",\"content\":\"主人爱喝美式\"}]}</memory_ops>\n\ntail"
+        val raw = "记住这件事。\n\n<memory_ops>{\"ops\":[{\"op\":\"save\",\"content\":\"用户爱喝美式\"}]}</memory_ops>\n\ntail"
 
         val strip = MemoryMarkup.stripForDisplay(raw)
 
@@ -50,8 +50,8 @@ class MemoryMarkupTest {
 
             <memory_ops>
             {"ops":[
-              {"op":"save","content":"主人在开发 Jnna"},
-              {"op":"update","id":1,"content":"主人换了一家咖啡店"},
+              {"op":"save","content":"用户在开发 Jnna"},
+              {"op":"update","id":1,"content":"用户换了一家咖啡店"},
               {"op":"delete","id":2}
             ]}
             </memory_ops>
@@ -62,8 +62,8 @@ class MemoryMarkupTest {
         assertEquals("好的，我记住了。", extraction.text)
         assertEquals(
             listOf(
-                MemoryOp.Save("主人在开发 Jnna"),
-                MemoryOp.Update(1, "主人换了一家咖啡店"),
+                MemoryOp.Save("用户在开发 Jnna"),
+                MemoryOp.Update(1, "用户换了一家咖啡店"),
                 MemoryOp.Delete(2),
             ),
             extraction.ops,

@@ -5,7 +5,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
  * Adds the group-chat tables and the five message fields the group flow needs
- * (`development/待落地-群聊式多智能体记忆与上下文方案.md` §6.1–§6.3).
+ * (group conversations and their members).
  *
  * Additive only: two new tables, one index each, and five nullable columns on `messages`. Every new
  * column is nullable or has no default requirement, so v40 history keeps decoding and no row is

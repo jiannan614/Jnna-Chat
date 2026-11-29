@@ -3,7 +3,7 @@ package uk.jnna.chat.group
 /**
  * The tag engine: a program tags every message, never a model (D2).
  *
- * The rules are frozen in `development/待落地-群聊式多智能体记忆与上下文方案.md` §7 and are implemented
+ * The category rules are fixed and are implemented
  * literally — the word lists below are copied from there, in that order, and nothing is added.
  *
  * Two documented facts shape the result:

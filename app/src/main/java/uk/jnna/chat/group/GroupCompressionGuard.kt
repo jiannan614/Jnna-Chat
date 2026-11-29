@@ -7,7 +7,7 @@ package uk.jnna.chat.group
  * 带水位线禁止重复压；原文冷存永不删。 Each clause is one function here so a test can point at it.
  *
  * Two clauses need a definition the specification does not spell out, and both are recorded in
- * `HANDOFF.md` rather than hidden in code:
+ * stated explicitly rather than hidden in code:
  *  - "专有名词" is read as **quoted spans** (`""`, `“”`, `《》`, backticks) plus Latin/CJK tokens with
  *    digits or capitals, because the client has no part-of-speech model and must not invent one;
  *  - "否定词" uses the documented hard-rule negations plus the bare negatives 不 / 没 / 别 / 勿.

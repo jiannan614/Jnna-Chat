@@ -96,7 +96,7 @@ internal fun groupMemberAdmission(
         initialUserPrompt = context.userPromptMessage?.text ?: trailing,
         temperature = member.temperature,
         maxTokens = member.maxOutput,
-        // §6.2 修订（主人 2026-11-28）：思考档位可以关闭——"off" 就是这个成员的思考开关。
+        // 思考档位可以关闭——"off" 就是这个成员的思考开关。
         thinkingEnabled = !member.thinkingLevel.equals("off", ignoreCase = true),
         thinkingLevel = member.thinkingLevel,
         deepseekWebSearchEnabled = member.webSearch,
