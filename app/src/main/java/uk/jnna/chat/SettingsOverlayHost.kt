@@ -2,7 +2,6 @@ package uk.jnna.chat
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -10,7 +9,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -21,20 +19,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.zIndex
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
-private const val SettingsOverlayScrimAlpha = 0.45f
+private const val SettingsOverlayScrimAlpha = 0.20f
 private const val SettingsOverlayEnterOffsetFraction = 0.25f
 private const val SettingsOverlayEnterScale = 0.92f
 private const val SettingsOverlayExitScale = 0.94f
@@ -99,26 +94,30 @@ internal fun SettingsOverlayHost(
                     launch {
                         scrimAlpha.animateTo(
                             SettingsOverlayScrimAlpha,
-                            animationSpec = tween(300, delayMillis = 50),
+                            animationSpec = tween(260),
                         )
                     },
                     launch {
                         pageOffsetFraction.animateTo(
                             0f,
+                            // A slightly damped spring, not LowBouncy: the low-bounce spring kept
+                            // converging for ~1 s after the visible motion ended, which read as
+                            // "the switch takes 1–2 s". 0.9/500 settles inside ~350 ms with a
+                            // whisper of overshoot.
                             animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                stiffness = Spring.StiffnessLow,
+                                dampingRatio = 0.9f,
+                                stiffness = 500f,
                                 visibilityThreshold = SettingsOverlaySpringVisibilityThreshold,
                             ),
                         )
                     },
-                    launch { pageAlpha.animateTo(1f, animationSpec = tween(300)) },
+                    launch { pageAlpha.animateTo(1f, animationSpec = tween(220)) },
                     launch {
                         pageScale.animateTo(
                             1f,
                             animationSpec = spring(
-                                dampingRatio = Spring.DampingRatioLowBouncy,
-                                stiffness = Spring.StiffnessLow,
+                                dampingRatio = 0.9f,
+                                stiffness = 500f,
                                 visibilityThreshold = SettingsOverlaySpringVisibilityThreshold,
                             ),
                         )
@@ -131,10 +130,10 @@ internal fun SettingsOverlayHost(
                     launch {
                         scrimAlpha.animateTo(
                             SettingsOverlayScrimAlpha,
-                            animationSpec = tween(300),
+                            animationSpec = tween(260),
                         )
                     },
-                    launch { pageAlpha.animateTo(1f, animationSpec = tween(300)) },
+                    launch { pageAlpha.animateTo(1f, animationSpec = tween(220)) },
                 ).joinAll()
             }
             latestOnEnterFinished()
@@ -145,25 +144,25 @@ internal fun SettingsOverlayHost(
                     launch {
                         scrimAlpha.animateTo(
                             0f,
-                            animationSpec = tween(400, easing = FastOutSlowInEasing),
+                            animationSpec = tween(280, easing = FastOutSlowInEasing),
                         )
                     },
                     launch {
                         pageOffsetFraction.animateTo(
                             exitTransform.pageOffsetFraction,
-                            animationSpec = tween(400, easing = FastOutSlowInEasing),
+                            animationSpec = tween(280, easing = FastOutSlowInEasing),
                         )
                     },
                     launch {
                         pageAlpha.animateTo(
                             0f,
-                            animationSpec = tween(400, easing = FastOutSlowInEasing),
+                            animationSpec = tween(280, easing = FastOutSlowInEasing),
                         )
                     },
                     launch {
                         pageScale.animateTo(
                             exitTransform.pageScale,
-                            animationSpec = tween(400, easing = FastOutSlowInEasing),
+                            animationSpec = tween(280, easing = FastOutSlowInEasing),
                         )
                     },
                 ).joinAll()
@@ -174,10 +173,10 @@ internal fun SettingsOverlayHost(
                     launch {
                         scrimAlpha.animateTo(
                             0f,
-                            animationSpec = tween(300),
+                            animationSpec = tween(260),
                         )
                     },
-                    launch { pageAlpha.animateTo(0f, animationSpec = tween(300)) },
+                    launch { pageAlpha.animateTo(0f, animationSpec = tween(260)) },
                 ).joinAll()
             }
             renderOverlay = false
@@ -189,11 +188,6 @@ internal fun SettingsOverlayHost(
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
-        val pageOffsetX = if (allowSpatialTransitions) {
-            (widthPx * pageOffsetFraction.value).roundToInt()
-        } else {
-            0
-        }
 
         Box(
             modifier = Modifier
@@ -209,13 +203,28 @@ internal fun SettingsOverlayHost(
                 },
         )
 
+        // The whole transition lives in one graphicsLayer block: translation, alpha and scale are
+        // render-time properties. The old `Modifier.offset { }` was a *layout* modifier — every
+        // animation frame re-placed the page, re-ran every `onGloballyPositioned` in the settings
+        // tree, and several of those wrote shared state: each glass card's pane box, and the
+        // wallpaper's `backdrop.boxInWindow`, which the *chat* screen's panes read for their slice
+        // alignment. The exit's final frame parked that shared box fully outside the window, so the
+        // first frame back in chat sampled the slice from the wrong region and every pane visibly
+        // repainted — the "由原生重新渲染到液体" the owner kept reporting. With the transform in
+        // the render phase the layout never moves, no callback fires, and the backdrop stays
+        // exactly where chat left it. It also makes the transition cheap: the page renders once
+        // into its layer and each frame only re-composites it.
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .zIndex(1f)
-                .offset { IntOffset(pageOffsetX, 0) }
-                .alpha(pageAlpha.value.coerceIn(0f, 1f))
                 .graphicsLayer {
+                    translationX = if (allowSpatialTransitions) {
+                        widthPx * pageOffsetFraction.value
+                    } else {
+                        0f
+                    }
+                    alpha = pageAlpha.value.coerceIn(0f, 1f)
                     val resolvedScale = if (allowSpatialTransitions) pageScale.value else 1f
                     scaleX = resolvedScale
                     scaleY = resolvedScale

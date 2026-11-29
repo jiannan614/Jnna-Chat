@@ -40,6 +40,12 @@ written into prose is stripped in both the display layer and the request replay 
 ## Features
 
 - Tree-structured conversations: edit, regenerate, branch and switch branches.
+- Composer row reads model, thinking, web search, context ring, plus, send; the context ring opens a
+  drawer with exact token counts. "+" opens a full-width frosted drawer: page one holds the context
+  board and camera/photo/video/file tiles; page two holds compact, advanced, service tier, code
+  execution, Shell and low-context mode. Opening it dismisses the keyboard; tap outside, press Back,
+  tap the handle or refocus the input to close. The message list shrinks with the keyboard so earlier
+  messages stay visible.
 - Streaming Markdown + LaTeX, highlighted code blocks, copy.
 - Compact: long conversations collapse into a summary capsule instead of evicting the window.
 - DeepSeek hosted web search with citations; thinking effort levels trimmed to what the model supports.
@@ -49,7 +55,10 @@ written into prose is stripped in both the display layer and the request replay 
 - Ollama in compatibility mode at `http://127.0.0.1:11434/v1`, no API key, model list from `/models`.
 - Attachments (image / file / camera), `.agora` import-export, third-party chat app (.zip) import, automatic backup under `Download/JnnaChat/Backup`.
 - AES-256-GCM envelope encryption for API keys via the Android Keystore.
-- Acrylic glass surfaces, optional message bubbles, custom font, 120 Hz.
+- Acrylic glass surfaces, an optional animated colour backdrop, optional liquid glass (a static
+  46–78% tint over a magnified backdrop slice with a specular rim, applied to every pane), message
+  bubbles, custom font, 120 Hz. Dialogs, bottom sheets, menus and Settings cards use a frosted fill;
+  page backgrounds stay transparent.
 - Custom chat wallpaper (gallery pick + adjustable dimming); the pick entry shows a recommended portrait screen-ratio hint to avoid cropped or misaligned backgrounds.
 - 12 UI languages, including Simplified and Traditional Chinese.
 

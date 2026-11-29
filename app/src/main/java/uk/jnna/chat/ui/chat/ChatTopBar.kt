@@ -63,16 +63,28 @@ import uk.jnna.chat.ui.theme.LocalAppearanceEffects
 import uk.jnna.chat.ui.theme.glassSurface
 import uk.jnna.chat.ui.components.AgoraDropdownMenu
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
+import uk.jnna.chat.ui.components.IosIconButton
 
 private const val TITLE_CAPSULE_MAX_WIDTH_DP = 260
+
+/** Height of the scrim band painted behind the capsules; the message list may run under it. */
+internal val ChatTopBarScrimHeight = 180.dp
+
+/** Height of the capsule row itself, used to aim the new-chat transition pivot at the top bar. */
+internal val ChatTopBarContentHeight = 68.dp
+
+/** First-message offset: clears the capsules while still letting the list fade under the scrim. */
+internal val ChatMessagesTopInset = 140.dp
 
 /**
  * The chat screen's top bar: a title capsule (drawer menu + brand/conversation
  * title with optional token subtitle) and an actions capsule (system prompt +
- * new chat). Extracted from [ChatApp]; all behavior is routed through callbacks.
+ * new chat). The screen owns the drawing order; all behavior is routed through
+ * callbacks.
  */
 @Composable
 internal fun ChatTopBar(
+    modifier: Modifier = Modifier,
     isNewChatMode: Boolean,
     conversations: List<ChatConversation>,
     currentConversationId: String?,
@@ -118,9 +130,9 @@ internal fun ChatTopBar(
     }
     val glassEnabled = LocalAppearanceEffects.current.glassEnabled
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 180.dp)
+            .defaultMinSize(minHeight = ChatTopBarScrimHeight)
             .background(
                 Brush.verticalGradient(
                     // With glass on, the scrim has to stay light: an opaque wash would sit behind
@@ -192,7 +204,7 @@ internal fun ChatTopBar(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Spacer(Modifier.width(5.dp))
-                            IconButton(
+                            IosIconButton(
                                 onClick = onSearchDismiss,
                                 modifier = Modifier.size(44.dp),
                             ) {
@@ -241,7 +253,7 @@ internal fun ChatTopBar(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(horizontal = 6.dp),
                             )
-                            IconButton(
+                            IosIconButton(
                                 enabled = searchMatchIndex > 0,
                                 onClick = onSearchPrevious,
                                 modifier = Modifier.size(38.dp),
@@ -251,7 +263,7 @@ internal fun ChatTopBar(
                                     contentDescription = null,
                                 )
                             }
-                            IconButton(
+                            IosIconButton(
                                 enabled = searchMatchIndex >= 0 &&
                                     searchMatchIndex < searchMatchCount - 1,
                                 onClick = onSearchNext,
@@ -363,7 +375,7 @@ internal fun ChatTopBar(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Spacer(modifier = Modifier.width(5.dp))
-                            IconButton(
+                            IosIconButton(
                                 onClick = onNavigateBack ?: onOpenDrawer,
                                 modifier = Modifier.size(44.dp)
                             ) {
@@ -441,11 +453,11 @@ internal fun ChatTopBar(
                     ) {
                         Spacer(modifier = Modifier.width(5.dp))
                         if (trailingActions != null) trailingActions() else {
-                        IconButton(onClick = onNewChat, enabled = newChatEnabled, modifier = Modifier.size(44.dp)) {
+                        IosIconButton(onClick = onNewChat, enabled = newChatEnabled, modifier = Modifier.size(44.dp)) {
                             Icon(Icons.Default.Add, contentDescription = newChatDescription ?: stringResource(R.string.new_chat), modifier = Modifier.size(30.dp))
                         }
                         Box {
-                            IconButton(
+                            IosIconButton(
                                 onClick = {
                                     moreMenuOpen = true
                                 },
@@ -536,7 +548,7 @@ private fun ChatTopBarCapsule(
             color = Color.Transparent,
             shadowElevation = shadowElevation,
         ) {}
-        Box(modifier = Modifier.glassSurface(shape, GlassWeight.THIN)) {
+        Box(modifier = Modifier.glassSurface(shape, GlassWeight.THIN, backdrop = true)) {
             content()
         }
     }

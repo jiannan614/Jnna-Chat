@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -29,6 +30,9 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import uk.jnna.chat.ui.theme.agoraSheetGlass
+import uk.jnna.chat.ui.theme.AgoraDialog
+import uk.jnna.chat.ui.components.AgoraModalBottomSheet
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,11 +115,9 @@ internal fun ChatBottomBarOverlayHost(
     }
 
     if (showThinkingSheet) {
-        ModalBottomSheet(
+        AgoraModalBottomSheet(
             onDismissRequest = onDismissThinkingSheet,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            DialogWindowEdgeToEdge()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -144,11 +146,9 @@ internal fun ChatBottomBarOverlayHost(
     }
 
     if (showOpenAiServiceTierSheet && openAiServiceTierAvailable) {
-        ModalBottomSheet(
+        AgoraModalBottomSheet(
             onDismissRequest = onDismissOpenAiServiceTierSheet,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
         ) {
-            DialogWindowEdgeToEdge()
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -220,9 +220,8 @@ internal fun ChatBottomBarOverlayHost(
     }
 
     if (composer.rejectedMessage != null) {
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = { composer.rejectedMessage = null },
+        AgoraDialog(
+                        onDismissRequest = { composer.rejectedMessage = null },
             title = { Text(stringResource(composer.rejectedTitleRes), fontWeight = FontWeight.Bold) },
             text = { Text(composer.rejectedMessage!!) },
             confirmButton = {

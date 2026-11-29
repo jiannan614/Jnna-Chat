@@ -27,6 +27,7 @@ import uk.jnna.chat.viewmodel.ChatViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import uk.jnna.chat.ui.theme.AgoraDialog
 
 /**
  * App-level dialogs.
@@ -72,7 +73,7 @@ internal fun MainApplicationDialogs(
     }
 
     pendingCrash?.let { (_, trace) ->
-        AlertDialog(
+        AgoraDialog(
             containerColor = MaterialTheme.colorScheme.surfaceContainer,
             onDismissRequest = ::dismissPendingCrash,
             icon = { Icon(Icons.Default.BugReport, null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.error) },

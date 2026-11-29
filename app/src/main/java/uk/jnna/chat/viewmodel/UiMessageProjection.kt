@@ -153,5 +153,7 @@ internal fun MessageEntity.toUiChatMessage(
         runSequence = runSequence,
         consumedAtPass = consumedAtPass,
         source = if (isSynthetic) null else MessageSource.decode(sourceJson),
+        senderName = senderName,
+        senderAvatar = senderAvatar,
     )
 }

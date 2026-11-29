@@ -16,7 +16,7 @@
     <string name="settings_transcription">Transcrição de imagens</string>
     <string name="settings_transcription_desc">Usar um modelo de visão para descrever imagens a modelos sem visão</string>
     <string name="settings_memory">Memória</string>
-    <string name="settings_memory_desc">Memória ativa e arquivos salvos</string>
+    <string name="settings_memory_desc">O que este chat lembra</string>
     <string name="search_title">Pesquisa de conversas</string>
     <string name="search_desc">Acesso ao histórico de conversas e método de pesquisa</string>
 

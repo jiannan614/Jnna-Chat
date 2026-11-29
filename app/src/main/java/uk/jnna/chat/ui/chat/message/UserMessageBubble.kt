@@ -43,6 +43,9 @@ import uk.jnna.chat.ui.chat.USER_BUBBLE_CONTENT_PADDING
 import uk.jnna.chat.ui.chat.resolveAttachmentType
 import uk.jnna.chat.ui.common.LocalAgoraHaptics
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
+import uk.jnna.chat.ui.theme.GlassWeight
+import uk.jnna.chat.ui.theme.LocalAppearanceEffects
+import uk.jnna.chat.ui.theme.glassSurface
 import uk.jnna.chat.ui.theme.ChatType
 import uk.jnna.chat.ui.components.AgoraDropdownMenu
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
@@ -139,12 +142,28 @@ internal fun UserMessageBubble(
             MessageSourceLabel(source = source, modifier = contextAlpha)
         }
         Box {
+            // The accent stays the bubble's identity: glass only supplies the translucent fill
+            // plus its edge light, so a user turn reads as tinted glass instead of a flat chip.
+            val glassEnabled = LocalAppearanceEffects.current.glassEnabled &&
+                backgroundColor != Color.Transparent
             Surface(
             shape = shape,
-            color = backgroundColor,
+            color = if (glassEnabled) backgroundColor.copy(alpha = 0.9f) else backgroundColor,
             modifier = Modifier
                 .widthIn(min = USER_BUBBLE_MIN_WIDTH, max = 300.dp)
                 .then(contextAlpha)
+                .then(
+                    if (glassEnabled) {
+                        Modifier.glassSurface(
+                            shape = shape,
+                            weight = GlassWeight.CONTENT,
+                            fallbackColor = backgroundColor,
+                            fill = false,
+                        )
+                    } else {
+                        Modifier
+                    },
+                )
                 .clip(shape)
                 .combinedClickable(
                     enabled = !isEditing && showActions,
@@ -399,7 +418,20 @@ internal fun UserMessageBubble(
             }
         }
 
-
+        // Owner's request (2026-11-27): with both voices at 16/24, a hairline is what marks where
+        // the user's turn ends. Full row width (the column is the message row, not the bubble), so
+        // it reads as a separator rather than a bubble underline. Drawn after the branch selector
+        // on purpose — the rule closes the whole turn, and a line above "2 / 3" would cut the
+        // message in half. outlineVariant follows the theme and the colour scheme; never hardcode.
+        if (LocalAppearanceEffects.current.userMessageDivider) {
+            HorizontalDivider(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+        }
     }
 }
 

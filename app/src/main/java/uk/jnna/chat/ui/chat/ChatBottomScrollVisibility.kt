@@ -68,7 +68,6 @@ internal fun rememberAbsoluteBottomButtonVisible(
     listState: LazyListState,
     streamingTailController: StreamingTailController,
     regenerationScrollActive: Boolean,
-    imeBottomAnchorActive: Boolean,
 ): State<Boolean> {
     val thresholdPx = with(LocalDensity.current) { ScrollDirectionThreshold.toPx() }
     // Starts at false for every conversation, which is what keeps the button off the first screen.
@@ -103,7 +102,6 @@ internal fun rememberAbsoluteBottomButtonVisible(
         listState,
         streamingTailController,
         regenerationScrollActive,
-        imeBottomAnchorActive,
     ) {
         derivedStateOf {
             headingToTail &&
@@ -118,8 +116,7 @@ internal fun rememberAbsoluteBottomButtonVisible(
                     isNearBottom = isNearAbsoluteBottom,
                     isStreamingAutoFollowing = streamingTailController.isAutoFollowing,
                     scrollPhase = absoluteBottomScrollPhase,
-                    competingProgrammaticScrollActive =
-                        regenerationScrollActive || imeBottomAnchorActive,
+                    competingProgrammaticScrollActive = regenerationScrollActive,
                 )
         }
     }

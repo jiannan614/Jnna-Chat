@@ -28,6 +28,7 @@ import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.replaceCustomProviderIdsForDisplay
 import uk.jnna.chat.data.local.MessageEntity
 import uk.jnna.chat.model.Participant
+import uk.jnna.chat.ui.motion.iosClickable
 
 @Composable
 internal fun SearchResultItem(
@@ -76,7 +77,7 @@ internal fun SearchResultItem(
             .fillMaxWidth()
             .padding(vertical = 2.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick),
+            .iosClickable(onClick = onClick),
         color = Color.Transparent,
         shape = RoundedCornerShape(12.dp)
     ) {

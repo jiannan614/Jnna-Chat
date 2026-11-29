@@ -145,6 +145,7 @@ class AppContainer(
             providerRegistry = providerRegistry,
             executionCoordinator = conversationExecutionCoordinator,
             scope = appScope,
+            memoryDao = database.memoryDao(),
         )
     }
 

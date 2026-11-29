@@ -198,6 +198,10 @@ data class ChatMessage(
     /** Disposable off-main Markdown preparation; never persisted in Room or native history. */
     val preparedMarkdown: Map<String, com.mikepenz.markdown.model.State.Success> = emptyMap(),
     val preparedMarkdownBytes: Long = 0,
+    /** Group-member display name for the message header (§11); null for 1:1 chats. */
+    val senderName: String? = null,
+    /** Custom member avatar; null renders name + message only, never a generated colour block. */
+    val senderAvatar: String? = null,
 
 )
 

@@ -271,5 +271,94 @@ class DomesticRequestAdapterTest {
         assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, "https://tokenhub.tencentmaas.com/v1", "hy4"))
         assertFalse(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, "https://api.moonshot.cn/v1", "kimi-k3.1-pro"))
         assertFalse(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, "https://ark.cn-beijing.volces.com/api/v3", "doubao-seed-2-1-pro"))
+        // DashScope's QWEN branch accepts the DeepSeek models it hosts, by host (auto flavor) and
+        // by model name (the official-free relay case where nothing pins the flavor).
+        assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, DASH_SCOPE, "qwen-plus"))
+        assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, DASH_SCOPE, "deepseek-v4.1-flash"))
+    }
+
+    @Test
+    fun dashScopeDeepSeekModelsSearchThroughTheBodySwitchNotTheHostedTool() {
+        val adapted = DomesticRequestAdapter.apply(
+            request(),
+            config("deepseek-v4.1-flash", DASH_SCOPE, webSearch = true, thinkingLevel = "high"),
+            VendorFlavor.QWEN,
+        )!!
+        // `enable_search` + `search_options` is what Bailian reads; without the two source flags
+        // the endpoint searches but returns neither the list nor the citation markers.
+        assertEquals(true, adapted.enableSearch)
+        assertEquals(true, adapted.searchOptions!!["enable_source"]?.jsonPrimitive?.boolean)
+        assertEquals(true, adapted.searchOptions!!["enable_citation"]?.jsonPrimitive?.boolean)
+        // Thinking stays the Qwen body switch, and effort is clamped to the Qwen enum.
+        assertEquals(true, adapted.enableThinking)
+        assertEquals("xhigh", adapted.reasoningEffort)
+        assertNull(adapted.thinking)
+        // Critically: the official endpoint's hosted tool is never declared on this platform.
+        assertNull(adapted.tools)
+    }
+
+    @Test
+    fun dashScopeDeepSeekFamiliesFailClosedWhenBailianDoesNotDocumentSearch() {
+        val supported = listOf(
+            "deepseek-v4-pro",
+            "deepseek-v4-flash",
+            "deepseek-v4-flash-0731",
+            "deepseek-v4.1-flash",
+            "deepseek-v4.1-pro",
+            "deepseek-v3.2",
+            "deepseek-v3.2.1",
+        )
+        supported.forEach { model ->
+            assertTrue(
+                model,
+                DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.QWEN, model),
+            )
+        }
+        val unsupported = listOf(
+            // Distilled reasoning models are outside Bailian's web-search list. The llama spelling
+            // is the one the DeepSeek rule could otherwise claim; `…distill-qwen-32b` is claimed by
+            // the Qwen brand substring rule instead (pinned below).
+            "deepseek-r1-distill-llama-70b",
+            "deepseek-r1",
+            // A suffix check must not let a distilled variant through the v4 family rule.
+            "deepseek-v4-flash-distill",
+            // Older bases and any unlisted id must not silently search.
+            "deepseek-v3",
+            "deepseek-v2.5",
+            "deepseek-coder-v2",
+            "deepseek-v4",
+            "deepseek-v5-flash",
+            "some-relay-alias",
+        )
+        unsupported.forEach { model ->
+            assertFalse(
+                model,
+                DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.QWEN, model),
+            )
+        }
+        // Pre-existing, not a DeepSeek decision: the QWEN branch has always accepted any id naming
+        // qwen, so a distilled model whose id says so still turns the switch on. Pinned here so a
+        // future tightening is a deliberate act rather than an accident.
+        assertTrue(
+            DomesticRequestAdapter.webSearchModelSupported(
+                VendorFlavor.QWEN,
+                "deepseek-r1-distill-qwen-32b",
+            ),
+        )
+    }
+
+    @Test
+    fun officialDeepSeekGateIsUnaffectedByTheDashScopeBranch() {
+        // The same model id must keep answering differently per platform: it is the *flavor* that
+        // decides. The official DEEPSEEK branch still knows only its own flash substring rule.
+        assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.DEEPSEEK, "deepseek-v4-flash"))
+        assertFalse(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.DEEPSEEK, "deepseek-v4-pro"))
+        // Qwen accepts the pro model and the point-release flash that DashScope hosts.
+        assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.QWEN, "deepseek-v4-pro"))
+        assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.QWEN, "deepseek-v4.1-flash"))
+    }
+
+    private companion object {
+        const val DASH_SCOPE = "https://dashscope.aliyuncs.com/compatible-mode/v1"
     }
 }

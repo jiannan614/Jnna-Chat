@@ -33,6 +33,9 @@ import uk.jnna.chat.ui.motion.MotionAwareCircularProgressIndicator as CircularPr
 import uk.jnna.chat.viewmodel.ConversationComposerSnapshot
 import uk.jnna.chat.viewmodel.ConversationComposerSubmissionController
 import uk.jnna.chat.viewmodel.ConversationComposerSubmissionSnapshot
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import uk.jnna.chat.ui.motion.pressFeedback
+import androidx.compose.runtime.remember
 
 private enum class ComposerActionIcon {
     BUSY,
@@ -155,14 +158,17 @@ internal fun ComposerSendButton(
         label = "fabContent",
     )
 
+    // The primary action of the whole screen: it gets the deepest press give in the app.
+    val pressSource = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
         enabled = isActionable,
-        modifier = Modifier.size(COMPOSER_CONTROL_HEIGHT),
+        modifier = Modifier.size(COMPOSER_CONTROL_HEIGHT).pressFeedback(pressSource, scale = 0.92f),
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
         shadowElevation = 0.dp,
+        interactionSource = pressSource,
     ) {
         Box(contentAlignment = Alignment.Center) {
             transition.Crossfade(

@@ -16,7 +16,7 @@
     <string name="settings_transcription">نسخ الصور</string>
     <string name="settings_transcription_desc">استخدام نموذج رؤية لوصف الصور للنماذج التي لا تدعم الرؤية</string>
     <string name="settings_memory">الذاكرة</string>
-    <string name="settings_memory_desc">الذاكرة النشطة والملفات المحفوظة</string>
+    <string name="settings_memory_desc">ما تتذكره هذه المحادثة</string>
     <string name="search_title">بحث المحادثات</string>
     <string name="search_desc">الوصول إلى سجل المحادثات وطريقة البحث</string>
 

@@ -6,6 +6,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -41,11 +43,11 @@ private fun effectiveFontFamily(
                         Font(file, FontWeight.Bold),
                     )
                 } catch (_: Exception) {
-                    OutfitFamily
+                    InterMiSansFamily
                 }
-            } else OutfitFamily
+            } else InterMiSansFamily
         }
-        else -> OutfitFamily
+        else -> InterMiSansFamily
     }
 }
 
@@ -109,6 +111,9 @@ fun AgoraTheme(
     val fontFamily = effectiveFontFamily(fontPreference, customFontPath)
     chatFontFamily = fontFamily
     val typography = remember(fontFamily) { typographyWithFont(fontFamily) }
+    // Owned by the theme so chat can publish its wallpaper once and every liquid pane can sample
+    // it. Screens that must not refract a wallpaper simply do not ask for the slice.
+    val liquidBackdrop = remember { LiquidBackdropState() }
 
     MaterialTheme(
         colorScheme = colorScheme,
@@ -116,8 +121,21 @@ fun AgoraTheme(
     ) {
         // Provided here rather than at each screen so a settings change reaches the composer,
         // the drawer, the top bar and the settings panes in one recomposition.
-        CompositionLocalProvider(LocalAppearanceEffects provides appearanceEffects) {
-            content()
+        CompositionLocalProvider(
+            LocalAppearanceEffects provides appearanceEffects,
+            LocalLiquidBackdrop provides liquidBackdrop,
+        ) {
+            // Paint the theme background at the root, not per screen. Any frame where a screen's
+            // own background is not on screen yet — switching conversations, rebuilding a list,
+            // the first frame after a transition — used to show the window's black through the
+            // gap, which read as "黑屏加载一下".
+            androidx.compose.foundation.layout.Box(
+                modifier = androidx.compose.ui.Modifier
+                    .fillMaxSize()
+                    .background(colorScheme.background),
+            ) {
+                content()
+            }
         }
     }
 }

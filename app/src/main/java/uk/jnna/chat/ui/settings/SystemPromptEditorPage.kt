@@ -56,6 +56,11 @@ import uk.jnna.chat.ui.motion.MotionAwareModalBottomSheet as ModalBottomSheet
 import uk.jnna.chat.ui.components.AgoraDropdownMenu
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
 import uk.jnna.chat.ui.components.sheetOptionClickable
+import androidx.compose.ui.graphics.Color
+import uk.jnna.chat.ui.theme.GlassWeight
+import uk.jnna.chat.ui.theme.agoraSheetGlass
+import uk.jnna.chat.ui.theme.glassSurface
+import uk.jnna.chat.ui.components.AgoraModalBottomSheet
 
 private fun variableDisplayName(key: String): String = when (key) {
     PredefinedVariables.TIME -> "Current Time"
@@ -326,8 +331,8 @@ fun SystemPromptEditorPage(
             Spacer(modifier = Modifier.height(6.dp))
             Surface(
                 shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 8.dp,
+                color = Color.Transparent,
+                tonalElevation = 0.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(
@@ -336,6 +341,13 @@ fun SystemPromptEditorPage(
                         } else {
                             Modifier
                         },
+                    )
+                    // The editor's cards are settings cards like any other: same material as the
+                    // group surfaces on the page behind it, not a flat elevated plate.
+                    .glassSurface(
+                        shape = RoundedCornerShape(16.dp),
+                        weight = GlassWeight.PANEL,
+                        refract = true,
                     )
             ) {
                 val previewText = PredefinedVariables.compile(
@@ -355,11 +367,9 @@ fun SystemPromptEditorPage(
     // Variable picker bottom sheet
     if (showVariablePicker) {
         val targetIndex = insertAtIndex
-        ModalBottomSheet(
+        AgoraModalBottomSheet(
             onDismissRequest = { showVariablePicker = false; insertAtIndex = -1 },
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ) {
-            DialogWindowEdgeToEdge()
             Text(
                 text = stringResource(R.string.template_variable_picker_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -389,7 +399,7 @@ fun SystemPromptEditorPage(
                     }
                 )
             }
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.navigationBarsPadding().height(16.dp))
         }
     }
 }
@@ -422,8 +432,7 @@ private fun InsertBetweenButton(
                 )
             }
             AgoraDropdownMenu(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                tonalElevation = 16.dp,
+                                tonalElevation = 16.dp,
                 expanded = expanded,
                 onDismissRequest = { expanded = false }
             ) {
@@ -491,9 +500,15 @@ private fun TemplateItemRow(
             PromptItemType.PREDEFINED -> {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    tonalElevation = 8.dp,
-                    modifier = Modifier.fillMaxWidth()
+                    color = Color.Transparent,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .glassSurface(
+                            shape = RoundedCornerShape(16.dp),
+                            weight = GlassWeight.PANEL,
+                            refract = true,
+                        )
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

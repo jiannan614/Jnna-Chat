@@ -6,7 +6,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.AlertDialog
+import uk.jnna.chat.ui.theme.AgoraDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -19,6 +19,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import uk.jnna.chat.R
 import uk.jnna.chat.diagnostics.DeveloperDiagnostics
@@ -43,7 +44,8 @@ fun SettingsDeveloperPage(
     }
 
     if (showDisableDialog) {
-        AlertDialog(
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { showDisableDialog = false },
             icon = { Icon(Icons.Default.BugReport, contentDescription = null) },
             title = { Text(stringResource(R.string.developer_options_disable_title)) },

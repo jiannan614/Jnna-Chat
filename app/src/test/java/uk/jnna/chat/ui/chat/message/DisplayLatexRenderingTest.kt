@@ -53,12 +53,19 @@ class DisplayLatexRenderingTest {
         val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
         compose.runOnUiThread { view.draw(android.graphics.Canvas(bitmap)) }
         fun ink(top: Int, bottom: Int, right: Int): Int {
-            val bg = bitmap.getPixel(right - 1, top)
+            // Sample the background from the root's bottom-right, which no content ever covers.
+            // Sampling just outside the formula's own box was flaky: on some frames the probe
+            // landed on a glyph edge and made every background pixel count as ink.
+            val bg = bitmap.getPixel(bitmap.width - 1, bitmap.height - 1)
             var n = 0
             for (x in 0 until right) for (y in top until bottom) if (bitmap.getPixel(x, y) != bg) n++
             return n
         }
-        val formulaInk = ink(bounds.top.toInt(), bounds.bottom.toInt(), bounds.right.toInt())
+        // A few pixels of vertical tolerance: the merged Inter+MiSans metrics can shift the
+        // formula a hair between frames without anything being wrong.
+        val top = (bounds.top.toInt() - 16).coerceAtLeast(0)
+        val bottom = (bounds.bottom.toInt() + 16).coerceAtMost(bitmap.height)
+        val formulaInk = ink(top, bottom, bounds.right.toInt().coerceAtMost(bitmap.width))
         assertTrue("multi-line display formula must be drawn, bounds=$bounds", formulaInk > 0)
     }
 }

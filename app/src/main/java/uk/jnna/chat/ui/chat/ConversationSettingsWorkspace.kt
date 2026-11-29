@@ -3,11 +3,15 @@ package uk.jnna.chat.ui.chat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import uk.jnna.chat.api.DomesticRequestAdapter
 import uk.jnna.chat.data.ConversationSettings
 import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.VendorFlavor
 import uk.jnna.chat.data.VendorFlavorResolver
+import uk.jnna.chat.data.canonicalCustomModelId
 import uk.jnna.chat.model.ContextBudget
+import uk.jnna.chat.model.ModelId
 import uk.jnna.chat.util.Constants
 import uk.jnna.chat.viewmodel.ChatViewModel
 
@@ -24,11 +28,21 @@ internal data class EffectiveConversationControls(
     val deepseekWebSearchAvailable: Boolean,
     val deepseekWebSearchEnabled: Boolean,
     /**
-     * Whether the selected model can actually carry the hosted tool. DeepSeek serves
-     * `deepseek_web_search` on the Flash family only, so the control stays visible for any
-     * DeepSeek endpoint but is disabled with a hint when the model cannot use it.
+     * Whether the selected model can actually carry the hosted search switch — answered by the
+     * same table the request layer consults
+     * ([uk.jnna.chat.api.DomesticRequestAdapter.webSearchModelSupported]), resolved from the same
+     * inputs: the canonical API model id, the endpoint's effective base URL and the provider's
+     * persisted flavor. Keeping a second opinion here is what greyed out `qwen-plus`.
      */
     val deepseekWebSearchModelSupported: Boolean,
+    /**
+     * Vendor flavor the searched endpoint resolves to. The enhanced-search warning belongs to
+     * DeepSeek's own mechanism; every other vendor's search+thinking pairing means something
+     * different, so the copy is selected from this instead of from the model name.
+     */
+    val webSearchVendorFlavor: VendorFlavor,
+    /** 群聊：模型/联网/思考由成员各自配置，输入框里那三个开关要被隐藏（主人 2026-11-28）。 */
+    val isGroupChat: Boolean,
     val openAiServiceTierState: OpenAiConversationServiceTierState,
     val webSearchAvailable: Boolean,
     val webSearchEnabled: Boolean,
@@ -93,6 +107,16 @@ internal fun effectiveConversationControls(
     val selectedProviderName = viewModel.getProviderForModel(selectedModel)
     val globalTierEnabled by viewModel.settings.openAiServiceTierEnabled.collectAsState()
     val globalTier by viewModel.settings.openAiServiceTier.collectAsState()
+    // Search is sticky across chat windows: a conversation with no override of its own inherits
+    // the last switch position instead of starting from "off" every time.
+    val globalDeepseekWebSearch by viewModel.settings.deepseekWebSearchSticky.collectAsState()
+    // Collected so an edit to the endpoint URL re-evaluates the switch below. The value itself
+    // comes from the registry, which is the same source `GenerationRequestBuilder` reads.
+    val groupIds by viewModel.groupConversationIds.collectAsState(initial = emptyList())
+    val providerBaseUrls by viewModel.settings.providerBaseUrls.collectAsState()
+    val selectedProviderBaseUrl = remember(providerBaseUrls, selectedModel) {
+        viewModel.effectiveBaseUrlForModel(selectedModel)
+    }
     return resolveEffectiveConversationControls(
         settingsOwnerId, conversationOverride,
         ConversationSettings(
@@ -104,6 +128,9 @@ internal fun effectiveConversationControls(
             openAiServiceTierEnabled = globalTierEnabled, openAiServiceTier = globalTier,
         ),
         selectedProviderName, openAiResponsesApiEnabled, customProviders, selectedModel,
+        deepseekWebSearchDefault = globalDeepseekWebSearch,
+        selectedProviderBaseUrl = selectedProviderBaseUrl,
+        groupConversationIds = groupIds.toSet(),
     )
 }
 
@@ -121,42 +148,77 @@ internal fun resolveDeepSeekWebSearchAvailability(
     providerName: String,
     modelId: String,
     customProviders: List<CustomProviderConfig> = emptyList(),
+    baseUrl: String? = null,
 ): Boolean {
     if (providerName.equals(Constants.PROVIDER_DEEPSEEK, ignoreCase = true) ||
         modelId.contains("deepseek", ignoreCase = true)
     ) return true
     // Domestic vendors whose web-search switch lives on plain Chat Completions: the availability
-    // comes from the provider's flavor (preset-created ones persist it) or the model id, and the
-    // model-level gate (which vendor accepts the switch for which model) mirrors
+    // comes from the provider's flavor (preset-created ones persist it) or the endpoint/model pair,
+    // and the model-level gate (which vendor accepts the switch for which model) mirrors
     // [uk.jnna.chat.api.DomesticRequestAdapter.webSearchModelSupported].
-    val custom = customProviders.firstOrNull {
-        it.name == providerName || it.ownsIdentity(providerName)
-    }
-    val explicit = custom?.vendorFlavor?.takeIf { it != VendorFlavor.AUTO }
-    val flavor = explicit ?: VendorFlavorResolver.infer(baseUrl = null, modelId = modelId)
+    val flavor = resolveSearchFlavor(providerName, modelId, customProviders, baseUrl)
     // MiniMax searches through the Responses transport rather than a Chat field, but the switch
     // is just as real: the request is simply routed to /v1/responses while it is on.
     if (!flavor.supportsHostedWebSearch) return false
-    return uk.jnna.chat.api.DomesticRequestAdapter.webSearchModelSupported(
-        explicit = explicit ?: VendorFlavor.AUTO,
-        baseUrl = null,
+    return resolveDeepSeekWebSearchModelSupport(
+        providerName = providerName,
         modelId = modelId,
+        customProviders = customProviders,
+        baseUrl = baseUrl,
     )
 }
 
 /**
- * `deepseek-flash` is the only model that accepts `deepseek_web_search`; the Pro model rejects the
- * declaration. When this is false the control stays visible but disabled, with an explanation,
- * instead of silently disappearing or failing a request server-side.
+ * `deepseek-flash` is the only official DeepSeek model that accepts `deepseek_web_search`; the Pro
+ * model rejects the declaration. When this is false the control stays visible but disabled, with
+ * an explanation, instead of silently disappearing or failing a request server-side.
+ *
+ * It is no longer a second opinion: the answer is the request layer's own model table, asked with
+ * the resolved flavor (host first, then model id) and the bare API model id. That is what lets
+ * `qwen-plus` and DashScope-hosted DeepSeek models through while leaving official DeepSeek Pro
+ * disabled exactly as before.
  */
+internal fun resolveDeepSeekWebSearchModelSupport(
+    providerName: String,
+    modelId: String,
+    customProviders: List<CustomProviderConfig> = emptyList(),
+    baseUrl: String? = null,
+): Boolean = DomesticRequestAdapter.webSearchModelSupported(
+    explicit = explicitFlavorFor(providerName, customProviders),
+    baseUrl = baseUrl,
+    modelId = canonicalApiModelId(modelId, customProviders),
+)
+
+/** Flavor the endpoint resolves to, decided exactly as [uk.jnna.chat.data.VendorFlavorResolver.resolve] does for a request. */
+internal fun resolveSearchFlavor(
+    providerName: String,
+    modelId: String,
+    customProviders: List<CustomProviderConfig> = emptyList(),
+    baseUrl: String? = null,
+): VendorFlavor = VendorFlavorResolver.resolve(
+    explicit = explicitFlavorFor(providerName, customProviders),
+    baseUrl = baseUrl,
+    modelId = canonicalApiModelId(modelId, customProviders),
+)
+
+/** The flavor a preset-created provider persisted; built-in providers and hand-added endpoints stay AUTO. */
+private fun explicitFlavorFor(
+    providerName: String,
+    customProviders: List<CustomProviderConfig>,
+): VendorFlavor = customProviders.firstOrNull {
+    it.name == providerName || it.ownsIdentity(providerName)
+}?.vendorFlavor ?: VendorFlavor.AUTO
+
 /**
- * DeepSeek: only `flash` models accept `deepseek_web_search`; the Pro model rejects it.
- * Other vendors' model gates live in [uk.jnna.chat.api.DomesticRequestAdapter.webSearchModelSupported]
- * and are already folded into [resolveDeepSeekWebSearchAvailability] via the flavor, so this
- * legacy gate only shapes the DeepSeek UI copy ("该模型不支持联网搜索").
+ * Bare API model name — what `ProviderConfig.modelId` carries into the request layer. The UI's
+ * selected model is a persisted `providerId:model` reference, so a vendor gate reading it directly
+ * would see the namespace, not the model.
  */
-internal fun resolveDeepSeekWebSearchModelSupport(modelId: String): Boolean =
-    modelId.contains("flash", ignoreCase = true)
+private fun canonicalApiModelId(
+    modelId: String,
+    customProviders: List<CustomProviderConfig>,
+): String = ModelId.parse(canonicalCustomModelId(modelId, customProviders)).modelName
 
 /** Pure projection shared by Compose and a connection-local WebUI composer. */
 internal fun resolveEffectiveConversationControls(
@@ -167,6 +229,21 @@ internal fun resolveEffectiveConversationControls(
     openAiResponsesApiEnabled: Boolean,
     customProviders: List<CustomProviderConfig>,
     selectedModel: String = "",
+    /**
+     * App-wide last position of the hosted-search switch. Only consulted when the conversation
+     * itself has no opinion, which is exactly the New Chat case: the user turns search on, sends a
+     * message, opens another new window, and the switch is still on.
+     */
+    deepseekWebSearchDefault: Boolean = false,
+    /** Group conversations hide the model/thinking/search controls from the composer. */
+    groupConversationIds: Set<String> = emptySet(),
+    /**
+     * Effective base URL of the selected model's provider — the same value the request builder
+     * puts in `ProviderConfig.baseUrl`. Without it a self-added endpoint pointed at a vendor host
+     * would be classified by model name here and by host in the request, and the two answers
+     * disagree exactly when it matters (DashScope plus a `deepseek-…` model id).
+     */
+    selectedProviderBaseUrl: String? = null,
 ): EffectiveConversationControls {
     // 低上下文模式原本仅对本机嵌入模型显示；本机推理移除后不再展示，
     // 会话级开关保持惰性，设置管道原样保留。
@@ -192,9 +269,23 @@ internal fun resolveEffectiveConversationControls(
             selectedProviderName,
             selectedModel,
             customProviders,
+            selectedProviderBaseUrl,
         ),
-        deepseekWebSearchEnabled = conversationOverride?.deepseekWebSearchEnabled ?: false,
-        deepseekWebSearchModelSupported = resolveDeepSeekWebSearchModelSupport(selectedModel),
+        deepseekWebSearchEnabled = conversationOverride?.deepseekWebSearchEnabled
+            ?: deepseekWebSearchDefault,
+        deepseekWebSearchModelSupported = resolveDeepSeekWebSearchModelSupport(
+            providerName = selectedProviderName,
+            modelId = selectedModel,
+            customProviders = customProviders,
+            baseUrl = selectedProviderBaseUrl,
+        ),
+        isGroupChat = settingsOwnerId != null && settingsOwnerId in groupConversationIds,
+        webSearchVendorFlavor = resolveSearchFlavor(
+            selectedProviderName,
+            selectedModel,
+            customProviders,
+            selectedProviderBaseUrl,
+        ),
         openAiServiceTierState = resolveOpenAiConversationServiceTier(
             requireNotNull(global.openAiServiceTierEnabled),
             requireNotNull(global.openAiServiceTier),

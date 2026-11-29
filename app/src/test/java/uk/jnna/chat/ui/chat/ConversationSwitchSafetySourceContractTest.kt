@@ -89,6 +89,12 @@ class ConversationSwitchSafetySourceContractTest {
             root,
             "uk/jnna/chat/ui/chat/ChatDrawerContent.kt",
         ).readText().replace("\r\n", "\n")
+        // The row renders in its own file since the 800-line split; the Delete item and its
+        // enablement gate moved with it, while the freeze itself stays in the drawer.
+        val drawerRow = File(
+            root,
+            "uk/jnna/chat/ui/chat/DrawerConversationRow.kt",
+        ).readText().replace("\r\n", "\n")
 
         assertTrue(
             "attachment membership must freeze at the tap-time owner snapshot",
@@ -136,7 +142,7 @@ class ConversationSwitchSafetySourceContractTest {
                 drawer.contains(
                     "conversation.id !in submittingConversationIds",
                 ) &&
-                drawer.contains("enabled = deleteEnabled"),
+                drawerRow.contains("enabled = deleteEnabled"),
         )
         assertFalse(
             "the removed UI attachment owner must not drive submission through pendingSend",

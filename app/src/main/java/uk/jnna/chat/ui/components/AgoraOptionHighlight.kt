@@ -1,10 +1,10 @@
 package uk.jnna.chat.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import uk.jnna.chat.ui.motion.iosClickable
 
 /*
  * Option rows in dialogs and bottom sheets share the dropdown item highlight: the press and hover
@@ -25,7 +25,7 @@ fun Modifier.optionClickable(
     enabled: Boolean = true,
     role: Role? = null,
     onClick: () -> Unit,
-): Modifier = clip(OPTION_HIGHLIGHT_SHAPE).clickable(enabled = enabled, role = role, onClick = onClick)
+): Modifier = clip(OPTION_HIGHLIGHT_SHAPE).iosClickable(enabled = enabled, role = role, onClick = onClick)
 
 /**
  * [optionClickable] for rows that span a bottom sheet's full width: the highlight is also inset by

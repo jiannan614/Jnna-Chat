@@ -30,6 +30,10 @@ internal data class StandardGenerationContinuationRequest(
     val conversationModelId: String? = snapshot.selectedModelId,
     val queueDrainRequiresSuccess: Boolean = false,
     val transformFinalText: (String, MessageStatus) -> String = { text, _ -> text },
+    /** Group chats: the member whose reply this is; null keeps a 1:1 reply headerless. */
+    val senderName: String? = null,
+    /** Custom member avatar; null renders name + message only (§11). */
+    val senderAvatar: String? = null,
 )
 
 internal suspend fun launchStandardContinuationAfterGuidance(
@@ -138,6 +142,8 @@ internal class StandardGenerationContinuationLauncher(
                             modelName = generationSnapshot.selectedModelId,
                             runId = runId,
                             runSequence = 0,
+                            senderName = request.senderName,
+                            senderAvatar = request.senderAvatar,
                         )
                         val graphCommit = conversations.createRunWithMessages(
                             run = RunEntity(

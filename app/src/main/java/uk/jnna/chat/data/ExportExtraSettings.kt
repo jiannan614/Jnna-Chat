@@ -90,6 +90,11 @@ object ExportExtraSettings {
         obj["colorScheme"]?.jsonPrimitive?.contentOrNull?.let { sm.saveColorScheme(it) }
         obj["dynamicColor"]?.jsonPrimitive?.boolean?.let { sm.saveDynamicColor(it) }
         obj["blurEffectsEnabled"]?.jsonPrimitive?.boolean?.let { sm.saveBlurEffectsEnabled(it) }
+        obj["dynamicBackdrop"]?.jsonPrimitive?.boolean?.let { sm.saveDynamicBackdrop(it) }
+        obj["liquidGlassEnabled"]?.jsonPrimitive?.boolean?.let { sm.saveLiquidGlassEnabled(it) }
+        obj["deepseekWebSearchSticky"]?.jsonPrimitive?.boolean?.let {
+            sm.saveDeepseekWebSearchSticky(it)
+        }
         obj["reduceMotion"]?.jsonPrimitive?.boolean?.let { sm.saveReduceMotion(it) }
         obj["openAiServiceTierEnabled"]?.jsonPrimitive?.boolean?.let {
             sm.saveOpenAiServiceTierEnabled(it)

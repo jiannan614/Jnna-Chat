@@ -23,7 +23,10 @@ import uk.jnna.chat.model.ModelId
  *  - DEEPSEEK / GLM / SPARK declare provider-hosted tools; the tool objects are built by the
  *    request path builder ([uk.jnna.chat.viewmodel.GenerationApiPathBuilder]) because they ride in
  *    `ProviderConfig.tools`, so this adapter leaves the request untouched for them.
- *  - HUNYUAN / QWEN / ERNIE read top-level body fields, which only this adapter can add.
+ *  - HUNYUAN / QWEN / ERNIE read top-level body fields, which only this adapter can add. QWEN
+ *    also covers the DeepSeek models DashScope hosts: they search through the same
+ *    `enable_search` body switch (and think through `enable_thinking`), never through the official
+ *    endpoint's `deepseek_web_search` tool.
  *  - DOUBAO / KIMI / MINIMAX / STEP have no Chat-side search switch (Responses-only or an
  *    independent search API), so their toggle stays off in the UI and nothing is injected.
  */
@@ -35,7 +38,10 @@ internal object DomesticRequestAdapter {
         return when (flavor) {
             VendorFlavor.DEEPSEEK -> model.contains("flash")
             VendorFlavor.HUNYUAN -> model.contains("hunyuan") || Regex("hy\\d").containsMatchIn(model)
-            VendorFlavor.QWEN -> model.contains("qwen") || model.startsWith("qwq")
+            // DashScope hosts other vendors' models too: its own DeepSeek deployment searches with
+            // the same body switch as Qwen, and is *not* the official endpoint's hosted tool.
+            VendorFlavor.QWEN -> model.contains("qwen") || model.startsWith("qwq") ||
+                isDashScopeDeepSeekModel(model)
             VendorFlavor.GLM -> model.contains("glm")
             VendorFlavor.ERNIE -> model.contains("ernie")
             VendorFlavor.SPARK -> model.contains("spark")
@@ -46,6 +52,29 @@ internal object DomesticRequestAdapter {
             else -> false
         }
     }
+
+    /**
+     * DeepSeek families Bailian documents as supporting `enable_search`.
+     *
+     * This is a positive list on purpose. Bailian ships new model ids at its own pace, and a
+     * permissive rule ("anything containing `deepseek`") would send `enable_search` to the
+     * `deepseek-r1-distill-*` line, which does not search — the endpoint would then answer from
+     * memory while the UI showed the switch as on. **A new search-capable model id needs a line
+     * here**; until then it fails closed (switch visible, disabled, explained).
+     */
+    private fun isDashScopeDeepSeekModel(modelId: String): Boolean {
+        val model = modelId.lowercase().trim()
+        if (!model.startsWith("deepseek-")) return false
+        // Bailian's support list excludes the distilled R1 line explicitly.
+        if (model.contains("distill") || model.startsWith("deepseek-r1")) return false
+        val family = model.removePrefix("deepseek-")
+        // v4 pro/flash (including point releases such as v4.1-flash) and the v3.2 line.
+        return DASH_SCOPE_DEEPSEEK_FAMILY.matches(family) || DASH_SCOPE_DEEPSEEK_V3.matches(family)
+    }
+
+    private val DASH_SCOPE_DEEPSEEK_FAMILY = Regex("""^v4(?:\.\d+)*-(?:pro|flash)(?:-[a-z0-9.]+)*$""")
+
+    private val DASH_SCOPE_DEEPSEEK_V3 = Regex("""^v3\.2(?:\.\d+)*$""")
 
     /** Convenience overload for the UI, which knows a model id but not the resolved flavor. */
     fun webSearchModelSupported(

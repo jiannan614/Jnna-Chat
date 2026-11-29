@@ -16,6 +16,26 @@ internal val BottomSheetMaxWidth = 640.dp
 internal val BOTTOM_SHEET_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /**
+ * Finds the Window that hosts [view], walking up the view tree.
+ *
+ * Compose's dialog/sheet content is added to a `DialogLayout`, which *is* the `DialogWindowProvider`
+ * and becomes `LocalView.current` itself — not its parent. The old `LocalView.current.parent as?
+ * DialogWindowProvider` lookup therefore returned null for every dialog, which silently turned the
+ * edge-to-edge fix, the dim reset and (later) the backdrop blur into no-ops. Searching the chain
+ * covers both shapes: provider-on-self and provider-on-a-wrapper.
+ */
+internal fun findDialogWindow(view: android.view.View): android.view.Window? {
+    var node: android.view.View? = view
+    var depth = 0
+    while (node != null && depth < 8) {
+        (node as? DialogWindowProvider)?.let { return it.window }
+        node = node.parent as? android.view.View
+        depth++
+    }
+    return null
+}
+
+/**
  * Restores edge-to-edge / transparent navigation bar inside a Compose dialog window
  * ([ModalBottomSheet], [androidx.compose.ui.window.Dialog], popups).
  *
@@ -26,7 +46,7 @@ internal val BOTTOM_SHEET_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 
  */
 @Composable
 fun DialogWindowEdgeToEdge() {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    val window = findDialogWindow(LocalView.current) ?: return
     SideEffect {
         window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -41,7 +61,7 @@ fun DialogWindowEdgeToEdge() {
  */
 @Composable
 fun DialogWindowNoSystemDim() {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    val window = findDialogWindow(LocalView.current) ?: return
     SideEffect {
         window.setDimAmount(0f)
         window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
@@ -52,8 +72,27 @@ fun DialogWindowNoSystemDim() {
  * window animation whose direction can vary as adjacent dialog windows are removed. */
 @Composable
 fun DialogWindowNoSystemAnimation() {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    val window = findDialogWindow(LocalView.current) ?: return
     SideEffect {
         window.setWindowAnimations(0)
+    }
+}
+
+/**
+ * Keeps the soft keyboard on screen when a dialog or sheet opens over a text field.
+ *
+ * A fresh dialog window has `SOFT_INPUT_STATE_UNSPECIFIED`, which lets the system hide the IME as
+ * soon as the new window takes focus — the composer collapses under the user's finger and the whole
+ * page re-lays out. `STATE_UNCHANGED` leaves the IME exactly as it was; `ADJUST_NOTHING` stops the
+ * window from resizing behind our own inset handling.
+ */
+@Composable
+fun DialogWindowKeepKeyboard() {
+    val window = findDialogWindow(LocalView.current) ?: return
+    SideEffect {
+        window.setSoftInputMode(
+            WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED or
+                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+        )
     }
 }

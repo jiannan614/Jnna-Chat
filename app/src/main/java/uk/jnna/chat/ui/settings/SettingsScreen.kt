@@ -42,6 +42,7 @@ import androidx.annotation.StringRes
 import uk.jnna.chat.R
 import uk.jnna.chat.ui.settings.datacontrol.SettingsDataControlPage
 import uk.jnna.chat.viewmodel.ChatViewModel
+import uk.jnna.chat.ui.motion.iosClickable
 
 /** When true, [SettingsGroup] inside a [SettingsGroupColumn] suppresses its own bottom padding
  *  (spacing is handled by the column's [Arrangement.spacedBy] instead). */
@@ -81,8 +82,9 @@ fun SettingsGroup(
     Column(modifier = modifier.fillMaxWidth().padding(bottom = effectiveBottom)) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
         )
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -101,7 +103,7 @@ fun SettingsGroup(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .glassSurface(shape, GlassWeight.PANEL),
+                        .glassSurface(shape, GlassWeight.PANEL, refract = true),
                 ) {
                     item()
                 }
@@ -190,7 +192,7 @@ fun SettingsAddItem(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(enabled = enabled, onClick = onClick)
+            .iosClickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -239,6 +241,7 @@ internal val baseSettingsGroups = listOf(
         SettingsCategory("transcription", R.string.settings_transcription, R.string.settings_transcription_desc, Icons.Default.ImageSearch),
     )),
     SettingsGroupData(titleRes = R.string.settings_group_memory_data, items = listOf(
+        SettingsCategory("memory", R.string.settings_memory, R.string.settings_memory_desc, Icons.Default.Memory),
         SettingsCategory("datacontrol", R.string.settings_data_control, R.string.settings_data_control_desc, Icons.Default.Storage),
     )),
     SettingsGroupData(titleRes = R.string.settings_group_appearance_language, items = listOf(
@@ -286,10 +289,27 @@ fun SettingsScreen(
         }
     }
     val listState = rememberLazyListState()
+    val chatBackgroundPath by viewModel.settings.chatBackgroundPath.collectAsState()
+    val chatBackgroundDim by viewModel.settings.chatBackgroundDim.collectAsState()
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        // One field for every settings destination: plain background when glass is off, drifting
-        // colour glows when it is on so the translucent panes have something to refract.
-        AmbientOrSolidBackground(Modifier.matchParentSize())
+        // One field for every settings destination. A user wallpaper is reused here so liquid-glass
+        // panes refract the same photo the chat does; without one the drifting colour glows keep the
+        // translucent panes from sitting on a flat plate. Every text block still rides its own
+        // frosted card, so copy never lands directly on the photo.
+        if (chatBackgroundPath.isNotBlank()) {
+            uk.jnna.chat.ui.chat.ChatBackground(
+                path = chatBackgroundPath,
+                dim = chatBackgroundDim,
+                modifier = Modifier.matchParentSize(),
+                // Draws the wallpaper but never publishes into the shared backdrop: the chat
+                // screen is the only publisher, because this overlay's own placement callback
+                // fires inside its scaled enter animation and would park a shrunken wallpaper
+                // rect in the shared state (see ChatBackground.publishToBackdrop).
+                publishToBackdrop = false,
+            )
+        } else {
+            AmbientOrSolidBackground(Modifier.matchParentSize())
+        }
         val twoPane = maxWidth >= SettingsTwoPaneMinWidth
         BackHandler {
             if (twoPane || selectedCategory == null) onBack() else selectedCategory = null

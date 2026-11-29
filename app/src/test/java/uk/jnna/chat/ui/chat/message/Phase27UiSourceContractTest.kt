@@ -83,13 +83,12 @@ class Phase27UiSourceContractTest {
     }
 
     @Test
-    fun `Select Text body is fourteen sp while user bubble keeps its token`() {
+    fun `Select Text shares the user body token without a local size override`() {
         val detail = source("SegmentDetailSheet.kt")
         val user = source("UserMessageBubble.kt")
 
-        assertTrue(detail.contains(
-            "ChatType.userBody.copy(fontSize = 14.sp)"
-        ))
+        assertTrue(detail.contains("style = ChatType.userBody,"))
+        assertFalse(detail.contains("ChatType.userBody.copy(fontSize"))
         assertTrue(user.contains("style = ChatType.userBody"))
     }
 

@@ -276,6 +276,16 @@ data class MessageEntity(
     val consumedAtPass: Int? = null,
     /** [uk.jnna.chat.model.MessageSource] JSON; non-null only for automatic user input. */
     val sourceJson: String? = null,
+    /** Group-member display name for the message header; null for 1:1 chats (§6.3, §11). */
+    val senderName: String? = null,
+    /** Custom member avatar; null renders name + message only, never a generated colour block. */
+    val senderAvatar: String? = null,
+    /** Tag JSON written by the tag engine; null until a message has been tagged (§6.4, §7). */
+    val tags: String? = null,
+    /** Compressed one-liner kept beside the cold original (§8). */
+    val summary: String? = null,
+    /** Compression watermark: the row is never re-summarised below it (§8). */
+    val watermark: Long? = null,
 ) {
     companion object {
         const val UNASSIGNED_RUN_SEQUENCE = -1L

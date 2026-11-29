@@ -9,7 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import uk.jnna.chat.ui.theme.AgoraDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,8 +71,8 @@ internal fun SystemPromptPickerDialog(
         }
     }
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    AgoraDialog(
+        containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.system_prompt), fontWeight = FontWeight.Bold) },
         text = {

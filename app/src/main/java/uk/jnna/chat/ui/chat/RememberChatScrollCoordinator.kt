@@ -12,7 +12,6 @@ import androidx.compose.runtime.setValue
 @Composable
 internal fun rememberChatScrollCoordinator(
     currentConversationId: String?,
-    imeBottomPx: Int,
 ): ChatScrollCoordinator {
     val listState = rememberLazyListState()
     val absoluteBottomScrollPhaseState = remember(currentConversationId) {
@@ -29,14 +28,6 @@ internal fun rememberChatScrollCoordinator(
         mutableStateOf(false)
     }
     val composerInputFocusedState = remember { mutableStateOf(false) }
-    val imeBottomAnchorStateHolder = remember(currentConversationId) {
-        mutableStateOf(
-            ImeBottomAnchorState(
-                observedInsetPx = imeBottomPx,
-                bottomEligibleBeforeInsetChange = false,
-            )
-        )
-    }
     val viewportHeightState = remember { mutableIntStateOf(0) }
     val messageHeights = remember(currentConversationId) { mutableStateMapOf<String, Int>() }
     val hydratedMessageIds = remember(currentConversationId) { mutableStateMapOf<String, Unit>() }
@@ -51,7 +42,6 @@ internal fun rememberChatScrollCoordinator(
         isNearAbsoluteBottomState,
         isWithinAbsoluteBottomAttachThresholdState,
         composerInputFocusedState,
-        imeBottomAnchorStateHolder,
         viewportHeightState,
         messageHeights,
         hydratedMessageIds,
@@ -67,7 +57,6 @@ internal fun rememberChatScrollCoordinator(
             isWithinAbsoluteBottomAttachThresholdState =
                 isWithinAbsoluteBottomAttachThresholdState,
             composerInputFocusedState = composerInputFocusedState,
-            imeBottomAnchorStateHolder = imeBottomAnchorStateHolder,
             viewportHeightState = viewportHeightState,
             messageHeights = messageHeights,
             hydrationRegistry = ConversationHydrationRegistry(

@@ -42,6 +42,7 @@ class GenerationManager(
     private val conversations: uk.jnna.chat.data.repository.ConversationRepository,
     private val context: android.content.Context,
     private val customProviders: () -> List<CustomProviderConfig> = { emptyList() },
+    memoryDao: uk.jnna.chat.data.local.MemoryDao? = null,
 ) {
     private val providerPassEffects = ProviderPassEffectExecutor()
     private val runFinalizationExecutor = GenerationRunFinalizationExecutor(conversations)
@@ -55,6 +56,7 @@ class GenerationManager(
         isAppInForeground = { AppForegroundTracker.isInForeground },
         releaseForegroundLease = AgoraForegroundService::release,
         notify = ::showTerminalNotification,
+        memoryRunner = memoryDao?.let(::MemoryEffectRunner),
     )
 
     internal fun showTerminalNotification(
@@ -155,6 +157,14 @@ class GenerationManager(
         var terminalPersisted = false
         var terminalConversationVisible: Boolean? = null
         var terminalOutputText = ""
+        // Parsed from the raw reply before the clean text is persisted: the same single parse
+        // produces both halves, so the bubble, the database and the executed ops can never diverge.
+        var terminalMemoryOps: List<uk.jnna.chat.api.MemoryOp> = emptyList()
+        var terminalMemoryDropped = 0
+        // Captured while the request path is in scope; the terminal write lives in `finally` and
+        // cannot see it. See the no-sources diagnostic below.
+        var terminalSearchEffective = false
+        var terminalSearchFlavor = uk.jnna.chat.data.VendorFlavor.AUTO
 
         fun projectOutput(message: ChatMessage): ChatMessage =
             message.withBoundedOutputTextTransform(callbacks.transformFinalText)
@@ -242,6 +252,11 @@ class GenerationManager(
                 "messages=${currentPath.size} tools=${rawProviderConfig.tools.orEmpty().size}",
             )
             val providerConfig = rawProviderConfig
+            // `deepseekWebSearchEnabled` already holds the capability answer (the builder narrows
+            // the raw switch to "this request really searches"), so the diagnostic reuses it
+            // instead of deriving a second opinion.
+            terminalSearchEffective = providerConfig.deepseekWebSearchEnabled
+            terminalSearchFlavor = uk.jnna.chat.api.resolvedSearchFlavor(providerConfig)
 
             val providerRequestOrdinal = 0
 
@@ -472,8 +487,35 @@ val providerRequestIndex = providerRequestOrdinal
                             runSequence = modelRunSequence,
                             answerDeltas = output.currentAnswerDeltas.toList(),
                         ).toMessage()
-                        val finalMessage = projectOutput(generatedMessage)
+                        val projected = projectOutput(generatedMessage)
+                        val memoryParse = uk.jnna.chat.api.MemoryMarkup.extractAndStrip(projected.text)
+                        terminalMemoryOps = memoryParse.ops
+                        terminalMemoryDropped = memoryParse.dropped
+                        // The assistant turn is stored without the protocol block: replaying it
+                        // would teach the model to copy its own markup back into the next reply.
+                        val finalMessage = if (memoryParse.text == projected.text) {
+                            projected
+                        } else {
+                            projected.copy(text = memoryParse.text)
+                        }
                         terminalOutputText = finalMessage.text
+                        // "Search is on" now means the request carried the switch. Whether the
+                        // vendor actually searched is outside the client's control: Bailian in
+                        // particular is documented as returning 200 with no source fields. Record
+                        // it (no UI) so a silent no-op is diagnosable instead of invisible.
+                        if (
+                            uk.jnna.chat.api.hostedSearchReturnedNoSources(
+                                searchEffective = terminalSearchEffective,
+                                replyHasText = finalMessage.text.isNotBlank(),
+                                citationCount = output.citationCount,
+                            )
+                        ) {
+                            DebugLog.w(
+                                "AgoraWebSearch",
+                                "hosted search returned no sources provider=${config.providerName} " +
+                                    "model=${config.modelId} flavor=$terminalSearchFlavor",
+                            )
+                        }
                         terminalConversationVisible = callbacks.isConversationVisible?.invoke()
                         val terminalDisposition = generationTerminalDisposition(
                             messageStatus = output.currentStatus,
@@ -535,6 +577,10 @@ val providerRequestIndex = providerRequestOrdinal
                     foregroundLeaseAcquired = foregroundLeaseAcquired,
                     isContextCompact = modelMessageId.startsWith(Constants.COMPACT_MSG_PREFIX),
                     conversationVisible = terminalConversationVisible,
+                    memoryOps = terminalMemoryOps,
+                    memoryRefs = config.memoryInjection?.refToRowId.orEmpty(),
+                    memoryDropped = terminalMemoryDropped,
+                    memorySource = config.senderMemberId,
                 ),
                 callbacks = callbacks.completionEffectsCallbacks(),
             )

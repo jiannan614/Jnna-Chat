@@ -274,7 +274,10 @@ internal fun AssistantMessageContent(
                     Modifier
                         .glassSurface(
                             shape = AssistantBubbleShape,
-                            weight = GlassWeight.THIN,
+                            weight = GlassWeight.CONTENT,
+                            // Bubbles ride the same liquid material as the rest of the app, but
+                            // without a backdrop slice: they scroll with the list, and sampling a
+                            // moving pane every frame is what the old opt-out was protecting.
                             // Bubbles take their cast from the active scheme, so switching the
                             // palette repaints the conversation too.
                             fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -289,6 +292,10 @@ internal fun AssistantMessageContent(
             .then(if (isStreaming) Modifier.nestedScroll(horizontalScrollEater) else Modifier)
     ) {
         Column {
+            // §11: a group member's reply is introduced by its name (and avatar, when it has one).
+            if (message.senderName != null) {
+                MessageSenderHeader(message.senderName, message.senderAvatar, isStreaming)
+            }
             if (includeOuterSpacing && !showBubble) Spacer(modifier = Modifier.height(FormerAssistantStatusSpacerHeight))
 
             // GenerationManager already publishes a bounded stream cadence. A second UI debounce
@@ -298,11 +305,15 @@ internal fun AssistantMessageContent(
             // A model that writes tool-call markup as text must not show it. The strip is a
             // no-op unless the marker is present, and the cheap guard keeps the common path free.
             val renderedText = remember(message.text) {
-                if (uk.jnna.chat.api.ServerToolMarkup.containsMarkup(message.text)) {
-                    uk.jnna.chat.api.ServerToolMarkup.strip(message.text)
-                } else {
-                    message.text
-                }
+                // Memory protocol blocks are stripped the same way and for the same reason: they
+                // stream in as ordinary text and must never flash in the bubble.
+                uk.jnna.chat.api.MemoryMarkup.stripForDisplay(
+                    if (uk.jnna.chat.api.ServerToolMarkup.containsMarkup(message.text)) {
+                        uk.jnna.chat.api.ServerToolMarkup.strip(message.text)
+                    } else {
+                        message.text
+                    },
+                )
             }
 
             Column {
@@ -553,6 +564,12 @@ internal fun AssistantMessageContent(
                             )
                         }
                     }
+                }
+                // Memory operations sit between the answer and the action row: they are a property
+                // of this turn (what it remembered, changed, forgot), not of the answer text, and
+                // they render only when the reply produced records.
+                if (message.participant == Participant.MODEL) {
+                    MemoryOpsCard(messageId = message.id)
                 }
                 if (message.participant == Participant.MODEL && showActions) {
                     val informationActionsAlpha by animateFloatAsState(

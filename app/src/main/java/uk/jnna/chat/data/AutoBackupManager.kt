@@ -120,6 +120,14 @@ class AutoBackupManager(
 
     // ── Private ───────────────────────────────────────────────
 
+    /**
+     * New backups are `.jnna`. `.agora` stays readable: existing users' auto-backup folders and
+     * hand-kept exports carry the old suffix, and refusing to see them would silently stop their
+     * rotation (and their cleanup) instead of restoring it.
+     */
+    private fun File.hasBackupExtension(): Boolean =
+        name.endsWith(".jnna") || name.endsWith(".agora")
+
     private suspend fun performBackup(): Pair<File, DataExporter.ExportResult>? =
         withContext(Dispatchers.IO) {
         var cleanupTarget: File? = null
@@ -128,14 +136,14 @@ class AutoBackupManager(
             if (!dir.exists() && !dir.mkdirs()) return@withContext null
 
             val sdf = SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US)
-            val filename = "${SettingsBackupPreferenceStore.BACKUP_FILE_PREFIX}${sdf.format(Date())}.agora"
+            val filename = "${SettingsBackupPreferenceStore.BACKUP_FILE_PREFIX}${sdf.format(Date())}.jnna"
             val file = File(dir, filename)
             val tmpFile = File(dir, "$filename.tmp")
             cleanupTarget = tmpFile
             val baselineFile = dir.listFiles { candidate ->
                 candidate.isFile &&
                     SettingsBackupPreferenceStore.isBackupFileName(candidate.name) &&
-                    candidate.name.endsWith(".agora")
+                    candidate.hasBackupExtension()
             }?.maxByOrNull(File::lastModified)
 
             val categoryKeys = settingsManager.autoBackupCategories.safeRead("conversations,memories,system_prompts,settings")
@@ -235,7 +243,7 @@ class AutoBackupManager(
 
         dir.listFiles { f ->
             f.isFile && SettingsBackupPreferenceStore.isBackupFileName(f.name) &&
-                f.name.endsWith(".agora")
+                f.hasBackupExtension()
         }?.forEach { file ->
             if (file.lastModified() < cutoffTime) {
                 runCatching { file.delete() }

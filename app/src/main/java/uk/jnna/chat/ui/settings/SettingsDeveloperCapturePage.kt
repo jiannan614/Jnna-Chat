@@ -41,7 +41,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.AlertDialog
+import uk.jnna.chat.ui.theme.AgoraDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -67,6 +67,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -93,6 +94,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import uk.jnna.chat.ui.components.AgoraDropdownMenu
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
+import uk.jnna.chat.ui.theme.GlassWeight
+import uk.jnna.chat.ui.theme.glassSurface
+import uk.jnna.chat.ui.motion.iosClickable
 
 private const val CaptureCrossfadeDurationMillis = 250
 private val CaptureEdgeTolerance = 2.dp
@@ -162,7 +166,8 @@ internal fun SettingsDeveloperCapturePage(
 
     selectedEvent?.let { event ->
         val rawEventDetails = remember(event) { event.rawDetails() }
-        AlertDialog(
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { selectedEvent = null },
             title = {
                 Text(
@@ -200,7 +205,8 @@ internal fun SettingsDeveloperCapturePage(
     }
 
     if (showClearConfirmation) {
-        AlertDialog(
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { showClearConfirmation = false },
             title = {
                 Text(
@@ -569,13 +575,14 @@ private fun CaptureEventCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 8.dp),
+            .padding(bottom = 8.dp)
+            .glassSurface(RoundedCornerShape(24.dp), GlassWeight.PANEL, refract = true),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
     ) {
         SettingsItem(
-            modifier = Modifier.clickable(onClick = onClick),
+            modifier = Modifier.iosClickable(onClick = onClick),
             headlineContent = {
                 AnimatedContent(
                     targetState = viewMode,

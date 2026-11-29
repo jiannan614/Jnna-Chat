@@ -45,6 +45,7 @@ import uk.jnna.chat.ui.theme.GlassWeight
 import uk.jnna.chat.ui.theme.glassSurface
 import uk.jnna.chat.ui.settings.datacontrol.SettingsDataControlPage
 import uk.jnna.chat.viewmodel.ChatViewModel
+import uk.jnna.chat.ui.motion.iosClickable
 
 internal val SettingsTwoPaneMinWidth = 840.dp
 private val SettingsNavigationPaneWidth = 400.dp
@@ -113,7 +114,7 @@ private fun SettingsNavigationPane(
     modifier: Modifier = Modifier,
 ) {
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Column(modifier = modifier.glassSurface(SettingsNavigationPaneShape, GlassWeight.THIN)) {
+    Column(modifier = modifier.glassSurface(SettingsNavigationPaneShape, GlassWeight.THIN, refract = true)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -127,7 +128,9 @@ private fun SettingsNavigationPane(
             Spacer(Modifier.width(14.dp))
             Text(
                 text = stringResource(R.string.settings_title),
-                style = MaterialTheme.typography.headlineSmall,
+                // The page title is the anchor of the whole screen: one step up from the old
+                // headlineSmall so it outranks the group headings instead of tying with them.
+                style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -145,8 +148,12 @@ private fun SettingsNavigationPane(
                     item("header:$titleRes") {
                         Text(
                             text = stringResource(titleRes),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
+                            // Section headings used to be 13sp primary-coloured, which read as
+                            // links and left the page without a hierarchy. 16sp bold in the body
+                            // colour reads as a heading and lets the cards carry the accent.
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(start = 12.dp, top = 18.dp, bottom = 6.dp),
                         )
                     }
@@ -214,7 +221,7 @@ private fun SettingsNavigationItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .clickable(onClick = onClick),
+            .iosClickable(onClick = onClick),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -272,10 +279,14 @@ internal fun SettingsCategoryHome(
             val group = settingsGroups[groupIndex]
             Column(modifier = Modifier.fillMaxWidth()) {
                 group.titleRes?.let { titleRes ->
+                    // Same contract as the two-pane list above: 16sp bold in the body colour.
+                    // Section headings that share the link colour and the label size vanish into
+                    // the page — this is the single-column path, so both must stay in sync.
                     Text(
                         text = stringResource(titleRes),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
@@ -295,11 +306,12 @@ internal fun SettingsCategoryHome(
                     }
                     Surface(
                         shape = shape,
-                        color = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 1.dp,
+                        color = Color.Transparent,
+                        tonalElevation = 0.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(shape)
+                            .glassSurface(shape, GlassWeight.PANEL, refract = true)
                             .clickable { onCategorySelected(category.key) },
                     ) {
                         Row(
@@ -364,6 +376,7 @@ internal fun SettingsDestination(
         "language" -> SettingsLanguagePage(viewModel, onBack)
         "titlegen" -> SettingsTitleGenPage(viewModel, onBack)
         "transcription" -> SettingsTranscriptionPage(viewModel, onBack)
+        "memory" -> SettingsMemoryPage(viewModel, onBack)
         "datacontrol" -> SettingsDataControlPage(viewModel, onBack)
         "appearance" -> SettingsAppearancePage(viewModel, onBack)
         "developer" -> SettingsDeveloperPage(viewModel, onBack, onDisabled = onBack)

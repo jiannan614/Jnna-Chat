@@ -1,5 +1,4 @@
 package uk.jnna.chat.ui.settings.datacontrol
-
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +31,7 @@ import uk.jnna.chat.data.DataExporter
 import uk.jnna.chat.data.DataImporter
 import uk.jnna.chat.viewmodel.ChatViewModel
 import uk.jnna.chat.ui.components.optionClickable
+import uk.jnna.chat.ui.theme.AgoraDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,7 +89,6 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     val isExporting = exportProgress != null
     val isImporting = importProgress != null
-
     LaunchedEffect(Unit) { viewModel.dataControl.refreshCounts() }
 
     // Capture export selections so they survive the SAF picker flow
@@ -266,8 +266,8 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             } else {
                 stringResource(R.string.gpt_import_progress)
             }
-            AlertDialog(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            AgoraDialog(
+                containerColor = Color.Transparent,
                 onDismissRequest = { },
                 title = { Text(label, fontWeight = FontWeight.Bold) },
                 text = {
@@ -292,8 +292,8 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     // Third-party source picker: one entry, two archive layouts.
     if (showThirdPartySourceDialog) {
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { showThirdPartySourceDialog = false },
             title = {
                 Text(
@@ -345,7 +345,7 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 showExportDialog = false
                 pendingExportCategories = categories
                 pendingExportIncludeApiKeys = includeApiKeys
-                val filename = "Jnna_export_${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}.agora"
+                val filename = "Jnna_export_${java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())}.jnna"
                 exportLauncher.launch(filename)
             }
         )
@@ -353,8 +353,8 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     // Invalid import error
     if (invalidImportMessage != null) {
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { invalidImportMessage = null },
             title = { Text(stringResource(R.string.data_import_title), fontWeight = FontWeight.Bold) },
             text = { Text(invalidImportMessage!!) },
@@ -392,8 +392,8 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             .filter { it.uuid in claudeSelectedIds }
             .sumOf { it.messageCount }
 
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = {
                 showClaudeImportDialog = false
                 pendingExternalReplace = null
@@ -523,8 +523,8 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     }
 
     pendingExternalReplace?.let { (isClaude, selectedIds) ->
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = {
                 pendingExternalReplace = null
                 if (isClaude) showClaudeImportDialog = true else showGptImportDialog = true
@@ -585,8 +585,8 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     // Claude import success dialog
     if (showClaudeSuccessDialog && claudeImportResult != null) {
         val result = claudeImportResult!!
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = {
                 showClaudeSuccessDialog = false
                 viewModel.importExport.clearClaudeImportState()
@@ -626,8 +626,8 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             .filter { it.uuid in gptSelectedIds }
             .sumOf { it.messageCount }
 
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = {
                 showGptImportDialog = false
                 pendingExternalReplace = null
@@ -759,8 +759,8 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     // GPT import success dialog
     if (showGptSuccessDialog && gptImportResult != null) {
         val result = gptImportResult!!
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = {
                 showGptSuccessDialog = false
                 viewModel.importExport.clearGptImportState()

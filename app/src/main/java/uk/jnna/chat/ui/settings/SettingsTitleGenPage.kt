@@ -24,6 +24,7 @@ import uk.jnna.chat.data.modelDisplayName
 import uk.jnna.chat.data.providerDisplayName
 import uk.jnna.chat.viewmodel.ChatViewModel
 import uk.jnna.chat.ui.components.optionClickable
+import uk.jnna.chat.ui.theme.AgoraDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -124,8 +125,8 @@ fun SettingsTitleGenPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     if (showTitleModelDialog) {
         val enabledModelsList = enabledModels.toList()
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { showTitleModelDialog = false },
             title = { Text(stringResource(R.string.title_gen_select_model), fontWeight = FontWeight.Bold) },
             text = {

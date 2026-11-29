@@ -131,8 +131,30 @@ internal val CHAT_BACKGROUND_PATH = stringPreferencesKey("chat_background_path")
 internal val CHAT_BACKGROUND_DIM = floatPreferencesKey("chat_background_dim")
 /** Frosted, semi-transparent panels for the composer, drawer, top bar and settings. */
 internal val GLASS_EFFECTS_ENABLED = booleanPreferencesKey("glass_effects_enabled")
+/** Hairline under each of the user's own messages; on by default (it separates the turns). */
+internal val USER_MESSAGE_DIVIDER = booleanPreferencesKey("user_message_divider")
+/** Master switch for long-term memory: off means neither injection nor writes. */
+internal val MEMORY_ENABLED = booleanPreferencesKey("memory_enabled")
+/** Allow the model to write/update/delete memories; off keeps memory read-only. */
+internal val MEMORY_AUTO_WRITE = booleanPreferencesKey("memory_auto_write")
+/** Slowly drifting colour glows behind the settings field and the chat surface. */
+internal val DYNAMIC_BACKDROP = booleanPreferencesKey("dynamic_backdrop")
+/** Liquid-glass chrome: blurred backdrop, refractive rim, travelling highlight, press give. */
+internal val LIQUID_GLASS_ENABLED = booleanPreferencesKey("liquid_glass_enabled")
+
+/** Which material the panes are painted with: [GLASS_STYLE_LIQUID] or [GLASS_STYLE_ACRYLIC]. */
+internal val GLASS_STYLE = stringPreferencesKey("glass_style")
+
+internal const val GLASS_STYLE_LIQUID = "liquid"
+internal const val GLASS_STYLE_ACRYLIC = "acrylic"
 /** "bubble" wraps every message in a rounded container; "plain" draws text on the backdrop. */
 internal val MESSAGE_BUBBLE_STYLE = stringPreferencesKey("message_bubble_style")
+/**
+ * Last position of the hosted web-search switch. Conversations never get a fresh "off" after the
+ * user turns search on: the value here seeds every conversation that has no override of its own,
+ * so a new chat window opens with the same search state as the previous one.
+ */
+internal val DEEPSEEK_WEB_SEARCH_STICKY = booleanPreferencesKey("deepseek_web_search_sticky")
 internal val FIRST_LAUNCH_TIME = longPreferencesKey("first_launch_time")
 internal val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
 internal val RATING_PROMPT_SUBMITTED = booleanPreferencesKey("rating_prompt_submitted")

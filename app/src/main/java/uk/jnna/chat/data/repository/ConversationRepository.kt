@@ -177,6 +177,12 @@ class ConversationRepository(
                 if (page.size < ATTACHMENT_REFERENCE_PAGE_SIZE) break
             }
             chatDao.deleteMessagesByConversation(id)
+            // Memory is scoped by string, not by a foreign key, so the cascade is explicit here.
+            // Forking copies messages into a new id, which starts with an empty memory by design.
+            database?.memoryDao()?.deleteByScope(uk.jnna.chat.data.local.MemoryScope.of(id))
+            // The in-message cards read their own table; leaving rows behind would make a future
+            // conversation that reuses the id inherit someone else's operation history.
+            database?.memoryDao()?.deleteRecordsByConversation(id)
             chatDao.deleteConversation(id)
             scheduled = enqueueMessageAttachmentDebt(attachmentReferences) or when {
                 draftAttachmentsRaw != null && draftAttachments == null -> enqueueAttachmentReconcile()

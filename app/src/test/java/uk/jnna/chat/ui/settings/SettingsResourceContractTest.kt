@@ -168,6 +168,8 @@ class SettingsResourceContractTest {
             "color_scheme" to "Color Scheme",
             "scheme_style" to "Scheme Style",
             "blur_effects" to "Blur Effects",
+            "dynamic_backdrop" to "Animated Color Backdrop",
+            "liquid_glass" to "Liquid Glass",
             "reduce_motion" to "Reduce Motion",
             "haptic_feedback" to "Haptic Feedback",
             "stick_to_bottom" to "Stick to Bottom",
@@ -188,6 +190,101 @@ class SettingsResourceContractTest {
         expected.forEach { (key, title) ->
             assertEquals("English Appearance title resource $key", title, values[key])
         }
+    }
+
+    @Test
+    fun animatedColorBackdropIsOffByDefaultAndListedAfterAcrylicGlass() {
+        val effects = readSettingsSource("AppearanceEffectsSettings.kt")
+        val manager = readAppSource("data/SettingsManager.kt")
+
+        assertTrue(manager.contains("it[DYNAMIC_BACKDROP] ?: false"))
+        assertTrue(effects.contains("R.string.dynamic_backdrop"))
+        val backdrop = effects.indexOf("R.string.dynamic_backdrop")
+        assertTrue(backdrop > effects.indexOf("R.string.glass_effects"))
+        assertTrue(backdrop < effects.indexOf("R.string.message_bubbles"))
+        assertTrue(effects.contains("setDynamicBackdrop(!dynamicBackdrop)"))
+    }
+
+    @Test
+    fun animatedColorBackdropFallsBackToTheStillFieldWhenMotionIsReduced() {
+        val design = readAppSource("ui/theme/GlassDesign.kt")
+
+        assertTrue(
+            design.contains(
+                "effects.dynamicBackdrop && LocalAgoraMotionPolicy.current.allowContinuousMotion",
+            ),
+        )
+        assertTrue(design.contains("if (!animate)"))
+        assertTrue(design.contains("if (effects.glassEnabled || effects.dynamicBackdrop)"))
+    }
+
+    @Test
+    fun thereIsExactlyOneGlassMaterial() {
+        val design = readAppSource("ui/theme/GlassDesign.kt")
+        val effects = readSettingsSource("AppearanceEffectsSettings.kt")
+        val manager = readAppSource("data/SettingsManager.kt")
+
+        // One material, one switch. The app used to carry a second "liquid glass" toggle plus an
+        // acrylic renderer behind it; every surface that opted out of liquid drifted into looking
+        // like a flat plastic plate, and a settings reset could silently turn the whole app back
+        // into acrylic. Both are gone: `glassSurface` has a single path, and `Glass off` is the
+        // only way to lose the material.
+        assertTrue(design.contains("liquidGlassSurface("))
+        assertFalse(design.contains("acrylicAlphas"))
+        assertFalse(design.contains("liquid: Boolean = true"))
+        assertFalse(design.contains("liquid = false"))
+        assertFalse(design.contains("liquidGlassEnabled"))
+        assertFalse(effects.contains("R.string.liquid_glass"))
+        // The stored key survives for settings import, but nothing reads it any more.
+        assertTrue(manager.contains("LIQUID_GLASS_ENABLED"))
+    }
+
+    @Test
+    fun overlayPanelsAreFrostedInsteadOfFlatOrFullyTransparent() {
+        val design = readAppSource("ui/theme/GlassDesign.kt")
+        val models = readAppSource("ui/settings/SettingsModelsPresentation.kt")
+        val twoPane = readAppSource("ui/settings/SettingsTwoPane.kt")
+        val capture = readAppSource("ui/settings/SettingsDeveloperCapturePage.kt")
+        val prompts = readAppSource("ui/settings/SettingsPromptsPage.kt")
+
+        assertTrue(design.contains("internal fun Modifier.agoraSheetGlass("))
+        // Settings cards refract the wallpaper when there is one (`refract = true`) but stay
+        // ambient when there is not, so they never fall back to dense frost.
+        assertTrue(models.contains(".glassSurface(shape, GlassWeight.PANEL, refract = true)"))
+        assertTrue(twoPane.contains(".glassSurface(shape, GlassWeight.PANEL, refract = true)"))
+        assertTrue(capture.contains(
+            ".glassSurface(RoundedCornerShape(24.dp), GlassWeight.PANEL, refract = true)",
+        ))
+        // Sheets go through the shared shell, which owns the pane, the window setup and the blur.
+        assertTrue(prompts.contains("AgoraModalBottomSheet("))
+        // Unselected navigation items and page backgrounds stay transparent on purpose.
+        assertTrue(twoPane.contains("Color.Transparent"))
+    }
+
+    @Test
+    fun modalSheetPaintsItsMaterialOnThePaneNotOnTheWindow() {
+        val shell = readAppSource("ui/components/AgoraModalBottomSheet.kt")
+        // Material3 applies ModalBottomSheet's `modifier` to the window-filling box. Material there
+        // painted a plate over the whole screen (and ran a full-screen blur under glass), which is
+        // exactly the "sheet opens as a transparent slab with the background above the screen"
+        // failure. The pane has to be its own composable inside the content.
+        assertTrue(shell.contains("modifier = modifier,"))
+        assertFalse(shell.contains("modifier.agoraSheetGlass"))
+        assertTrue(shell.contains(".agoraSheetGlass(behindBlurred = blurred)"))
+        assertTrue(shell.contains("contentWindowInsets = { WindowInsets(0) }"))
+        // The sheet's own insets used to pad the content; with them zeroed the pane keeps its own.
+        assertTrue(shell.contains("BottomSheetDefaults.DragHandle()"))
+    }
+
+    @Test
+    fun liquidGlassKeepsItsStillMaterialWhenMotionIsReduced() {
+        val liquid = readAppSource("ui/theme/LiquidGlass.kt")
+
+        assertTrue(liquid.contains("LocalAgoraMotionPolicy.current.allowContinuousMotion"))
+        assertFalse(liquid.contains("rememberInfiniteTransition"))
+        assertTrue(liquid.contains("drawWallpaperSlice"))
+        // The slice is drawn on the REFRACT ground, which `backdrop` and `refract` both select.
+        assertTrue(liquid.contains("if (paint.ground == GlassGround.REFRACT && wallpaper != null)"))
     }
 
     @Test
@@ -293,6 +390,15 @@ class SettingsResourceContractTest {
             .apply { isNamespaceAware = true }
             .newDocumentBuilder()
             .parse(file)
+
+    private fun readAppSource(relativePath: String): String {
+        val file = File(
+            locateResourceDirectory().parentFile,
+            "java/uk/jnna/chat/$relativePath",
+        )
+        assertTrue("Missing app source: ${file.path}", file.isFile)
+        return file.readText()
+    }
 
     private fun readSettingsSource(fileName: String): String {
         val file = File(

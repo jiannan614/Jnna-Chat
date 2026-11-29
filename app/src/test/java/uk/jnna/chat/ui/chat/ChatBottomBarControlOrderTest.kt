@@ -20,6 +20,11 @@ class ChatBottomBarControlOrderTest {
         assertTrue(surface.contains(".glassSurface("))
         assertTrue(surface.contains("weight = GlassWeight.THIN"))
         assertTrue(surface.contains("WindowInsets.navigationBars.union(WindowInsets.ime)"))
+        // Opening the drawer dismisses the IME and ignores its stale inset, so the panel always
+        // occupies its own fixed space instead of filling the keyboard's old area.
+        assertTrue(surface.contains("keyboardController?.hide()"))
+        assertTrue(surface.contains("focusManager.clearFocus(force = true)"))
+        assertTrue(surface.contains("if (drawerOpen) WindowInsets.navigationBars"))
         // The list, not a painted rectangle, owns the bottom fade so the chat background shows through.
         assertTrue(chatApp.contains(".gradientBlur("))
         assertTrue(chatApp.contains("blurAtTopDp = if (blurEffectsEnabled) 8f else 0f"))
@@ -33,6 +38,38 @@ class ChatBottomBarControlOrderTest {
         assertFalse(surface.contains("isExpanded"))
         assertFalse(surface.contains("expandedGradientTopPaddingPx"))
         assertFalse(surface.contains("fillMaxHeight()"))
+    }
+
+    @Test
+    fun `function drawer closes on outside tap and back, and frosts the chat behind it`() {
+        val chatApp = mainSource("uk/jnna/chat/ui/chat/ChatApp.kt")
+        val effects = mainSource("uk/jnna/chat/ui/chat/ChatFunctionDrawerEffects.kt")
+
+        assertTrue(chatApp.contains(
+            "FunctionDrawerDismissScrim(visible = composer.showFunctionDrawer)",
+        ))
+        assertTrue(chatApp.contains("Modifier.functionDrawerBackdrop()"))
+        assertTrue(chatApp.contains(".then(drawerBackdrop)"))
+        assertTrue(effects.contains("clickable(interactionSource = null"))
+        // Outside-tap and Back both dismiss, but only while the drawer is up. The scrim is a
+        // full-screen clickable layer: left in the tree while closed it is the topmost hit target,
+        // so the top bar loses its taps and the message list loses its drags, and an ungated
+        // BackHandler steals the system Back gesture from navigation.
+        assertTrue(effects.contains("BackHandler(enabled = visible, onBack = onDismiss)"))
+        assertFalse(effects.contains("BackHandler(onBack = onDismiss)"))
+        assertTrue(effects.contains("Modifier.blur") || effects.contains("blur(18.dp"))
+    }
+
+    @Test
+    fun `chat body consumes the keyboard inset in layout instead of correcting the scroll later`() {
+        val chatApp = mainSource("uk/jnna/chat/ui/chat/ChatApp.kt")
+
+        // The message list, scroll button and overlays share a box that shrinks with the IME, so
+        // old messages stay above the keyboard without a per-frame scroll correction.
+        assertTrue(chatApp.contains(".imePadding()"))
+        assertTrue(chatApp.contains(".then(drawerBackdrop)"))
+        assertFalse(chatApp.contains("IME_INSET_QUANTUM_DP"))
+        assertFalse(chatApp.contains("imeBottomQuantized"))
     }
 
     @Test
@@ -58,37 +95,37 @@ class ChatBottomBarControlOrderTest {
     fun `capability menu keeps service tier but no removed OpenAI Search item`() {
         val source = File(
             locateMainSourceRoot(),
-            "uk/jnna/chat/ui/chat/bottombar/ComposerToolsMenuContent.kt",
+            "uk/jnna/chat/ui/chat/bottombar/ComposerFunctionDrawer.kt",
         ).readText()
-        val serviceTierCondition = "if (openAiServiceTierAvailable && isModelValid)"
+        val host = File(
+            locateMainSourceRoot(),
+            "uk/jnna/chat/ui/chat/ComposerDrawerHost.kt",
+        ).readText()
 
-        assertEquals(1, source.countOccurrences(serviceTierCondition))
+        assertTrue(source.contains("serviceTierVisible: Boolean"))
+        assertTrue(host.contains("serviceTierVisible = controls.openAiServiceTierState.available"))
         // OpenAI-hosted Search was removed with the built-in OpenAI provider; only the DeepSeek
         // server-side tool and the generic Web Search toggle remain.
-        assertFalse(source.contains("if (openAiWebSearchAvailable && isModelValid)"))
-        assertTrue(source.contains("showWebSearch: Boolean"))
+        assertFalse(source.contains("openAiWebSearchAvailable && isModelValid"))
+        assertFalse(source.contains("webSearchVisible"))
     }
 
     @Test
     fun `Low Context Mode disables only capability controls`() {
         val bar = mainSource("uk/jnna/chat/ui/chat/bottombar/ChatBottomBar.kt")
-        val menu = mainSource("uk/jnna/chat/ui/chat/bottombar/ComposerToolsMenuContent.kt")
+        val drawer = mainSource("uk/jnna/chat/ui/chat/bottombar/ComposerFunctionDrawer.kt")
 
-        // The gate is derived once from the low-context flag and threaded into the tools menu.
+        // The gate is derived once from the low-context flag and applied to the row's two toggles.
         assertTrue(bar.contains("val capabilityControlsEnabled = !lowContextModeEnabled"))
-        assertTrue(bar.contains("showLowContextMode = showLowContextMode"))
-        assertTrue(bar.contains("capabilityControlsEnabled = capabilityControlsEnabled"))
-        assertTrue(menu.contains("if (showLowContextMode)"))
-        assertTrue(menu.contains("R.string.low_context_mode"))
-        assertTrue(menu.contains("checked = lowContextModeEnabled"))
-        assertTrue(menu.contains("onCheckedChange = onLowContextModeToggle"))
-
-        // Only capability items carry the gate. Compact and Advanced sit outside it.
-        val gatedItems = menu.countOccurrences("enabled = capabilityControlsEnabled")
-        assertEquals(6, gatedItems)
-        assertTrue(menu.contains("enabled = canCompact && !isCompacting"))
-        assertTrue(menu.contains("R.string.advanced_settings"))
-        assertFalse(menu.contains("enabled = capabilityControlsEnabled && !canCompact"))
+        assertEquals(2, bar.countOccurrences("enabled = capabilityControlsEnabled"))
+        // The low-context switch itself lives in the drawer and is never gated by itself.
+        assertTrue(drawer.contains("if (showLowContextMode)"))
+        assertTrue(drawer.contains("R.string.low_context_mode"))
+        assertTrue(drawer.contains("checked = lowContextModeEnabled"))
+        assertTrue(drawer.contains("onToggle = onLowContextModeToggle"))
+        assertTrue(drawer.contains("enabled = canCompact && !isCompacting"))
+        assertTrue(drawer.contains("R.string.advanced_settings"))
+        assertFalse(drawer.contains("enabled = capabilityControlsEnabled && !canCompact"))
     }
 
     @Test
@@ -135,7 +172,9 @@ class ChatBottomBarControlOrderTest {
             "uk/jnna/chat/viewmodel/ConversationUiStateAssembler.kt",
         )
 
-        assertEquals(2, chatApp.countOccurrences("contextUsage.estimatedTokenCount"))
+        // Three readers of the same projection: the top bar status line, the composer control row,
+        // and the context breakdown dialog that replaced the drawer's token table.
+        assertEquals(3, chatApp.countOccurrences("contextUsage.estimatedTokenCount"))
         assertTrue(chatApp.contains("totalTokens = contextUsage.estimatedTokenCount"))
         assertTrue(chatApp.contains(
             "contextEstimatedTokens = contextUsage.estimatedTokenCount"

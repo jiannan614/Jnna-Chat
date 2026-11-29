@@ -59,7 +59,6 @@ internal class ChatScrollCoordinator internal constructor(
     private val isNearAbsoluteBottomState: MutableState<Boolean>,
     private val isWithinAbsoluteBottomAttachThresholdState: MutableState<Boolean>,
     private val composerInputFocusedState: MutableState<Boolean>,
-    private val imeBottomAnchorStateHolder: MutableState<ImeBottomAnchorState>,
     private val viewportHeightState: MutableIntState,
     val messageHeights: SnapshotStateMap<String, Int>,
     private val hydrationRegistry: ConversationHydrationRegistry,
@@ -74,8 +73,6 @@ internal class ChatScrollCoordinator internal constructor(
         get() = isNearAbsoluteBottomState.value
     val isWithinAbsoluteBottomAttachThreshold: Boolean
         get() = isWithinAbsoluteBottomAttachThresholdState.value
-    val imeBottomAnchorState: ImeBottomAnchorState
-        get() = imeBottomAnchorStateHolder.value
     val viewportHeightPx: Int
         get() = viewportHeightState.intValue
     fun recordViewportHeight(heightPx: Int) { viewportHeightState.intValue = heightPx }
@@ -91,10 +88,6 @@ internal class ChatScrollCoordinator internal constructor(
         feedbackSpec: FeedbackScrollSpec = DefaultFeedbackScrollSpec,
     ): Boolean {
         if (absoluteBottomScrollPhase.isActive) return false
-        imeBottomAnchorStateHolder.value = reduceImeBottomAnchor(
-            imeBottomAnchorState,
-            ImeBottomAnchorEvent.Cancelled,
-        )
         absoluteBottomScrollPhaseState.value = reduceAbsoluteBottomScroll(
             absoluteBottomScrollPhase,
             AbsoluteBottomScrollEvent.Requested,
@@ -109,25 +102,8 @@ internal class ChatScrollCoordinator internal constructor(
     internal fun BindLayoutObservation(
         currentConversationId: String?,
         loadedMessagesConversationId: String?,
-        imeBottomPx: Int,
         density: Density,
     ) {
-        val imeBottomEligibleNow =
-            currentConversationId != null &&
-                loadedMessagesConversationId == currentConversationId &&
-                composerInputFocusedState.value &&
-                isWithinAbsoluteBottomAttachThreshold
-        SideEffect {
-            val next = reduceImeBottomAnchor(
-                current = imeBottomAnchorState,
-                event = ImeBottomAnchorEvent.InsetsObserved(
-                    insetPx = imeBottomPx,
-                    bottomEligibleNow = imeBottomEligibleNow,
-                    anchorAllowed = composerInputFocusedState.value,
-                ),
-            )
-            if (next != imeBottomAnchorState) imeBottomAnchorStateHolder.value = next
-        }
         val bottomButtonHideThresholdPx = with(density) { 48.dp.toPx() }
         val bottomButtonShowThresholdPx = with(density) { 96.dp.toPx() }
         LaunchedEffect(
@@ -163,79 +139,6 @@ internal class ChatScrollCoordinator internal constructor(
         }
     }
 
-    @Composable
-    internal fun BindImeEffects(
-        currentConversationId: String?,
-        messages: State<List<ChatMessage>>,
-        density: Density,
-        bottomBarHeight: Dp,
-        shareSelectionBarSpace: Dp,
-        imeBottomPx: Int,
-    ) {
-        val latestImeBottomAnchorState by rememberUpdatedState(imeBottomAnchorState)
-        val latestImeBottomPx by rememberUpdatedState(imeBottomPx)
-        LaunchedEffect(currentConversationId, imeBottomAnchorState.active) {
-            if (!imeBottomAnchorState.active) return@LaunchedEffect
-
-            val actorStartNanos = withFrameNanos { frameTimeNanos -> frameTimeNanos }
-            var lastObservedInsetPx = latestImeBottomPx
-            var lastInsetChangeNanos = actorStartNanos
-            var stableFrames = 0
-            while (true) {
-                val frameNanos = withFrameNanos { frameTimeNanos -> frameTimeNanos }
-                if (!latestImeBottomAnchorState.active) return@LaunchedEffect
-                if (latestImeBottomPx != lastObservedInsetPx) {
-                    lastObservedInsetPx = latestImeBottomPx
-                    lastInsetChangeNanos = frameNanos
-                }
-
-                val layout = absoluteBottomLayoutSnapshot(
-                    layoutInfo = listState.layoutInfo,
-                    canScrollForward = listState.canScrollForward,
-                )
-                val remainingDistancePx =
-                    layout.remainingDistancePx
-                        ?: estimateRemainingAbsoluteBottomDistance(
-                            messages = messages.value,
-                            density = density,
-                            bottomBarHeight = bottomBarHeight,
-                            shareSelectionBarSpace = shareSelectionBarSpace,
-                        )
-                        ?: if (listState.canScrollForward) {
-                            layout.viewportSizePx * 0.5f
-                        } else {
-                            0f
-                        }
-
-                if (remainingDistancePx > 0.5f) {
-                    // IME anchoring is a positional correction, not navigational travel. Consume
-                    // each newly exposed gap in one frame so list and keyboard remain attached.
-                    listState.dispatchRawDelta(remainingDistancePx)
-                    stableFrames = 0
-                } else {
-                    val insetStableForNanos = frameNanos - lastInsetChangeNanos
-                    stableFrames =
-                        if (insetStableForNanos >= 80_000_000L) stableFrames + 1 else 0
-                    if (stableFrames >= 3) {
-                        imeBottomAnchorStateHolder.value = reduceImeBottomAnchor(
-                            latestImeBottomAnchorState,
-                            ImeBottomAnchorEvent.CorrectionSettled,
-                        )
-                        return@LaunchedEffect
-                    }
-                }
-
-                if (frameNanos - actorStartNanos >= 1_600_000_000L) {
-                    imeBottomAnchorStateHolder.value = reduceImeBottomAnchor(
-                        latestImeBottomAnchorState,
-                        ImeBottomAnchorEvent.CorrectionSettled,
-                    )
-                    return@LaunchedEffect
-                }
-            }
-        }
-
-    }
 
     @Composable
     internal fun BindTransitionEffects(
@@ -247,7 +150,6 @@ internal class ChatScrollCoordinator internal constructor(
         motionPolicy: AgoraMotionPolicy,
         bottomBarHeight: Dp,
         shareSelectionBarSpace: Dp,
-        imeBottomPx: Int,
         viewModel: ChatViewModel,
         haptics: AgoraHaptics,
         chatPresented: Boolean,
@@ -260,8 +162,6 @@ internal class ChatScrollCoordinator internal constructor(
         val latestLoadedMessagesConversationId by rememberUpdatedState(
             loadedMessagesConversationId,
         )
-        BindImeEffects(currentConversationId, messages, density, bottomBarHeight,
-            shareSelectionBarSpace, imeBottomPx)
 
         val switchingScrollRequest by viewModel.switchingScrollRequest.collectAsState()
         val contextProjection by viewModel.conversationContextProjection.collectAsState()
@@ -405,7 +305,7 @@ internal class ChatScrollCoordinator internal constructor(
         ) {
             if (absoluteBottomRequestTokenState.longValue == 0L) return@LaunchedEffect
             try {
-                val reachedBottom = if (motionPolicy.allowProgrammaticScrollMotion) {
+                if (motionPolicy.allowProgrammaticScrollMotion) {
                     listState.animateToAbsoluteBottom(
                         isGenerationActive = { latestGenerationCanGrow },
                         estimateRemainingDistancePx = {
@@ -428,16 +328,7 @@ internal class ChatScrollCoordinator internal constructor(
                     if (lastIndex >= 0) {
                         listState.scrollToItem(lastIndex)
                         withFrameNanos { }
-                        !listState.canScrollForward
-                    } else {
-                        false
                     }
-                }
-                if (reachedBottom) {
-                    imeBottomAnchorStateHolder.value = reduceImeBottomAnchor(
-                        imeBottomAnchorState,
-                        ImeBottomAnchorEvent.ExplicitBottomReached,
-                    )
                 }
             } finally {
                 if (absoluteBottomScrollPhase.isActive) {
@@ -453,10 +344,6 @@ internal class ChatScrollCoordinator internal constructor(
                 if (interaction is DragInteraction.Start) {
                     userDragRevision =
                         if (userDragRevision == Long.MAX_VALUE) 1L else userDragRevision + 1L
-                    imeBottomAnchorStateHolder.value = reduceImeBottomAnchor(
-                        imeBottomAnchorState,
-                        ImeBottomAnchorEvent.UserDragStarted,
-                    )
                     if (absoluteBottomScrollPhase.isActive) {
                         absoluteBottomScrollPhaseState.value = reduceAbsoluteBottomScroll(
                             absoluteBottomScrollPhase,
@@ -473,7 +360,6 @@ internal class ChatScrollCoordinator internal constructor(
             isSwitching,
             regenerationTransition?.id,
             animatedScrollRequest?.id,
-            imeBottomAnchorState.active,
         ) {
             val competingTransition =
                 conversationSearchActive ||
@@ -487,12 +373,6 @@ internal class ChatScrollCoordinator internal constructor(
                     AbsoluteBottomScrollEvent.Cancelled,
                 )
                 absoluteBottomRequestTokenState.longValue = 0L
-            }
-            if (competingTransition && imeBottomAnchorState.active) {
-                imeBottomAnchorStateHolder.value = reduceImeBottomAnchor(
-                    imeBottomAnchorState,
-                    ImeBottomAnchorEvent.Cancelled,
-                )
             }
         }
         LaunchedEffect(

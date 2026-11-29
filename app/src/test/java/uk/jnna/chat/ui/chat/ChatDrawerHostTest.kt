@@ -17,6 +17,15 @@ class ChatDrawerHostTest {
     }
 
     @Test
+    fun modalDrawersCoverWidePhonesCompletely() {
+        // Owner-reported twice: any capped width on a non-side-by-side layout leaves a visible
+        // strip of chat beside the panel. Only the side-by-side branch may cap the width.
+        assertEquals(600.dp, drawerWidthFor(600.dp))
+        assertEquals(960.dp, drawerWidthFor(960.dp))
+        assertEquals(DRAWER_MAX_WIDTH, drawerWidthFor(961.dp))
+    }
+
+    @Test
     fun sideBySideModeUsesStrictCombinedWidthThreshold() {
         val threshold = DRAWER_MAX_WIDTH + CHAT_APP_WIDTH_THRESHOLD
 

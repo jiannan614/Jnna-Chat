@@ -433,6 +433,11 @@ internal class MessageGenerationController(
         )
     }
 
+    /** §9.3 的成员 2..N 续接器；实现见 [GroupTurnLauncher]（本文件已达行数上限）。 */
+    internal val groupTurnLauncher: GroupTurnLauncher by lazy {
+        GroupTurnLauncher(convRepo, registry, { standardContinuationLauncher })
+    }
+
     internal suspend fun drainQueuedAfterGeneration(state: ConversationGenerationState) {
         queuedGuidanceDrainExecutor.drainAfterSettlement(state)
     }

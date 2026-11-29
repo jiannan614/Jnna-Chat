@@ -23,6 +23,7 @@ import uk.jnna.chat.data.CustomProviderNamePolicy
 import uk.jnna.chat.data.EmbeddingModelConfig
 import uk.jnna.chat.data.PredefinedVariables
 import uk.jnna.chat.data.PromptTemplateItem
+import uk.jnna.chat.data.GLASS_STYLE_LIQUID
 import uk.jnna.chat.data.SettingsManager
 import uk.jnna.chat.data.ShellDeviceConfig
 import uk.jnna.chat.data.McpServerConfig
@@ -151,8 +152,7 @@ class SettingsRepository(
     val titleGenerationEnabled: StateFlow<Boolean> = hot(settingsManager.titleGenerationEnabled, true)
     val titleGenerationModel: StateFlow<String?> = hot(settingsManager.titleGenerationModel, null)
     val titleGenerationPrompt: StateFlow<String> = hot(settingsManager.titleGenerationPrompt, BuiltInPrompts.TITLE_GENERATION_SYSTEM)
-    val titleGenerationNotificationsEnabled: StateFlow<Boolean> =
-        hot(settingsManager.titleGenerationNotificationsEnabled, true)
+    val titleGenerationNotificationsEnabled: StateFlow<Boolean> = hot(settingsManager.titleGenerationNotificationsEnabled, true)
     val imageTranscriptionEnabled: StateFlow<Boolean> =
         hot(settingsManager.imageTranscriptionEnabled, true)
     val imageTranscriptionEnabledModels: StateFlow<Set<String>> = hot(settingsManager.imageTranscriptionEnabledModels, emptySet())
@@ -184,10 +184,8 @@ class SettingsRepository(
     val imageGenSize: StateFlow<String> = hot(settingsManager.imageGenSize, "1024x1024")
     val showDocumentationFab: StateFlow<Boolean> = hot(settingsManager.showDocumentationFab, true)
     val showTokenStats: StateFlow<Boolean> = hot(settingsManager.showTokenStats, false)
-    val developerOptionsEnabled: StateFlow<Boolean> =
-        hot(settingsManager.developerOptionsEnabled, false)
-    val debugModelEnabled: StateFlow<Boolean> =
-        hot(settingsManager.debugModelEnabled, false)
+    val developerOptionsEnabled: StateFlow<Boolean> = hot(settingsManager.developerOptionsEnabled, false)
+    val debugModelEnabled: StateFlow<Boolean> = hot(settingsManager.debugModelEnabled, false)
     val shellEnabled: StateFlow<Boolean> = hot(settingsManager.shellEnabled, false)
     val automationToolsEnabled: StateFlow<Boolean> = hot(settingsManager.automationToolsEnabled, false)
     val exactExecutionEnabled: StateFlow<Boolean> = hot(settingsManager.exactExecutionEnabled, false)
@@ -226,16 +224,22 @@ class SettingsRepository(
     val detailedTokenUsage: StateFlow<Boolean> = hot(settingsManager.detailedTokenUsage, false)
     val toolCallDisplayMode: StateFlow<String> = hot(settingsManager.toolCallDisplayMode, ToolCallDisplayModes.DEFAULT)
     val thinkingSegmentDisplayMode: StateFlow<String> = hot(settingsManager.thinkingSegmentDisplayMode, ThinkingSegmentDisplayModes.DEFAULT)
-    val autoExpandActiveGroup: StateFlow<Boolean> =
-        hot(settingsManager.autoExpandActiveGroup, true)
+    val autoExpandActiveGroup: StateFlow<Boolean> = hot(settingsManager.autoExpandActiveGroup, true)
     val schemeStyle: StateFlow<String> = hot(settingsManager.schemeStyle, DEFAULT_SCHEME_STYLE)
     val fontPreference: StateFlow<String> = hot(settingsManager.fontPreference, "app_default")
     val customFontPath: StateFlow<String> = hot(settingsManager.customFontPath, "")
     val customFontName: StateFlow<String> = hot(settingsManager.customFontName, "")
     val chatBackgroundPath: StateFlow<String> = hot(settingsManager.chatBackgroundPath, "")
     val chatBackgroundDim: StateFlow<Float> = hot(settingsManager.chatBackgroundDim, 0.35f)
-    val glassEffectsEnabled: StateFlow<Boolean> = hot(settingsManager.glassEffectsEnabled, true)
+    // false: native is the default; a true placeholder flashed one glass frame before DataStore.
+    val glassEffectsEnabled: StateFlow<Boolean> = hot(settingsManager.glassEffectsEnabled, false)
+    val dynamicBackdrop: StateFlow<Boolean> = hot(settingsManager.dynamicBackdrop, false)
+    val memoryEnabled: StateFlow<Boolean> = hot(settingsManager.memoryEnabled, false)
+    val memoryAutoWrite: StateFlow<Boolean> = hot(settingsManager.memoryAutoWrite, true)
+    val glassStyle: StateFlow<String> = hot(settingsManager.glassStyle, GLASS_STYLE_LIQUID)
     val messageBubbleStyle: StateFlow<String> = hot(settingsManager.messageBubbleStyle, MESSAGE_BUBBLE_BUBBLE)
+    val userMessageDivider: StateFlow<Boolean> = hot(settingsManager.userMessageDivider, true)
+    val deepseekWebSearchSticky: StateFlow<Boolean> = hot(settingsManager.deepseekWebSearchSticky, false)
     val searchContextWindow: StateFlow<Int> = hot(settingsManager.searchContextWindow, 8)
     val searchMatchLimit: StateFlow<Int> = hot(settingsManager.searchMatchLimit, 10)
     val ragThreshold: StateFlow<Float> = hot(settingsManager.ragThreshold, 0.5f)
@@ -693,6 +697,14 @@ class SettingsRepository(
     fun setCustomFontName(value: String) = scope.launch { settingsManager.saveCustomFontName(value) }
     fun setChatBackgroundPath(value: String) = scope.launch { settingsManager.saveChatBackgroundPath(value) }; fun setChatBackgroundDim(value: Float) = scope.launch { settingsManager.saveChatBackgroundDim(value) }
     fun setGlassEffectsEnabled(v: Boolean) = scope.launch { settingsManager.saveGlassEffectsEnabled(v) }
+    fun setDynamicBackdrop(v: Boolean) = scope.launch { settingsManager.saveDynamicBackdrop(v) }
+    fun setGlassStyle(v: String) = scope.launch { settingsManager.saveGlassStyle(v) }
+    fun setMemoryEnabled(v: Boolean) = scope.launch { settingsManager.saveMemoryEnabled(v) }; fun setMemoryAutoWrite(v: Boolean) = scope.launch { settingsManager.saveMemoryAutoWrite(v) }
+    fun setUserMessageDivider(v: Boolean) = scope.launch { settingsManager.saveUserMessageDivider(v) }
+
+    fun setLiquidGlassEnabled(v: Boolean) = scope.launch { settingsManager.saveLiquidGlassEnabled(v) }
+    fun setDeepseekWebSearchSticky(v: Boolean) =
+        scope.launch { settingsManager.saveDeepseekWebSearchSticky(v) }
     fun setMessageBubbleStyle(v: String) = scope.launch { settingsManager.saveMessageBubbleStyle(v) }
     fun setSearchMatchLimit(n: Int) = scope.launch { settingsManager.saveSearchMatchLimit(n) }
     fun setSearchContextWindow(n: Int) = scope.launch { settingsManager.saveSearchContextWindow(n) }

@@ -10,6 +10,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -18,6 +19,7 @@ import uk.jnna.chat.ui.settings.PillTabSwitcher
 import uk.jnna.chat.data.DataExporter
 import uk.jnna.chat.data.DataImporter
 import uk.jnna.chat.data.NativeBackupFormat
+import uk.jnna.chat.ui.theme.AgoraDialog
 
 @Composable
 internal fun ExportDataDialog(
@@ -33,8 +35,8 @@ internal fun ExportDataDialog(
 
     val anyChecked = exportConversations || exportPrompts || exportSettings || exportApiKeys
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    AgoraDialog(
+        containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.data_export_title), fontWeight = FontWeight.Bold) },
         text = {
@@ -107,8 +109,8 @@ internal fun ImportPreviewDialog(
     var settingsStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.MERGE) }
     var keysStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.SKIP) }
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    AgoraDialog(
+        containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.import_preview_title), fontWeight = FontWeight.Bold) },
         text = {

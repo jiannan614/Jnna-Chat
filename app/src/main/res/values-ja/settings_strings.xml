@@ -16,7 +16,7 @@
     <string name="settings_transcription">画像の文字起こし</string>
     <string name="settings_transcription_desc">ビジョンモデルを使い、非ビジョンモデル向けに画像を説明する</string>
     <string name="settings_memory">メモリ</string>
-    <string name="settings_memory_desc">アクティブメモリと保存されたファイル</string>
+    <string name="settings_memory_desc">このチャットが覚えていること</string>
     <string name="search_title">会話検索</string>
     <string name="search_desc">会話履歴へのアクセスと検索方法</string>
 

@@ -190,6 +190,10 @@ interface ChatDao :
     @Upsert
     suspend fun upsertMessage(message: MessageEntity)
 
+    /** §9.1: the tag the program computed for this message; null clears it. */
+    @Query("UPDATE messages SET tags = :tags WHERE id = :id")
+    suspend fun updateMessageTags(id: String, tags: String?)
+
     // Runs
     @Upsert
     suspend fun upsertRun(run: RunEntity)

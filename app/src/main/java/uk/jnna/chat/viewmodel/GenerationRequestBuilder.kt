@@ -62,6 +62,7 @@ class GenerationRequestBuilder(
     private val convRepo: ConversationRepository,
     private val providerRegistry: ProviderRegistry,
     private val appContext: Context,
+    private val memoryDao: uk.jnna.chat.data.local.MemoryDao? = null,
 ) {
     data class ProviderKey(val providerName: String, val apiKey: String)
 
@@ -219,7 +220,10 @@ class GenerationRequestBuilder(
             codeExecutionEnabled = overrides.codeExecutionEnabled ?: settings.codeExecutionEnabled.value,
             googleSearchEnabled = overrides.googleSearchEnabled ?: settings.googleSearchEnabled.value,
             openAiWebSearchEnabled = overrides.openAiWebSearchEnabled ?: true,
-            deepseekWebSearchEnabled = overrides.deepseekWebSearchEnabled ?: false,
+            // Sticky default: a conversation that never touched the hosted-search switch follows
+            // the last position the user chose, so a new window does not silently reset to off.
+            deepseekWebSearchEnabled =
+                overrides.deepseekWebSearchEnabled ?: settings.deepseekWebSearchSticky.value,
             thinkingEnabled = overrides.thinkingEnabled ?: settings.thinkingEnabled.value,
             thinkingLevel = overrides.thinkingLevel ?: settings.thinkingLevel.value,
             thinkingBudgetEnabled = overrides.thinkingBudgetEnabled ?: settings.thinkingBudgetEnabled.value,
@@ -344,8 +348,12 @@ class GenerationRequestBuilder(
                 requestResolver = null,
             )
         } else resolvedPromptOverride?.let { override ->
+            // Non-resolver path: the composed text is what the transport sends and what
+            // GenerationApiPathBuilder prices, so memory joins it here too.
+            val memory = memoryInjectionFor(conversationId)
             baseConfig.copy(
-                effectiveSystemPrompt = override.systemPrompt,
+                effectiveSystemPrompt = MemoryPromptSection.applyTo(override.systemPrompt, memory),
+                memoryInjection = memory,
                 userPrepend = override.userPrepend,
                 userPostpend = override.userPostpend,
                 assistantPrepend = override.assistantPrepend,
@@ -357,6 +365,7 @@ class GenerationRequestBuilder(
                 conversationOverride = conversationOverride,
                 promptSettings = capturePromptSettings(),
             )
+            val memory = memoryInjectionFor(conversationId)
             baseConfig.copy(
                 effectiveSystemPrompt = null,
                 userPrepend = null,
@@ -364,7 +373,8 @@ class GenerationRequestBuilder(
                 assistantPrepend = null,
                 assistantPostpend = null,
                 promptTemplate = promptTemplate,
-                requestResolver = createRequestResolver(promptTemplate, selectedModelId),
+                requestResolver = createRequestResolver(promptTemplate, selectedModelId, memory),
+                memoryInjection = memory,
             )
         }
         return GenerationAdmissionSnapshot(
@@ -424,9 +434,12 @@ class GenerationRequestBuilder(
             systemPromptIdOverride = systemPromptIdOverride,
         )
         val resolved = resolvePromptTemplate(promptTemplate, selectedModelId)
+        // The indicator prices the same text the wire will carry, memory block included.
+        val memory = memoryInjectionFor(conversationId)
         return GenerationContextProjectionSnapshot(
             config = baseConfig.copy(
-                effectiveSystemPrompt = resolved.systemPrompt,
+                effectiveSystemPrompt = MemoryPromptSection.applyTo(resolved.systemPrompt, memory),
+                memoryInjection = memory,
                 userPrepend = resolved.userPrepend,
                 userPostpend = resolved.userPostpend,
                 assistantPrepend = resolved.assistantPrepend,
@@ -579,15 +592,38 @@ class GenerationRequestBuilder(
         )
     }
 
+    /**
+     * Reads the memory block for [conversationId], or null when the feature is off.
+     *
+     * Deliberately tolerant: a database hiccup must degrade to "no memory this turn", never to a
+     * failed send — the transcript itself does not depend on it.
+     */
+    private suspend fun memoryInjectionFor(conversationId: String): MemoryInjection? {
+        val dao = memoryDao ?: return null
+        if (!settings.memoryEnabled.value) return null
+        val rows = runCatching {
+            dao.enabledByScope(uk.jnna.chat.data.local.MemoryScope.of(conversationId))
+        }.getOrNull() ?: return null
+        return MemoryPromptSection.build(
+            conversationId = conversationId,
+            rows = rows,
+            autoWrite = settings.memoryAutoWrite.value,
+        )
+    }
+
     private fun createRequestResolver(
         promptTemplate: GenerationPromptTemplate,
         activeModel: String,
+        memory: MemoryInjection? = null,
     ): ProviderRequestResolver = ProviderRequestResolver { messages, providerConfig ->
         val resolved = resolvePromptTemplate(promptTemplate, activeModel)
+        // Memory is appended here, after the user's own prompt is resolved, so the wire text and
+        // the fixed-cost estimate below are guaranteed to be the same string.
+        val systemPrompt = MemoryPromptSection.applyTo(resolved.systemPrompt, memory)
         // One cost model per request: the fixed cost, the trimming and the indicator must agree.
         val costs = ContextCostModels.forModel(providerConfig.modelId)
         val fixedTokenCost = CostModelContextEstimator(costs).estimateFixed(
-            systemPrompt = resolved.systemPrompt,
+            systemPrompt = systemPrompt,
             tools = providerConfig.tools.orEmpty(),
             initialUserPrompt = null,
             codeExecutionEnabled = providerConfig.codeExecutionEnabled,
@@ -606,7 +642,7 @@ class GenerationRequestBuilder(
         )
         ProviderRequestInput(
             messages = prepareMessages(projectedMessages, providerTokenBudget, costs = costs),
-            systemPrompt = resolved.systemPrompt,
+            systemPrompt = systemPrompt,
         )
     }
 

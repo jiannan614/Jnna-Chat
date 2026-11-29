@@ -55,4 +55,21 @@ class OpenAiUsageTokenUsageTest {
         assertEquals(35, chat.cacheWriteInputTokenCount)
         assertEquals(24, responses.cacheWriteInputTokenCount)
     }
+
+    @Test
+    fun dashScopeUsageReportsCacheHitsOnlyThroughPromptTokensDetails() {
+        // Bailian never sends DeepSeek's top-level `prompt_cache_hit_tokens`; the cached count
+        // exists only inside `prompt_tokens_details`. Without the fallback the strip showed every
+        // input token as uncached on Qwen endpoints.
+        val usage = OpenAiUsage(
+            promptTokens = 1000,
+            completionTokens = 200,
+            totalTokens = 1200,
+            promptTokensDetails = OpenAiPromptTokensDetails(cachedTokens = 768),
+        ).toTokenUsage()
+
+        assertEquals(768, usage.cachedInputTokenCount)
+        assertEquals(232, usage.uncachedInputTokenCount)
+        assertEquals(1000, usage.inputTokenCount)
+    }
 }

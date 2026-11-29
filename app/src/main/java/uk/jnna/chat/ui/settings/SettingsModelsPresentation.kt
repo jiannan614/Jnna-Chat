@@ -9,6 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import uk.jnna.chat.ui.theme.GlassWeight
+import uk.jnna.chat.ui.theme.glassSurface
 
 /**
  * Section title matching SettingsGroup's label style.
@@ -38,12 +41,13 @@ internal fun CardSurface(
 ) {
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .then(if (addTopGap) Modifier.padding(top = 2.dp) else Modifier)
+            .glassSurface(shape, GlassWeight.PANEL, refract = true),
     ) {
         content()
     }

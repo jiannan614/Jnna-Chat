@@ -16,7 +16,7 @@
     <string name="settings_transcription">Транскрипция изображений</string>
     <string name="settings_transcription_desc">Использовать модель зрения для описания изображений моделям без зрения</string>
     <string name="settings_memory">Память</string>
-    <string name="settings_memory_desc">Активная память и сохранённые файлы</string>
+    <string name="settings_memory_desc">Что помнит этот чат</string>
     <string name="search_title">Поиск по беседам</string>
     <string name="search_desc">Доступ к истории бесед и метод поиска</string>
 

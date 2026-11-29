@@ -69,6 +69,10 @@
   （<https://github.com/lobehub/lobe-icons>，MIT，Copyright (c) 2023 LobeHub）并转换为
   Android VectorDrawable；未知端点回落到本仓库绘制的通用端点符号，不再使用云朵占位。
   MIT 许可证全文随 APK 收录于 `assets/licenses/LICENSE-LOBE-ICONS.txt`。
+- **输入区与「+」功能抽屉**（`ui/chat/bottombar/`）：控制行重排为模型、思考、联网、上下文环、
+  加号与发送；新增微信输入法式的全宽半透明磨砂抽屉（`ComposerFunctionDrawer.kt` /
+  `ComposerDrawerHost.kt`），两页承载上下文看板、附件入口与高级开关，打开时收起键盘，
+  点抽屉外、系统返回或顶部把手均可关闭。聊天正文直接消费 IME inset，键盘升起时列表收缩。
 - **内置字体**：`res/font/jetbrains_mono_*.ttf`（Copyright 2020 The JetBrains Mono Project Authors）、
   `res/font/mioutfit_variable.ttf`（Copyright 2021 The Outfit Project Authors）与
   `res/font/great_vibes.ttf`（Copyright 2010 The Great Vibes Pro Project Authors），均按
@@ -142,7 +146,14 @@
 | kotlinx.serialization / coroutines | Apache-2.0 | JSON 与并发 |
 | Coil | Apache-2.0 | 图片加载 |
 | BouncyCastle | MIT | 加密辅助 |
+| **Inter**（拉丁/数字字形） | SIL Open Font License 1.1 | Copyright 2016 The Inter Project Authors（<https://github.com/rsms/inter>）。内置为应用默认字体的拉丁部分 |
+| **MiSans**（汉字/全角标点字形） | MiSans 字体知识产权许可协议（小米，免费商用） | Copyright © 2020-2025 Beijing Xiaomi Mobile Software Co.,Ltd. All Rights Reserved. 本应用在软件中明示使用了 MiSans 字体；字体以 GB2312 子集嵌入，未改变字形外观，版权声明保留在字体文件与本节中 |
 | 其余 Gradle 依赖 | 各自 | 全文见 `app/src/main/assets/licenses/`，应用内「关于 → 开源许可」可查看 |
+
+**字体使用声明（MiSans 许可第 2.1 条要求）**：本应用（Jnna / `uk.jnna.chat`）使用了 MiSans 字体，
+仅作界面文本显示，未对字体字形进行改编或二次开发；字形以 GB2312 子集形式与 Inter 合并嵌入，
+合并文件保留原始版权声明与许可说明（字体 `name` 表 ID 0/13/14）。构建流程见
+`development/字体-Inter-MiSans.md` 与 `scripts/build-app-font.py`。
 
 ---
 

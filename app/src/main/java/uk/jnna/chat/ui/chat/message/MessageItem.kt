@@ -62,6 +62,7 @@ import com.mikepenz.markdown.compose.components.markdownComponents
 import kotlinx.coroutines.flow.StateFlow
 import uk.jnna.chat.ui.components.AgoraDropdownMenu
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
+import uk.jnna.chat.ui.motion.iosClickable
 
 
 
@@ -587,7 +588,7 @@ internal fun ContextCompactPill(
         modifier = if (onClick != null) {
             Modifier
                 .clip(pillShape)
-                .clickable(onClick = onClick)
+                .iosClickable(onClick = onClick)
         } else {
             Modifier
         },

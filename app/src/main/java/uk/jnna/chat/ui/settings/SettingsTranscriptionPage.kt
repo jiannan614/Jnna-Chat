@@ -15,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +30,7 @@ import uk.jnna.chat.viewmodel.ChatViewModel
 import uk.jnna.chat.ui.components.AgoraDropdownMenu
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
 import uk.jnna.chat.ui.components.optionClickable
+import uk.jnna.chat.ui.theme.AgoraDialog
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -290,8 +292,8 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     if (showModelDialog) {
         val enabledModelsList = enabledModels.toList()
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { showModelDialog = false },
             title = { Text(stringResource(R.string.transcription_select_model), fontWeight = FontWeight.Bold) },
             text = {
@@ -327,8 +329,8 @@ fun SettingsTranscriptionPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     if (showAddDialog) {
         var selected by remember { mutableStateOf(emptySet<String>()) }
         val availableList = availableToAdd
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { showAddDialog = false },
             title = { Text(stringResource(R.string.transcription_add_model), fontWeight = FontWeight.Bold) },
             text = {

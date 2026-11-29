@@ -30,6 +30,10 @@ import uk.jnna.chat.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import uk.jnna.chat.ui.theme.AGORA_DIALOG_SHAPE
+import uk.jnna.chat.ui.theme.agoraDialogGlass
+import uk.jnna.chat.ui.theme.rememberCrossWindowBlur
+import androidx.compose.ui.graphics.Color
 
 data class VideoSliceResult(
     val uri: String,
@@ -127,11 +131,16 @@ fun VideoSliceDialog(
     }
 
     Dialog(onDismissRequest = onDismiss) {
+        // Same shell as every other dialog: the window blurs what is behind it, the pane stays
+        // translucent, and the card is the app's 28dp dialog shape instead of a lone 16dp plate.
+        val blurred = rememberCrossWindowBlur()
         Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            tonalElevation = 3.dp,
-            modifier = Modifier.fillMaxWidth()
+            shape = AGORA_DIALOG_SHAPE,
+            color = Color.Transparent,
+            tonalElevation = 0.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .agoraDialogGlass(behindBlurred = blurred),
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Text(

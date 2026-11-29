@@ -24,6 +24,8 @@ class SettingsPreferenceSchemaTest {
     @Test
     fun appearanceDefaultsUseForestTonalSpotWithoutDynamicColor() {
         assertEquals("amoled_enabled", AMOLED_ENABLED.name)
+        assertEquals("dynamic_backdrop", DYNAMIC_BACKDROP.name)
+        assertEquals("liquid_glass_enabled", LIQUID_GLASS_ENABLED.name)
         assertEquals("FOREST", DEFAULT_COLOR_SCHEME)
         assertEquals("TONAL_SPOT", DEFAULT_SCHEME_STYLE)
         assertFalse(DEFAULT_DYNAMIC_COLOR)

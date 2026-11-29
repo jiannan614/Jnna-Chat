@@ -16,7 +16,7 @@
     <string name="settings_transcription">Chuyển tả hình ảnh</string>
     <string name="settings_transcription_desc">Sử dụng mô hình thị giác để mô tả hình ảnh cho các mô hình không hỗ trợ thị giác</string>
     <string name="settings_memory">Bộ nhớ</string>
-    <string name="settings_memory_desc">Bộ nhớ hoạt động và tệp đã lưu</string>
+    <string name="settings_memory_desc">Những gì cuộc trò chuyện này ghi nhớ</string>
     <string name="search_title">Tìm kiếm cuộc trò chuyện</string>
     <string name="search_desc">Truy cập lịch sử cuộc trò chuyện và phương thức tìm kiếm</string>
 

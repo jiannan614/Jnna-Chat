@@ -1,8 +1,8 @@
 Fonts bundled in this application
 =================================
 
-Mi Outfit Variable (res/font/mioutfit_variable.ttf)
-Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+Inter (res/font/jnna_sans_*.ttf — Latin and digit glyphs, merged with MiSans)
+Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
 
 JetBrains Mono (res/font/jetbrains_mono_*.ttf)
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
@@ -10,7 +10,9 @@ Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/
 Great Vibes (res/font/great_vibes.ttf)
 Copyright 2010 The Great Vibes Pro Project Authors (https://github.com/googlefonts/great-vibes)
 
-Both fonts are licensed under the SIL Open Font License, Version 1.1.
+These fonts are licensed under the SIL Open Font License, Version 1.1.
+MiSans (the hanzi portion of res/font/jnna_sans_*.ttf) is NOT under the OFL — see
+LICENSE-MISANS.txt in this directory.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

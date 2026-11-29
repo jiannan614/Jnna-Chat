@@ -13,6 +13,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -25,6 +26,8 @@ import uk.jnna.chat.model.ModelId
 import uk.jnna.chat.model.ContextBudget
 import uk.jnna.chat.ui.common.PersistedSliderFeedbackGate
 import uk.jnna.chat.viewmodel.ChatViewModel
+import uk.jnna.chat.ui.theme.AgoraDialog
+import uk.jnna.chat.ui.motion.iosClickable
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -272,8 +275,8 @@ fun SettingsContextPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     }
 
     if (modelDialog) {
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { modelDialog = false },
             title = {
                 Text(
@@ -348,7 +351,7 @@ private fun CompactModelItem(
             }
         },
         leadingContent = { RadioButton(selected = selected, onClick = onClick) },
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.iosClickable(onClick = onClick),
     )
 }
 

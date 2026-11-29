@@ -17,6 +17,7 @@ private const val SNAPSHOT_RUN = "R"
 private const val SNAPSHOT_MESSAGE = "M"
 private const val SNAPSHOT_TASK = "T"
 private const val SNAPSHOT_LOOP = "L"
+private const val SNAPSHOT_MEMORY = "Y"
 
 /** Byte range covering one or more newline-delimited spool records. */
 internal data class ExportSpoolSlice(val startOffset: Long, val endOffset: Long)
@@ -89,6 +90,8 @@ internal class ExportSpoolWriter(file: File) : Closeable {
     fun writeMessage(json: String) = writeWithinConversation(SNAPSHOT_MESSAGE, json)
 
     fun writeLoop(json: String) = writeWithinConversation(SNAPSHOT_LOOP, json)
+
+    fun writeMemory(json: String) = writeWithinConversation(SNAPSHOT_MEMORY, json)
 
     fun writeTask(json: String) {
         closeCurrentConversation()

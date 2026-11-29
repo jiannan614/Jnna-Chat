@@ -46,16 +46,17 @@ import uk.jnna.chat.ui.components.clearFocusOnTap
 import uk.jnna.chat.ui.common.LocalAgoraHaptics
 import uk.jnna.chat.ui.common.rememberAgoraHaptics
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
+import uk.jnna.chat.ui.chat.bottombar.ComposerAttachmentActions
 import uk.jnna.chat.model.StableMessageList
 import uk.jnna.chat.model.StableModelAliases
 import uk.jnna.chat.viewmodel.ChatViewModel
 import uk.jnna.chat.viewmodel.validChatModels
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalFoundationApi::class,
+    ExperimentalLayoutApi::class,
 )
 @Composable
 fun ChatApp(
@@ -172,6 +173,8 @@ fun ChatApp(
     val contextProjectionReady = contextProjection.completed && !contextProjection.loading && !contextProjection.failed && contextProjection.conversationId == currentConversationId && contextProjection.selectedBranchesJson == currentConversation?.selectedBranchesJson
     val contextUsage = contextProjection.usage ?: uk.jnna.chat.api.util.ContextWindowUsage(0, conversationControls.contextWindow, 0, false)
     val blurEffectsEnabled by viewModel.settings.blurEffectsEnabled.collectAsState()
+    val dynamicBackdrop by viewModel.settings.dynamicBackdrop.collectAsState()
+    val glassEffectsEnabled by viewModel.settings.glassEffectsEnabled.collectAsState()
     val stickToBottom by viewModel.settings.stickToBottom.collectAsState()
     val reduceMotion = motionPolicy.reduceMotion
     val hapticsEnabled by viewModel.settings.hapticsEnabled.collectAsState()
@@ -195,47 +198,33 @@ fun ChatApp(
     var drawerProgress by remember { mutableFloatStateOf(0f) }
     // Bottom offset to clear the Settings button in the drawer.
     var settingsButtonTopDp by remember { mutableFloatStateOf(80f) }
-    // The keyboard inset arrives as a ~200 ms animation, which is roughly twelve frames. Reading
-    // it straight into composition recomposed this whole screen twelve times per keyboard open,
-    // exactly while the input method was moving. Everything downstream only needs the settled
-    // position, so the value is quantised: derivedStateOf then fires a handful of times instead.
-    // The composer's own ime padding still follows the animation in the layout phase, so the visual
-    // movement stays smooth — this only stops the chat tree from re-composing along with it.
-    val imeInsets = WindowInsets.ime
-    val imeBottomQuantized = remember(imeInsets, density) {
-        derivedStateOf {
-            // getBottom() is a plain read: asPaddingValues() is @Composable and cannot be called
-            // from inside a derived state calculation.
-            val raw = with(density) { imeInsets.getBottom(this).toDp().value }
-            (((raw / IME_INSET_QUANTUM_DP).roundToInt()) * IME_INSET_QUANTUM_DP).dp
-        }
-    }
-    val imeBottom = imeBottomQuantized.value
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     SnackbarOffsetEffect(
         drawerProgress = drawerProgress,
         bottomBarHeight = bottomBarHeight,
         settingsButtonTopDp = settingsButtonTopDp,
         onOffsetChanged = onSnackbarOffsetChanged,
     )
-    val imeBottomPx = with(density) { imeBottom.roundToPx() }
-    val scrollCoordinator = rememberChatScrollCoordinator(
-        currentConversationId,
-        imeBottomPx,
-    )
+    val scrollCoordinator = rememberChatScrollCoordinator(currentConversationId)
     scrollCoordinator.BindLayoutObservation(
         currentConversationId = currentConversationId,
         loadedMessagesConversationId = loadedMessagesConversationId,
-        imeBottomPx = imeBottomPx,
         density = density,
     )
     val listState = scrollCoordinator.listState
     ScreenshotInitialScrollEffect(initialScrollToTop, currentConversationId, loadedMessagesConversationId, listState)
     val absoluteBottomScrollPhase = scrollCoordinator.absoluteBottomScrollPhase
     val isNearAbsoluteBottom = scrollCoordinator.isNearAbsoluteBottom
+    // Opening the keyboard shrinks the list viewport from the bottom. If the reader was already at
+    // the tail, pin it there — otherwise the newest message slides under the IME instead of being
+    // pushed up with it.
+    val imeVisible = WindowInsets.isImeVisible
+    LaunchedEffect(imeVisible, currentConversationId) {
+        if (imeVisible && isNearAbsoluteBottom) {
+            scrollCoordinator.requestAbsoluteBottomScroll()
+        }
+    }
     val isWithinAbsoluteBottomAttachThreshold =
         scrollCoordinator.isWithinAbsoluteBottomAttachThreshold
-    val imeBottomAnchorState = scrollCoordinator.imeBottomAnchorState
     val streamingTailController = scrollCoordinator.streamingTailController
     val messageLifecycleAppearanceRegistry = scrollCoordinator.messageLifecycleAppearanceRegistry
     val messageHeights = scrollCoordinator.messageHeights
@@ -268,11 +257,10 @@ fun ChatApp(
         sandboxEnabled,
         false,
     )
+    val attachmentActions = remember { ComposerAttachmentActions() }
+    val drawerBackdrop =
+        if (composer.showFunctionDrawer) Modifier.functionDrawerBackdrop() else Modifier
     val inputFocusRequester = remember { FocusRequester() }
-    // Content is visible from the very first frame. It used to start hidden and flip 50 ms later,
-    // which turned launch into a second full-screen AnimatedContent transition over the message
-    // list: a visible fade the user never asked for, plus a whole extra composition on the way in.
-    val showLaunchContent = true
 
     scrollCoordinator.BindTransitionEffects(
         currentConversationId = currentConversationId,
@@ -283,7 +271,6 @@ fun ChatApp(
         motionPolicy = motionPolicy,
         bottomBarHeight = bottomBarHeight,
         shareSelectionBarSpace = shareSelectionBarSpace,
-        imeBottomPx = imeBottomPx,
         viewModel = viewModel,
         haptics = haptics,
         chatPresented = topLevelPresentation == TopLevelPresentation.CHAT,
@@ -365,13 +352,12 @@ fun ChatApp(
                 .onSizeChanged { scrollCoordinator.recordViewportHeight(it.height) }
         ) {
             val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            val (targetCa, targetQa) = if (!dark) {
-                0.00f to 0.00f
-            } else if (isNewChatMode) {
-                0.20f to 0.10f
-            } else {
-                0.02f to 0.01f
-            }
+            val (targetCa, targetQa) = chatFieldAlphas(
+                dark = dark,
+                newChat = isNewChatMode,
+                dynamicBackdrop = dynamicBackdrop,
+                glassField = glassEffectsEnabled,
+            )
             val ca by animateFloatAsState(targetCa, tween(800))
             val qa by animateFloatAsState(targetQa, tween(800))
             val newChatMotion = newChatMotionPolicy(
@@ -388,91 +374,29 @@ fun ChatApp(
                     blurRadius = 40f,
                     dark = dark,
                     blurEnabled = blurEffectsEnabled,
-                    motionEnabled = newChatMotion.animateBackground,
+                    motionEnabled = newChatMotion.animateBackground ||
+                        (dynamicBackdrop && !reduceMotion),
                 )
             }
 
-            @Suppress("UnusedMaterial3ScaffoldPaddingParameter")
-            Scaffold(
-                containerColor = Color.Transparent,
-                contentWindowInsets = WindowInsets(0, 0, 0, 0),
-                topBar = {
-                    ChatTopBar(
-                        isNewChatMode = isNewChatMode,
-                        conversations = displayConversations,
-                        currentConversationId = currentConversationId,
-                        currentConversationTitle = currentConversation?.title?.let {
-                            replaceCustomProviderIdsForDisplay(it, customProviders)
-                        },
-                        totalTokens = contextUsage.estimatedTokenCount,
-                        contextTokenBudget = contextUsage.tokenBudget,
-                        searchActive = conversationSearchActive,
-                        searchQuery = conversationSearchQuery,
-                        searchMatchIndex = conversationSearchMatchIndex,
-                        searchMatchCount = conversationSearchMatches.size,
-                        conversationActionsEnabled =
-                            !isNewChatMode && currentConversationId != null && !isLoading &&
-                                !shareSelectionActive,
-                        systemPromptEnabled = !conversationControls.lowContextModeEnabled,
-                        onNavigateBack = onNavigateBack,
-                        onOpenDrawer = {
-                            if (drawerEnabled) {
-                                scope.launch { drawerState.toggle(motionPolicy) }
-                            }
-                        },
-                        onSearchQueryChange = { query ->
-                            conversationInteraction.updateSearchQuery(query)
-                        },
-                        onSearchPrevious = {
-                            if (conversationInteraction.previousSearchMatch()) {
-                                haptics.selection()
-                            }
-                        },
-                        onSearchNext = {
-                            if (conversationInteraction.nextSearchMatch()) {
-                                haptics.selection()
-                            }
-                        },
-                        onSearchDismiss = {
-                            conversationInteraction.dismissSearch()
-                            focusManager.clearFocus()
-                        },
-                        onSearchClick = {
-                            conversationInteraction.activateSearch()
-                        },
-                        onSystemPromptClick = dialogState::showPrompt,
-                        onForkConversation = { pendingForkRequest = ForkConversationRequest(messageId = null) },
-                        onShareConversation = {
-                            conversationInteraction.dismissSearch()
-                            focusManager.clearFocus()
-                            conversationInteraction.activateShareSelection()
-                        },
-                        onNewChat = {
-                            if (!isNewChatMode) {
-                                viewModel.createNewChat()
-                                inputFocusRequester.requestFocus()
-                            }
-                        },
-                    )
-                }
-            ) { padding -> Box(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxSize()) {
                     // Painted first so it sits under the message list, top bar and composer.
                     ChatBackground(
                         path = chatBackgroundPath,
                         dim = chatBackgroundDim,
                     )
-                    val topBarH = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+                    val topBarH = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + ChatTopBarContentHeight
                     val pivotY =
                         ((windowHeightDp + topBarH.value / 2f - bottomBarHeight.value) / 2f)
                             .coerceAtLeast(0f) / windowHeightDp
                     AnimatedContent(
-                        targetState = Pair(isNewChatMode, showLaunchContent),
+                        targetState = isNewChatMode,
                         transitionSpec = {
                             chatMainContentTransition(motionPolicy, pivotY)
                         },
                         label = "MainContentTransition",
                         modifier = Modifier.fillMaxSize()
-                    ) { (targetNewChat, targetShowLaunch) ->
+                    ) { targetNewChat ->
                         if (!targetNewChat) {
                             val streamingFollowAvailability = streamingTailAvailability(
                                 generationActive = isLoading,
@@ -483,14 +407,19 @@ fun ChatApp(
                                         shareSelectionActive ||
                                         !motionPolicy.allowProgrammaticScrollMotion,
                                 programmaticHandoff =
-                                    imeBottomAnchorState.active ||
-                                        absoluteBottomScrollPhase.isActive ||
+                                    absoluteBottomScrollPhase.isActive ||
                                         animatedScrollRequest?.conversationId ==
                                             currentConversationId ||
                                         regenerationTransition?.conversationId ==
                                             currentConversationId,
                             )
-                            Box(modifier = Modifier.fillMaxSize()) {
+                            Box(
+                        modifier = Modifier
+                            .imePadding()
+                            .fillMaxSize()
+                            .then(drawerBackdrop),
+                    ) {
+                        ProvideMemoryOps(viewModel) {
                             MessageList(
                                 messages = StableMessageList(renderMessagesState.value),
                                 authoritativeMessages = StableMessageList(displayMessagesState.value),
@@ -607,17 +536,16 @@ fun ChatApp(
                                 contentPadding = PaddingValues(
                                     start = 8.dp,
                                     end = 8.dp,
-                                    top = 140.dp,
+                                    top = ChatMessagesTopInset,
                                     bottom = bottomBarHeight + shareSelectionBarSpace + 8.dp
                                 )
                             )
-                            }
-                        } else if (targetShowLaunch) {
-                            ChatWelcomeContent(
-                                bottomBarHeight, windowHeightDp, topBarH, newChatEntryId, newChatMotion,
-                            )
+                        }
+                    }
                         } else {
-                            Box(modifier = Modifier.fillMaxSize())
+                            ChatWelcomeContent(
+                                bottomBarHeight, topBarH, newChatEntryId, newChatMotion,
+                            )
                         }
                     }
 
@@ -636,7 +564,6 @@ fun ChatApp(
                         listState = listState,
                         streamingTailController = streamingTailController,
                         regenerationScrollActive = regenerationScrollActive,
-                        imeBottomAnchorActive = imeBottomAnchorState.active,
                     )
                     ChatBottomScrollButton(showButton, bottomBarHeight) {
                         scrollCoordinator.requestAbsoluteBottomScroll()
@@ -650,19 +577,105 @@ fun ChatApp(
                     )
 
                     ChatSwitchingOverlay(isSwitching, isTransitioningToNewChat, topBarH, bottomBarHeight)
+
+                    // Painted last: the top bar has to sit above the scrolling message list. This is
+                    // the only thing Scaffold's topBar slot was doing, and it cost an ignored
+                    // padding parameter plus a second layout node.
+                    ChatTopBar(
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        isNewChatMode = isNewChatMode,
+                        conversations = displayConversations,
+                        currentConversationId = currentConversationId,
+                        currentConversationTitle = currentConversation?.title?.let {
+                            replaceCustomProviderIdsForDisplay(it, customProviders)
+                        },
+                        totalTokens = contextUsage.estimatedTokenCount,
+                        contextTokenBudget = contextUsage.tokenBudget,
+                        searchActive = conversationSearchActive,
+                        searchQuery = conversationSearchQuery,
+                        searchMatchIndex = conversationSearchMatchIndex,
+                        searchMatchCount = conversationSearchMatches.size,
+                        conversationActionsEnabled =
+                            !isNewChatMode && currentConversationId != null && !isLoading &&
+                                !shareSelectionActive,
+                        systemPromptEnabled = !conversationControls.lowContextModeEnabled,
+                        onNavigateBack = onNavigateBack,
+                        onOpenDrawer = {
+                            if (drawerEnabled) {
+                                scope.launch { drawerState.toggle(motionPolicy) }
+                            }
+                        },
+                        onSearchQueryChange = { query ->
+                            conversationInteraction.updateSearchQuery(query)
+                        },
+                        onSearchPrevious = {
+                            if (conversationInteraction.previousSearchMatch()) {
+                                haptics.selection()
+                            }
+                        },
+                        onSearchNext = {
+                            if (conversationInteraction.nextSearchMatch()) {
+                                haptics.selection()
+                            }
+                        },
+                        onSearchDismiss = {
+                            conversationInteraction.dismissSearch()
+                            focusManager.clearFocus()
+                        },
+                        onSearchClick = {
+                            conversationInteraction.activateSearch()
+                        },
+                        onSystemPromptClick = dialogState::showPrompt,
+                        onForkConversation = { pendingForkRequest = ForkConversationRequest(messageId = null) },
+                        onShareConversation = {
+                            conversationInteraction.dismissSearch()
+                            focusManager.clearFocus()
+                            conversationInteraction.activateShareSelection()
+                        },
+                        onNewChat = {
+                            if (!isNewChatMode) {
+                                viewModel.createNewChat()
+                                inputFocusRequester.requestFocus()
+                            }
+                        },
+                    )
                 }
+
+            FunctionDrawerDismissScrim(visible = composer.showFunctionDrawer) {
+                composer.showFunctionDrawer = false
             }
 
             uk.jnna.chat.ui.chat.bottombar.ChatComposerSurface(
                 modifier = Modifier.align(Alignment.BottomCenter),
                 contentMaxWidth = 840.dp,
                 onBarHeightChanged = { bottomBarHeightPx = it },
+                drawerOpen = composer.showFunctionDrawer,
+                drawer = {
+                    ComposerDrawerHost(
+                        composer = composer,
+                        actions = attachmentActions,
+                        viewModel = viewModel,
+                        dialogState = dialogState,
+                        controls = conversationControls,
+                        selectedModel = selectedModel,
+                        customProviders = customProviders,
+                        shellDevices = shellDevices,
+                        isCompacting = isCompacting,
+                        isLoading = isLoading,
+                        isSwitching = isSwitching,
+                        isStopping = isStopping,
+                        canCompact = currentConversationId != null && !isLoading &&
+                            !isSwitching && !isStopping,
+                        haptics = haptics,
+                    )
+                },
             ) {
                                 ChatBottomBar(
                         submissionController = viewModel.conversationComposerSubmission,
                         composerOwnerId = composerOwnerId,
                         composerController = viewModel.conversationComposer,
                         composerSnapshot = composerSnapshot,
+                        attachmentActions = attachmentActions,
                         onStopGeneration = {
                             haptics.interrupt()
                             viewModel.stopGeneration()
@@ -675,13 +688,8 @@ fun ChatApp(
                         modelAliases = chatModelAliases,
                         modelProviderNames = modelProviderNames,
                         customProviders = customProviders,
-                        codeExecutionEnabled = conversationControls.codeExecutionEnabled,
-                        googleSearchEnabled = conversationControls.googleSearchEnabled,
                         thinkingEnabled = conversationControls.thinkingEnabled, thinkingLevel = conversationControls.thinkingLevel,
                         thinkingBudgetEnabled = conversationControls.thinkingBudgetEnabled, thinkingBudgetTokens = conversationControls.thinkingBudgetTokens,
-                        openAiWebSearchAvailable = conversationControls.openAiWebSearchAvailable,
-                        openAiWebSearchEnabled = conversationControls.openAiWebSearchEnabled,
-                        onOpenAiWebSearchToggle = { enabled -> updateOpenAiNativeSearch(viewModel, conversationControls.settingsOwnerId, haptics, enabled) },
                         deepseekWebSearchAvailable = conversationControls.deepseekWebSearchAvailable,
                         deepseekWebSearchEnabled = conversationControls.deepseekWebSearchEnabled,
                         deepseekWebSearchModelSupported = conversationControls.deepseekWebSearchModelSupported,
@@ -693,8 +701,6 @@ fun ChatApp(
                         openAiServiceTier = conversationControls.openAiServiceTierState.tier,
                         onOpenAiServiceTierToggle = { enabled -> updateOpenAiConversationServiceTierEnabled(viewModel, conversationControls.settingsOwnerId, haptics, enabled) },
                         onOpenAiServiceTierChange = { tier -> updateOpenAiConversationServiceTier(viewModel, conversationControls.settingsOwnerId, haptics, tier) },
-                        onCodeExecutionToggle = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(codeExecutionEnabled = enabled) } },
-                        onGoogleSearchToggle = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(googleSearchEnabled = enabled) } },
                         onThinkingToggle = { enabled ->
                             haptics.toggle(enabled)
                             viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(thinkingEnabled = enabled) }
@@ -710,21 +716,11 @@ fun ChatApp(
                         onThinkingLevelChange = { level -> viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(thinkingLevel = level) } },
                         onThinkingBudgetEnabledChange = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(thinkingBudgetEnabled = enabled) } },
                         onThinkingBudgetTokensChange = { tokens -> viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(thinkingBudgetTokens = tokens) } },
-                        webSearchEnabled = conversationControls.webSearchEnabled,
-                        onWebSearchToggle = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(webSearchEnabled = enabled) } },
-                        shellEnabled = conversationControls.shellEnabled,
-                        onShellToggle = { enabled -> haptics.toggle(enabled); viewModel.updateConversationSetting(conversationControls.settingsOwnerId) { it.copy(shellEnabled = enabled) } },
-                        showLowContextMode = conversationControls.showLowContextMode,
                         lowContextModeEnabled = conversationControls.lowContextModeEnabled,
-                        onLowContextModeToggle = { enabled ->
-                            haptics.toggle(enabled)
-                            viewModel.updateConversationSetting(conversationControls.settingsOwnerId) {
-                                it.copy(lowContextModeEnabled = enabled)
-                            }
-                        },
                         // The model row owns its selection tick. Repeating it here produced the
                         // previous double buzz for one physical tap.
                         onModelSelect = { viewModel.setActiveModel(it) },
+                        groupMode = conversationControls.isGroupChat,
                         onAllMediaClick = { urls, idx -> onMediaClick(urls, idx) },
                         onFileContentClick = { name, content -> viewModel.mediaPreview.showFile(name, content) },
                         modifier = Modifier,
@@ -734,8 +730,6 @@ fun ChatApp(
                         onInputFocusChanged = { focused ->
                             scrollCoordinator.setComposerInputFocused(focused)
                         },
-                        showWebSearch = conversationControls.webSearchAvailable,
-                        showShell = shellDevices.isNotEmpty() && conversationControls.shellAvailable,
                         onPdfPagesClick = { pages, idx -> onPdfPagesClick?.invoke(pages, idx) },
                         onPdfPreviewSelect = { pages, idx -> onPdfPreviewSelect?.invoke(pages, idx) },
                         pdfViewerSelection = pdfViewerSelection,
@@ -762,6 +756,20 @@ fun ChatApp(
                     )
             }
             }
+
+            // The breakdown rides in the app window instead of its own dialog window: a dialog
+            // takes focus and Android then dismisses the IME, which is exactly what happened when
+            // the ring was tapped mid-typing.
+            ContextBreakdownOverlay(
+                visible = composer.showContextBreakdown,
+                estimatedTokens = contextUsage.estimatedTokenCount,
+                tokenBudget = contextUsage.tokenBudget,
+                systemPromptTokens = contextUsage.systemPromptTokens,
+                toolTokens = contextUsage.toolTokens,
+                compactThresholdPercent = compactThresholdPercent,
+                compactEnabled = compactEnabled,
+                onDismiss = { composer.showContextBreakdown = false },
+            )
         }
         }
 
@@ -789,4 +797,3 @@ fun ChatApp(
  * the derived value within a few pixels of the settled position while cutting the number of
  * recompositions from about a dozen to one or two.
  */
-private const val IME_INSET_QUANTUM_DP = 16f

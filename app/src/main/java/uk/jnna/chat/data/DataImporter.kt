@@ -129,6 +129,7 @@ class DataImporter(
         val systemPromptsImported: Int = 0,
         val settingsImported: Boolean = false,
         val apiKeysImported: Boolean = false,
+        val memoriesImported: Int = 0,
         val errors: List<String> = emptyList()
     )
 
@@ -279,6 +280,45 @@ class DataImporter(
      * they are spooled) and reads the headers, which streams the whole graph and so verifies a
      * legacy conversations.json. Anything copied is deleted again if a step fails.
      */
+    /**
+     * Restores per-conversation memories from the archive.
+     *
+     * Runs after the conversation graph is committed: a memory whose conversation is not in this
+     * database (not selected, not in the archive, or removed since) is skipped rather than kept as
+     * an orphan. `REPLACE` starts from an empty table so the archive is the new truth; `MERGE`
+     * upserts by row id, which makes re-importing the same archive idempotent.
+     */
+    private suspend fun importMemories(
+        archive: NativeBackupArchive,
+        strategy: ImportStrategy,
+    ): Int {
+        val raw = archive[NativeBackupFormat.MEMORIES_ENTRY] ?: return 0
+        val payload = runCatching {
+            importJson.decodeFromString<NativeMemories>(raw.decodeToString())
+        }.getOrNull() ?: return 0
+        val dao = database.memoryDao()
+        if (strategy == ImportStrategy.REPLACE) dao.clearAll()
+        var imported = 0
+        payload.memories.forEach { entry ->
+            if (entry.content.isBlank()) return@forEach
+            if (chatDao.getConversation(entry.conversationId) == null) return@forEach
+            runCatching {
+                dao.insert(
+                    uk.jnna.chat.data.local.MemoryEntity(
+                        id = entry.id,
+                        scope = uk.jnna.chat.data.local.MemoryScope.of(entry.conversationId),
+                        content = entry.content,
+                        enabled = entry.enabled,
+                        source = entry.source,
+                        createdAt = entry.createdAt,
+                        updatedAt = entry.updatedAt,
+                    ),
+                )
+            }.onSuccess { imported++ }
+        }
+        return imported
+    }
+
     private suspend fun stageConversationGraph(
         archive: NativeBackupArchive,
         version: Int,
@@ -395,6 +435,7 @@ class DataImporter(
                 var systemPromptsImported = 0
                 var settingsImported = false
                 var apiKeysImported = false
+                var memoriesImported = 0
 
                 val activeCategories = decisions.filter { it.value != ImportStrategy.SKIP }.keys
                 val totalSteps = activeCategories.size
@@ -496,6 +537,15 @@ class DataImporter(
                         } catch (error: Exception) {
                             errors += "Conversation settings: " +
                                 (error.localizedMessage ?: "Deferred until next startup")
+                        }
+                        // Memories are restored after the conversations exist: a row whose window
+                        // is not in this database has nothing to attach to and is skipped.
+                        try {
+                            memoriesImported = importMemories(opened, checkNotNull(convDecision))
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            errors += "Memories: ${error.localizedMessage ?: "Unknown error"}"
                         }
                     } catch (cancelled: kotlinx.coroutines.CancellationException) {
                         if (!graphCommitted) staged.discardMedia()
@@ -601,6 +651,7 @@ class DataImporter(
                     systemPromptsImported = systemPromptsImported,
                     settingsImported = settingsImported,
                     apiKeysImported = apiKeysImported,
+                    memoriesImported = memoriesImported,
                     errors = errors,
                 )
             }

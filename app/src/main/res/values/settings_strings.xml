@@ -16,7 +16,7 @@
     <string name="settings_transcription">Image Transcription</string>
     <string name="settings_transcription_desc">Use a vision model to describe images for non-vision models</string>
     <string name="settings_memory">Memory</string>
-    <string name="settings_memory_desc">Active memory and saved files</string>
+    <string name="settings_memory_desc">What this chat remembers</string>
     <string name="search_title">Conversation Search</string>
     <string name="search_desc">Access to conversation history and search method</string>
 
@@ -447,6 +447,10 @@
     <string name="appearance_effects">Effects</string>
     <string name="glass_effects">Acrylic Glass</string>
     <string name="glass_effects_desc">Translucent frosted panes for the input box, drawer, top bar and settings. Turn off for flat, opaque surfaces.</string>
+    <string name="liquid_glass">Liquid Glass</string>
+    <string name="liquid_glass_desc">Real backdrop blur, a refractive rim and a slow travelling highlight; panes give a little on press.</string>
+    <string name="dynamic_backdrop">Animated Color Backdrop</string>
+    <string name="dynamic_backdrop_desc">Colour glows drift slowly behind Settings and Chat. Turn off for a still background.</string>
     <string name="message_bubbles">Message Bubbles</string>
     <string name="message_bubbles_desc_on">Every message sits in a rounded container.</string>
     <string name="message_bubbles_desc_off">Messages are drawn directly on the background, without containers.</string>

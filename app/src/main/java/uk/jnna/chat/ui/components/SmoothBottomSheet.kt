@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -47,6 +48,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
+import uk.jnna.chat.ui.theme.agoraSheetGlass
+import uk.jnna.chat.ui.theme.rememberCrossWindowBlur
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
@@ -60,6 +63,10 @@ internal const val SMOOTH_SHEET_PARTIAL_FRACTION = 0.45f
 internal const val SMOOTH_SHEET_EXPANDED_FRACTION = 0.94f
 internal const val SMOOTH_SHEET_SPRING_DAMPING_RATIO = 0.9f
 internal const val SMOOTH_SHEET_SPRING_STIFFNESS = 350f
+
+/** Scrim over the screen behind the sheet. A blurred backdrop needs far less dimming. */
+internal const val SMOOTH_SHEET_DIM = 0.32f
+internal const val SMOOTH_SHEET_BLURRED_DIM = 0.18f
 
 internal enum class SmoothBottomSheetValue(
     val fraction: Float,
@@ -257,10 +264,15 @@ internal fun SmoothBottomSheet(
     }
 
     val dialogWindowRef = remember { mutableStateOf<android.view.Window?>(null) }
-    LaunchedEffect(dialogWindowRef.value) {
+    // The sheet's own window blurs the screen behind it; the pane then drops ~20 points of tint,
+    // which is what turns a solid frosted plate into a translucent sheet.
+    val blurred = rememberCrossWindowBlur(dim = null)
+    LaunchedEffect(dialogWindowRef.value, blurred) {
         val window = dialogWindowRef.value ?: return@LaunchedEffect
         snapshotFlow { state.visualFraction.value }
-            .map { fraction -> (0.32f * fraction).coerceIn(0f, 1f) }
+            .map { fraction ->
+                (if (blurred) SMOOTH_SHEET_BLURRED_DIM else SMOOTH_SHEET_DIM) * fraction
+            }
             .distinctUntilChanged()
             .collect { dimAmount ->
                 val attributes = window.attributes
@@ -283,7 +295,7 @@ internal fun SmoothBottomSheet(
         ),
     ) {
         DialogWindowEdgeToEdge()
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val dialogWindow = findDialogWindow(LocalView.current)
         SideEffect { dialogWindowRef.value = dialogWindow }
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -316,10 +328,12 @@ internal fun SmoothBottomSheet(
                     },
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .agoraSheetGlass(behindBlurred = blurred),
                     shape = BOTTOM_SHEET_SHAPE,
                     shadowElevation = 8.dp,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = Color.Transparent,
                 ) {
                     Column(modifier = Modifier.fillMaxSize()) {
                         Column(

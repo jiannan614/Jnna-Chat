@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -15,6 +16,7 @@ import uk.jnna.chat.R
 import uk.jnna.chat.data.ConversationSettings
 import uk.jnna.chat.model.ContextBudget
 import java.util.Locale
+import uk.jnna.chat.ui.theme.AgoraDialog
 
 @Composable
 fun AdvancedSettingsDialog(
@@ -39,8 +41,8 @@ fun AdvancedSettingsDialog(
         presencePenalty = presencePenalty
     )
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    AgoraDialog(
+        containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.advanced_generation_title), fontWeight = FontWeight.Bold) },
         text = {

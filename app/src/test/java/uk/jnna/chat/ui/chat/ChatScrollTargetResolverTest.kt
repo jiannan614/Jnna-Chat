@@ -152,7 +152,6 @@ class ChatScrollTargetResolverTest {
                     motionPolicy = AgoraMotionPolicy.Default,
                     bottomBarHeight = 0.dp,
                     shareSelectionBarSpace = 0.dp,
-                    imeBottomPx = 0,
                     viewModel = viewModel,
                     haptics = NoOpAgoraHaptics,
                     chatPresented = true,
@@ -281,7 +280,6 @@ class ChatScrollTargetResolverTest {
         isNearAbsoluteBottomState = mutableStateOf(true),
         isWithinAbsoluteBottomAttachThresholdState = mutableStateOf(true),
         composerInputFocusedState = mutableStateOf(false),
-        imeBottomAnchorStateHolder = mutableStateOf(ImeBottomAnchorState(0, false)),
         viewportHeightState = mutableIntStateOf(800),
         messageHeights = mutableStateMapOf("user" to 80),
         hydrationRegistry = ConversationHydrationRegistry(id, mutableMapOf()).also {

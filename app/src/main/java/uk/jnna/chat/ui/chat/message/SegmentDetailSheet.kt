@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import uk.jnna.chat.R
 import uk.jnna.chat.model.ChatMessage
 import uk.jnna.chat.model.MessageSegment
@@ -390,7 +389,7 @@ internal fun SegmentDetailSheet(
                                     ) {
                                         SearchHighlightedPlainText(
                                             text = directSelectableTextContent,
-                                            style = ChatType.userBody.copy(fontSize = 14.sp),
+                                            style = ChatType.userBody,
                                             color = MaterialTheme.colorScheme.onSurface,
                                             spec = null,
                                         )

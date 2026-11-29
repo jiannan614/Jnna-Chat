@@ -46,6 +46,15 @@ class ChatComposerState(
     var pendingPdfOwnerId by mutableStateOf<String?>(null)
     var pendingPdfAttachmentId by mutableStateOf<String?>(null)
 
+    /** The function drawer sits below the composer; the plus button toggles this. */
+    var showFunctionDrawer by mutableStateOf(false)
+
+    /** The token breakdown is a dialog of its own, opened from the composer ring. */
+    var showContextBreakdown by mutableStateOf(false)
+
+    /** The service-tier sheet is triggered from the drawer, so its state lives here too. */
+    var showServiceTierSheet by mutableStateOf(false)
+
     var showVideoSliceDialog by mutableStateOf(false)
     var pendingVideoOwnerId by mutableStateOf<String?>(null)
     var pendingVideoAttachmentId by mutableStateOf<String?>(null)

@@ -73,6 +73,11 @@ internal fun ContextCompositionBar(
     compactEnabled: Boolean,
     overCompactThreshold: Boolean,
     showBreakdown: Boolean = true,
+    /**
+     * Two legend entries per row with smaller type. The plus card has one hand's width for the
+     * whole vocabulary, so the five-row legend would push the actions off the card.
+     */
+    compactLegend: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val budget = tokenBudget.coerceAtLeast(1)
@@ -93,10 +98,13 @@ internal fun ContextCompositionBar(
                 reservedFraction = 0f,
                 reservedColor = MaterialTheme.colorScheme.outline,
             )
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                LegendRow(primary, stringResource(R.string.context_part_used), total)
-                LegendRow(freeColor, stringResource(R.string.context_part_free), free)
-            }
+            LegendEntries(
+                items = listOf(
+                    LegendEntry(primary, stringResource(R.string.context_part_used), total),
+                    LegendEntry(freeColor, stringResource(R.string.context_part_free), free),
+                ),
+                compact = compactLegend,
+            )
         }
         return
     }
@@ -123,15 +131,24 @@ internal fun ContextCompositionBar(
             reservedFraction = (reserved ?: 0).toFloat() / budget,
             reservedColor = reservedColor,
         )
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            LegendRow(systemColor, stringResource(R.string.context_part_system), system)
-            LegendRow(toolColor, stringResource(R.string.context_part_tools), tools)
-            LegendRow(messageColor, stringResource(R.string.context_part_messages), messages)
-            LegendRow(freeColor, stringResource(R.string.context_part_free), free)
-            if (reserved != null) {
-                LegendRow(reservedColor, stringResource(R.string.context_part_reserved), reserved)
-            }
-        }
+        LegendEntries(
+            items = buildList {
+                add(LegendEntry(systemColor, stringResource(R.string.context_part_system), system))
+                add(LegendEntry(toolColor, stringResource(R.string.context_part_tools), tools))
+                add(LegendEntry(messageColor, stringResource(R.string.context_part_messages), messages))
+                add(LegendEntry(freeColor, stringResource(R.string.context_part_free), free))
+                if (reserved != null) {
+                    add(
+                        LegendEntry(
+                            reservedColor,
+                            stringResource(R.string.context_part_reserved),
+                            reserved,
+                        ),
+                    )
+                }
+            },
+            compact = compactLegend,
+        )
     }
 }
 
@@ -210,22 +227,52 @@ private fun SegmentedBar(
     )
 }
 
+private data class LegendEntry(val color: Color, val label: String, val tokens: Int)
+
 @Composable
-private fun LegendRow(color: Color, label: String, tokens: Int) {
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.size(LegendDotSize).clip(CircleShape).background(color))
-        Spacer(Modifier.width(8.dp))
+private fun LegendEntries(items: List<LegendEntry>, compact: Boolean) {
+    if (!compact) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items.forEach { LegendRow(it, Modifier.fillMaxWidth(), compact = false) }
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        items.chunked(2).forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                rowItems.forEach { item ->
+                    LegendRow(item, Modifier.weight(1f), compact = true)
+                }
+                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendRow(entry: LegendEntry, modifier: Modifier, compact: Boolean) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.size(LegendDotSize).clip(CircleShape).background(entry.color))
+        Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
         Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
+            text = entry.label,
+            style = if (compact) MaterialTheme.typography.labelMedium
+            else MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
-        Spacer(Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
-            text = ContextBudget.compactLabel(tokens),
-            style = MaterialTheme.typography.bodyMedium,
+            text = ContextBudget.compactLabel(entry.tokens),
+            style = if (compact) MaterialTheme.typography.labelMedium
+            else MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
         )
     }
 }

@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
+import uk.jnna.chat.ui.theme.AgoraDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -50,9 +51,9 @@ internal fun ChatRenameDialog(
 ) {
     var name by remember(initialName, initialDisplayName) { mutableStateOf(initialDisplayName) }
     var edited by remember(initialName, initialDisplayName) { mutableStateOf(false) }
-    AlertDialog(
+    AgoraDialog(
         modifier = Modifier.clearFocusOnTap(),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rename_chat), fontWeight = FontWeight.Bold) },
         text = {
@@ -91,8 +92,8 @@ internal fun ChatDeleteConfirmDialog(
     confirmLabel: String? = null,
 ) {
     val pending = phase == ChatDeleteDialogPhase.PENDING
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    AgoraDialog(
+        containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             dismissOnBackPress = !pending,
@@ -184,8 +185,8 @@ internal fun ChatForkConfirmDialog(
     onDismiss: () -> Unit,
     pending: Boolean = false,
 ) {
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    AgoraDialog(
+        containerColor = Color.Transparent,
         onDismissRequest = { if (!pending) onDismiss() },
         properties = DialogProperties(
             dismissOnBackPress = !pending,

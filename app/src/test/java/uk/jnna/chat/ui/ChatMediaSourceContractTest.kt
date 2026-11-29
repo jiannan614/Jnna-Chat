@@ -70,7 +70,11 @@ internal class ChatMediaSourceContractTest : UiSourceContractFixture() {
         assertTrue(dialog.contains("visibilityTransition.AnimatedVisibility("))
         assertTrue(dialog.contains("visibilityTransition.animateFloat("))
         assertTrue(dialog.contains("DialogWindowNoSystemDim()"))
-        assertTrue(imageActions.contains("DialogWindowNoSystemDim()"))
+        // The image action sheet no longer resets the window itself: it goes through the shared
+        // sheet shell, which is the single place that owns the dim reset for every bottom sheet.
+        assertTrue(imageActions.contains("AgoraModalBottomSheet("))
+        val sheetShell = source(root, "uk/jnna/chat/ui/components/AgoraModalBottomSheet.kt")
+        assertTrue(sheetShell.contains("DialogWindowNoSystemDim()"))
         assertTrue(dialog.indexOf("FullScreenMediaViewer(") > dialog.indexOf(".background(Color.Black)"))
         assertTrue(composer.contains(".contentReceiver(clipboardImageReceiver)"))
         assertTrue(composer.contains("transferableContent.consume"))

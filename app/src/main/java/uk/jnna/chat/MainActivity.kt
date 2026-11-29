@@ -55,6 +55,7 @@ import uk.jnna.chat.util.withAppLocale
 import uk.jnna.chat.viewmodel.ChatViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
+import uk.jnna.chat.ui.theme.AgoraDialog
 
 private fun fullScreenPreviewEnterTransition(allowSpatialTransitions: Boolean): EnterTransition = fadeIn(tween(durationMillis = 220)) + (if (allowSpatialTransitions) scaleIn(tween(durationMillis = 300, easing = FastOutSlowInEasing), initialScale = 0.96f) else EnterTransition.None)
 private fun fullScreenPreviewExitTransition(allowSpatialTransitions: Boolean): ExitTransition = fadeOut(tween(durationMillis = 180)) + (if (allowSpatialTransitions) scaleOut(tween(durationMillis = 220, easing = FastOutLinearInEasing), targetScale = 0.96f) else ExitTransition.None)
@@ -150,14 +151,28 @@ class MainActivity : ComponentActivity() {
             val fontPreference by settingsManager.fontPreference.collectAsState(initial = "app_default")
             val customFontPath by settingsManager.customFontPath.collectAsState(initial = "")
             val appReduceMotion by settingsManager.reduceMotion.collectAsState(initial = false)
-            val glassEffectsEnabled by settingsManager.glassEffectsEnabled.collectAsState(initial = true)
+            // false, not true: DataStore has not answered on the first frame, and starting from
+            // "glass on" painted one glass frame before switching to the saved native look.
+            val glassEffectsEnabled by settingsManager.glassEffectsEnabled.collectAsState(initial = false)
+            val dynamicBackdrop by settingsManager.dynamicBackdrop.collectAsState(initial = false)
             val messageBubbleStyleName by settingsManager.messageBubbleStyle.collectAsState(initial = uk.jnna.chat.data.MESSAGE_BUBBLE_BUBBLE)
-            val appearanceEffects = remember(glassEffectsEnabled, messageBubbleStyleName) {
+            val glassStyleName by settingsManager.glassStyle.collectAsState(initial = uk.jnna.chat.data.GLASS_STYLE_LIQUID)
+            val userMessageDivider by settingsManager.userMessageDivider.collectAsState(initial = true)
+            val appearanceEffects = remember(
+                glassEffectsEnabled,
+                messageBubbleStyleName,
+                dynamicBackdrop,
+                glassStyleName,
+                userMessageDivider,
+            ) {
                 uk.jnna.chat.ui.theme.AppearanceEffects(
                     glassEnabled = glassEffectsEnabled,
                     messageBubbleStyle = uk.jnna.chat.data.MessageBubbleStyle.fromStored(
                         messageBubbleStyleName,
                     ),
+                    dynamicBackdrop = dynamicBackdrop,
+                    glassStyle = uk.jnna.chat.ui.theme.GlassStyle.fromStored(glassStyleName),
+                    userMessageDivider = userMessageDivider,
                 )
             }
 
@@ -195,7 +210,7 @@ class MainActivity : ComponentActivity() {
                 if (needsErrorDialog) {
                     val databaseScope = rememberCoroutineScope()
                     var clearingDatabase by remember { mutableStateOf(false) }
-                    AlertDialog(
+                    AgoraDialog(
                         onDismissRequest = { activity?.finish() },
                         title = { Text(stringResource(R.string.database_incompatible), fontWeight = FontWeight.Bold) },
                         text = { Text(stringResource(R.string.database_incompatible_desc)) },
@@ -474,6 +489,22 @@ fun MainNavigation(
                 topLevelPresentation = topLevelPresentation.owner,
                 onSnackbarOffsetChanged = { chatSnackbarOffset = it }
             )
+
+            val groupSettingsConversationId by viewModel.groupSettingsTarget.collectAsState()
+            if (groupSettingsConversationId != null) {
+                // §10: the group settings page is a real settings screen over the chat, built from
+                // the same scaffold/theme as every other settings page (not a dialog).
+                Surface(
+                    modifier = Modifier.fillMaxSize().zIndex(2f),
+                    color = MaterialTheme.colorScheme.background,
+                ) {
+                    uk.jnna.chat.ui.settings.group.GroupSettingsScreen(
+                        viewModel = viewModel,
+                        groupId = groupSettingsConversationId.orEmpty(),
+                        onBack = { viewModel.closeGroupSettings() },
+                    )
+                }
+            }
 
             SettingsOverlayHost(
                 visible = showSettings && screenshotDestination?.startsWith("settings") != true,

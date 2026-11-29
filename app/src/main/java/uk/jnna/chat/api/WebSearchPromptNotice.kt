@@ -91,3 +91,17 @@ internal fun resolvedSearchFlavor(config: ProviderConfig): VendorFlavor =
         baseUrl = config.baseUrl,
         modelId = config.modelId,
     )
+
+/**
+ * True when a generation asked for hosted search, produced an answer, and got no sources back.
+ *
+ * Bailian in particular may accept `enable_search` with HTTP 200 and answer from memory: the switch
+ * is on, the notice was sent, the request is well formed, and the reply simply contains no source
+ * fields. Nothing on the client can force the search to happen, so this is recorded as a diagnostic
+ * rather than shown as an error — but a silent no-op is exactly the failure mode worth logging.
+ */
+internal fun hostedSearchReturnedNoSources(
+    searchEffective: Boolean,
+    replyHasText: Boolean,
+    citationCount: Int,
+): Boolean = searchEffective && replyHasText && citationCount == 0

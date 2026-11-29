@@ -1,0 +1,21 @@
+MiSans (hanzi glyphs in res/font/jnna_sans_*.ttf)
+=================================================
+
+Copyright © 2020-2025 Beijing Xiaomi Mobile Software Co.,Ltd. All Rights Reserved.
+Designer: Beijing Xiaomi Mobile Software Co.,Ltd & Hanyi Fonts.
+Source: https://hyperos.mi.com/font
+License: MiSans Font Intellectual Property License Agreement
+         https://hyperos.mi.com/font-download/MiSans%E5%AD%97%E4%BD%93%E7%9F%A5%E8%AF%86%E4%BA%A7%E6%9D%83%E8%AE%B8%E5%8F%AF%E5%8D%8F%E8%AE%AE.pdf
+
+Statement of use (required by section 2.1 of the agreement)
+------------------------------------------------------------
+This application (Jnna, uk.jnna.chat) uses the MiSans font. The font is embedded for
+on-screen text rendering only: the hanzi and full-width punctuation glyphs are bundled as a
+GB2312 subset merged with the Inter typeface into the files res/font/jnna_sans_*.ttf.
+
+No glyph outlines were adapted, redeveloped, or changed in appearance. The copyright notice
+and this license statement travel with every copy: they are written into the merged font
+files' `name` table (IDs 0, 13 and 14) and reproduced here and in NOTICE.md §5.
+
+The font files are distributed only as part of this application and are not offered as a
+separate font package.

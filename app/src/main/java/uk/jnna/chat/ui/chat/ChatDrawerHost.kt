@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.runtime.Composable
@@ -34,10 +35,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import uk.jnna.chat.ui.theme.LocalAppearanceEffects
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import uk.jnna.chat.ui.motion.AgoraMotionPolicy
@@ -48,7 +53,16 @@ internal val DRAWER_MAX_WIDTH = 360.dp
 internal val CHAT_APP_WIDTH_THRESHOLD = 600.dp
 internal const val DRAWER_TWEEN_DURATION_MILLIS = 300
 
-internal fun drawerWidthFor(screenWidth: Dp): Dp = minOf(screenWidth, DRAWER_MAX_WIDTH)
+/**
+ * Every layout that is not side-by-side gets the **full** width. Two owner reports landed here:
+ * the 420 dp threshold misjudged most modern phones (a 1080×2400 panel at 480 dpi is exactly
+ * 420 dp) and, after raising it, wide phones in the 600 dp+ class still left a strip of chat
+ * visible beside the panel — a permanently leaked edge. A capped width only makes sense when the
+ * drawer sits *next to* content (side-by-side on tablets); in the modal case any visible sliver of
+ * chat reads as a rendering bug, so the panel covers the screen.
+ */
+internal fun drawerWidthFor(screenWidth: Dp): Dp =
+    if (usesSideBySideDrawer(screenWidth)) DRAWER_MAX_WIDTH else screenWidth
 
 internal fun usesSideBySideDrawer(screenWidth: Dp): Boolean =
     screenWidth > DRAWER_MAX_WIDTH + CHAT_APP_WIDTH_THRESHOLD
@@ -237,13 +251,27 @@ internal fun ChatDrawerHost(
                     } else {
                         Modifier
                     }
-                ),
+                )
+                // No live blur here on purpose. A full-screen `RenderEffect` needs an offscreen
+                // layer every frame; when the compositor cannot allocate one it drops the effect
+                // SILENTLY — the drawer looked blurred the first time and plain the second, with no
+                // error anywhere. The pane's own slice is a pre-blurred bitmap and cannot fail, so
+                // the material now depends on that instead. A dim scrim separates the drawer from
+                // the conversation, exactly like a platform navigation drawer.
+                ,
         ) {
             content()
         }
 
         if (!sideBySide && progress > 0f) {
-            val scrimColor = DrawerDefaults.scrimColor
+            // The drawer is a *material*, and a material only reads as one when what is behind it
+            // is pushed back. iOS blurs the content; we cannot, so the scrim does the separating.
+            // Without it a near-opaque wallpaper pane is indistinguishable from the wallpaper
+            // itself — the drawer looked like bare text on the photo.
+            val darkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
+            val scrimColor = MaterialTheme.colorScheme.scrim.copy(
+                alpha = if (darkSurface) 0.55f else 0.28f,
+            )
             Box(
                 modifier = Modifier
                     .matchParentSize()

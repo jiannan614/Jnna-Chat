@@ -1,6 +1,7 @@
 package uk.jnna.chat.viewmodel
 
 import uk.jnna.chat.api.ProviderConfig
+import uk.jnna.chat.api.MemoryMarkup
 import uk.jnna.chat.api.ServerToolMarkup
 import uk.jnna.chat.api.ToolDefinition
 import uk.jnna.chat.api.util.ContextTokenEstimator
@@ -114,13 +115,17 @@ internal class GenerationApiPathBuilder(
                 // otherwise copies its own previous "call" out of context and keeps writing it as
                 // text instead of letting the server run the real search.
                 messages = currentPath.map { message ->
-                    if (message.participant == Participant.MODEL &&
-                        ServerToolMarkup.containsMarkup(message.text)
-                    ) {
-                        message.copy(text = ServerToolMarkup.strip(message.text))
-                    } else {
-                        message
+                    if (message.participant != Participant.MODEL) return@map message
+                    var text = message.text
+                    if (ServerToolMarkup.containsMarkup(text)) {
+                        text = ServerToolMarkup.strip(text)
                     }
+                    // Rows written before the terminal strip existed can still carry the memory
+                    // protocol; replaying it would teach the model to copy its own markup.
+                    if (MemoryMarkup.containsMarkup(text)) {
+                        text = MemoryMarkup.stripForDisplay(text)
+                    }
+                    if (text == message.text) message else message.copy(text = text)
                 },
                 providerConfig = ProviderConfig(
                     apiKey = config.apiKey,

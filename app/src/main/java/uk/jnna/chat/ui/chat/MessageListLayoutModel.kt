@@ -46,31 +46,6 @@ internal fun messageListLayoutMode(
     else -> MessageListLayoutMode.STABLE
 }
 
-internal fun calculateTailMinHeightPx(
-    viewportHeightPx: Int,
-    targetTopPx: Int,
-    bottomObstructionPx: Int,
-): Int = (viewportHeightPx - targetTopPx - bottomObstructionPx).coerceAtLeast(0)
-
-internal fun calculateTailLayoutHeightPx(
-    minimumHeightPx: Int,
-    contentHeightPx: Int,
-): Int = maxOf(minimumHeightPx, contentHeightPx)
-
-internal fun calculateTailHolderMinHeightPx(
-    turns: List<MessageListTurn>,
-    semanticAnchorKey: String?,
-    baseMinimumHeightPx: Int,
-    messageHeights: Map<String, Int>,
-): Int {
-    val anchorIndex = turns.indexOfFirst { turn -> turn.key == semanticAnchorKey }
-    if (anchorIndex < 0 || turns.isEmpty()) return 0
-    val precedingTailHeightPx = turns
-        .subList(anchorIndex, turns.lastIndex)
-        .sumOf { turn -> turn.messages.sumOf { message -> messageHeights[message.id] ?: 0 } }
-    return (baseMinimumHeightPx - precedingTailHeightPx).coerceAtLeast(0)
-}
-
 /**
  * One stable LazyColumn item per ordinary conversation turn or Compact message.
  *

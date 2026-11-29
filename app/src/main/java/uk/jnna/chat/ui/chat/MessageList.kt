@@ -1,5 +1,6 @@
 package uk.jnna.chat.ui.chat
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -224,8 +225,6 @@ internal fun MessageList(
     val turns = remember(presentationMessages) { turnCache.update(presentationMessages) }
     val latestSearchTurns by rememberUpdatedState(turns)
     val pageSpacing = remember(presentationMessages) { messageListPageTrailingSpacing(presentationMessages) }
-    val tailAnchorKey = messageListTailAnchorKey(turns)
-    val tailHolderKey = messageListTailHolderKey(turns)
     LaunchedEffect(conversationId, turns, searchQuery) { onSearchTurnsChanged(turns) }
 
     MessageListEditScrollEffect(
@@ -328,23 +327,6 @@ internal fun MessageList(
     val runPresentation = remember(visibleProjectionKey, allProjectionKey) {
         RunUiProjection.project(messages.list, allMessages.list)
     }
-    val tailMinHeightPx = if (tailAnchorKey == null || viewportHeight == 0) {
-        0
-    } else {
-        calculateTailHolderMinHeightPx(
-            turns = turns,
-            semanticAnchorKey = tailAnchorKey,
-            baseMinimumHeightPx = calculateTailMinHeightPx(
-                viewportHeightPx = viewportHeight,
-                targetTopPx = with(density) { 140.dp.roundToPx() },
-                bottomObstructionPx = with(density) {
-                    (bottomBarHeight + 8.dp).roundToPx()
-                },
-            ),
-            messageHeights = messageHeights,
-        )
-    }
-    val tailMinHeight = with(density) { tailMinHeightPx.toDp() }
     // One progressive actor owns the complete search movement. Far-away turns are approached in
     // bounded per-frame steps; once composed, the same actor retargets against exact glyph
     // geometry. There is no animateScrollToItem teleport and no second correction animation.
@@ -609,7 +591,10 @@ internal fun MessageList(
                 ?.takeIf { it.showActions }
                 ?.let {
                     val copyText = if (message.participant == Participant.MODEL) {
-                        message.copyTextWithCitations()
+                        // Copying must not hand the user the memory protocol block either.
+                        uk.jnna.chat.api.MemoryMarkup.stripForDisplay(
+                            message.copyTextWithCitations(),
+                        )
                     } else {
                         message.text
                     }
@@ -750,18 +735,21 @@ internal fun MessageList(
                 },
             contentPadding = contentPadding,
             reverseLayout = false,
+            // Short conversations start under the top bar and grow downwards, like a document.
+            // The previous build pinned them to the composer so a fresh reply would not sit under
+            // a screen of white; owners read that as "the first message is glued to the bottom"
+            // and asked for top alignment instead. Long conversations are unaffected — once the
+            // content exceeds the viewport the arrangement has nothing left to distribute.
+            verticalArrangement = Arrangement.Top,
             state = state,
             userScrollEnabled = userScrollEnabled, overscrollEffect = overscrollEffect
         ) {
             items(turns, key = { turn -> stableVisualKey(turn.key) }) { turn ->
-                val holdsTailMinimum = turn.key == tailHolderKey
                 Box(modifier = Modifier) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(
-                                min = if (holdsTailMinimum) tailMinHeight else 0.dp,
-                            ),
+                            .heightIn(min = 0.dp),
                     ) {
                         turn.messages.forEach { message ->
                             key(stableVisualKey(message.id)) {

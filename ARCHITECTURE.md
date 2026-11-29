@@ -14,7 +14,7 @@
 |---|---|
 | UI | Jetpack Compose + Material 3，单 Activity（`MainActivity`） |
 | 状态 | `StateFlow` + Compose `collectAsState()`，单向数据流 |
-| 持久化 | Room（版本 37）、DataStore Preferences、应用私有文件 |
+| 持久化 | Room（版本 40）、DataStore Preferences、应用私有文件 |
 | 网络 | OkHttp + kotlinx.serialization，SSE 流式解析 |
 | DI | 手动容器 `di/AppContainer.kt`，通过 `AgoraApplication.container` 暴露 |
 | 并发 | kotlinx.coroutines，结构化作用域 + 单会话命令邮箱 |
@@ -90,9 +90,12 @@ uk.jnna.chat
 `applicationCreate / dbInspectEnd / dbOpenEnd / activityCreate / dbReady / firstFrame`。
 冷启动时间只在这里测量，不依赖外部秒表。
 
-**输入法**：启动时**不**自动聚焦输入框。焦点只跟随点击，因此键盘不会与 splash 交接或权限弹窗抢焦点。
-`ChatComposerSurface` 使用 `WindowInsets.navigationBars.union(WindowInsets.ime)` 单次内边距；
-`ChatApp` 里的 IME inset 经 `derivedStateOf` + 16dp 量化，键盘动画期间的重组次数从十余次降到一两次。
+**输入法与功能抽屉**：启动时**不**自动聚焦输入框。焦点只跟随点击，因此键盘不会与 splash 交接或权限弹窗抢焦点。
+聊天正文区域直接消费 `WindowInsets.ime`，键盘升起时消息列表收缩，旧消息不会被盖住；没有量化 inset
+和逐帧滚动补偿。`ChatComposerSurface` 平时用 `navigationBars.union(ime)` 单次内边距；「+」抽屉展开时
+立即收键盘、清焦点，并只消费 `navigationBars`，所以抽屉高度固定、不会被键盘撑满。抽屉由
+`ComposerFunctionDrawer` / `ComposerDrawerHost` 渲染成两页半透明磨砂面板；关闭入口包括再点加号、
+点抽屉外、系统返回、顶部把手和输入框聚焦。展开时聊天正文做 18dp 背景模糊（API 31+ 且液态玻璃开启）。
 
 ## 4. 会话状态所有权
 
@@ -161,7 +164,8 @@ uk.jnna.chat
 
 ## 8. 持久化与数据
 
-- Room 版本 **37**。上游 `MIGRATION_36_37` 清空了语义索引与自动化表；`tasks` / `loops` / `embeddings`
+- Room 版本 **40**。`MIGRATION_38_39` 建 `memories`，`MIGRATION_39_40` 建 `memory_op_records`
+  （见 `development/memory.md`）。上游 `MIGRATION_36_37` 清空了语义索引与自动化表；`tasks` / `loops` / `embeddings`
   表结构保留以维持迁移链，本分支不再读写。
 - 会话列表查询使用窄投影（`ChatDao` 显式列名），启动只加载列表所需字段；`lastUpdated` 用于侧边栏日期分组。
 - 设置存 DataStore；语言另有一份 SharedPreferences 镜像供 `attachBaseContext` 同步读取。
@@ -173,8 +177,14 @@ uk.jnna.chat
 
 - `ChatApp` 是会话页的根：消息列表 + 输入框 + 侧边栏 + 覆盖层。输入框不再是可展开的全屏模式，
   高度上限为窗口的 1/3，超出后在框内滚动。
-- `ui/theme/GlassDesign.kt` 提供 `AppearanceEffects`、`Modifier.glassSurface(shape, weight, tint, fallbackColor)`
-  与 `AmbientOrSolidBackground`。玻璃关闭时一律回退为实色，保证低端设备可用。
+- `ui/theme/GlassDesign.kt` 提供 `AppearanceEffects`、`Modifier.glassSurface(shape, weight, tint, fallbackColor)`、
+  `GlassAmbientBackdrop` 与 `AmbientOrSolidBackground`。玻璃关闭时一律回退为实色，保证低端设备可用；
+  「动态色彩背景」开启时环境光晕按图层平移+呼吸缓慢漂移，关闭或开启「减少动态效果」时回到单次静态绘制。
+- `ui/theme/LiquidGlass.kt` 负责「液态玻璃」：`ChatBackground` 把壁纸压成小图并预模糊一次，玻璃面板按窗口坐标
+  采样对齐的切片（提高饱和度并放大 2.5%），叠加顶部镜面辉光与三层折射边缘；材质是静态的，
+  没有常驻流动高光，只在触摸或内容变化时响应。
+  材质是全局的：设置分组、双栏导航与助手气泡同样走这一条路径，只是不采样切片（气泡随列表滚动，
+  逐帧对齐会吃掉滚动；设置页背后本就是柔和的色彩光晕）；气泡用 `GlassWeight.CONTENT` 保证长文可读。
 - 消息渲染：`MessageList` 计算可见路径与第 4 条回复的免责提示，`MessageItem` 组合思考块、正文、引用、
   操作行；Markdown 渲染资产按消息记忆化。
 - 动效：`LocalAgoraMotionPolicy` 统一控制空间过渡与连续动画，系统「移除动画」时自动降级。

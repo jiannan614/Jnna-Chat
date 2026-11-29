@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import uk.jnna.chat.R
 import uk.jnna.chat.ui.common.LocalAgoraHaptics
 import uk.jnna.chat.viewmodel.ChatViewModel
+import uk.jnna.chat.ui.motion.iosClickable
 
 /** Developer credit shown in the info group. A single word, deliberately not localised. */
 private const val DEVELOPER_NAME = "Jn"
@@ -62,6 +63,7 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     var showLicenseDialog by remember { mutableStateOf(false) }
     var showUpstreamLicenseDialog by remember { mutableStateOf(false) }
+    var showOpenSourceLicenses by remember { mutableStateOf(false) }
 
     fun openUrl(url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -115,6 +117,11 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     if (showUpstreamLicenseDialog) {
         UpstreamLicenseDialog(onDismiss = { showUpstreamLicenseDialog = false })
+    }
+
+    if (showOpenSourceLicenses) {
+        OpenSourceLicensesPage(onBack = { showOpenSourceLicenses = false })
+        return
     }
 
     CollapsingSettingsScaffold(
@@ -183,6 +190,23 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                         )
                     },
                     leadingContent = { Icon(Icons.Default.Link, contentDescription = null) },
+                )
+            }))
+
+            // -- Open-source licences: fonts, frameworks and libraries with their sources --
+            SettingsGroup(title = stringResource(R.string.about_opensource_title), items = listOf({
+                SettingsItem(
+                    headlineContent = { Text(stringResource(R.string.about_opensource)) },
+                    supportingContent = { Text(stringResource(R.string.about_opensource_desc)) },
+                    leadingContent = { Icon(Icons.Default.Description, contentDescription = null) },
+                    trailingContent = {
+                        Text(
+                            text = "›",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    modifier = Modifier.clickable { showOpenSourceLicenses = true },
                 )
             }))
 
@@ -369,6 +393,6 @@ private fun AboutLink(label: String, onClick: () -> Unit) {
         text = "$label \u2197",
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.clickable(onClick = onClick),
+        modifier = Modifier.iosClickable(onClick = onClick),
     )
 }

@@ -40,6 +40,9 @@ import java.util.UUID
 import uk.jnna.chat.ui.components.AgoraDropdownMenu
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
 import uk.jnna.chat.ui.components.sheetOptionClickable
+import uk.jnna.chat.ui.theme.agoraSheetGlass
+import uk.jnna.chat.ui.theme.AgoraDialog
+import uk.jnna.chat.ui.components.AgoraModalBottomSheet
 
 private const val DUPLICATE_TITLE_TOKEN = "__AGORA_PROMPT_TITLE__"
 
@@ -149,16 +152,14 @@ fun SettingsPromptsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     }
 
     if (showTemplatePicker) {
-        ModalBottomSheet(
-            onDismissRequest = {
+        AgoraModalBottomSheet(
+                        onDismissRequest = {
                 templateActionGeneration += 1
                 templateActionInFlight = false
                 showTemplatePicker = false
             },
             sheetState = templateSheetState,
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ) {
-            DialogWindowEdgeToEdge()
             Text(
                 text = stringResource(R.string.prompts_template_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -196,14 +197,15 @@ fun SettingsPromptsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     )
                 }
             )
-            Spacer(modifier = Modifier.height(24.dp))
+            // The sheet no longer contributes window insets (they would stop the material above the
+            // navigation bar), so the pane itself keeps the rows clear of the gesture area.
+            Spacer(modifier = Modifier.navigationBarsPadding().height(24.dp))
         }
     }
 
     showDeletePromptConfirm?.let { entry ->
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            onDismissRequest = { showDeletePromptConfirm = null },
+        AgoraDialog(
+                        onDismissRequest = { showDeletePromptConfirm = null },
             title = { Text(stringResource(R.string.prompts_delete_title), fontWeight = FontWeight.Bold) },
             text = { Text(stringResource(R.string.prompts_delete_text, entry.title)) },
             confirmButton = {
@@ -285,7 +287,7 @@ private fun PromptList(
                                     IconButton(onClick = { showMenu = true }, modifier = Modifier.size(24.dp)) {
                                         Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.options), modifier = Modifier.size(18.dp))
                                     }
-                                    AgoraDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }, containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 16.dp) {
+                                    AgoraDropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }, containerColor = Color.Transparent, tonalElevation = 16.dp) {
                                         AgoraDropdownMenuItem(text = { Text(stringResource(R.string.provider_edit)) }, leadingIcon = { Icon(Icons.Default.Edit, null) }, onClick = { showMenu = false; onEdit(entry) })
                                         AgoraDropdownMenuItem(text = { Text(stringResource(R.string.prompts_duplicate)) }, leadingIcon = { Icon(Icons.Default.ContentCopy, null, modifier = Modifier.scale(0.9f)) }, onClick = { showMenu = false; onDuplicate(entry) })
                                         AgoraDropdownMenuItem(text = { Text(stringResource(R.string.provider_delete), color = MaterialTheme.colorScheme.error) }, leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) }, onClick = { showMenu = false; onDeleteRequest(entry) })

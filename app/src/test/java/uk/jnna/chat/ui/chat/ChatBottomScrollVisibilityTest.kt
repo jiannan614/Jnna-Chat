@@ -51,7 +51,6 @@ class ChatBottomScrollVisibilityTest {
         var nearBottom by mutableStateOf(false)
         var phase by mutableStateOf(AbsoluteBottomScrollPhase.IDLE)
         var send by mutableStateOf(false)
-        var ime by mutableStateOf(false)
         val tail = StreamingTailController()
         lateinit var list: LazyListState
         lateinit var scope: CoroutineScope
@@ -62,7 +61,7 @@ class ChatBottomScrollVisibilityTest {
             list = rememberLazyListState(initialFirstVisibleItemIndex = 1)
             scope = rememberCoroutineScope()
             visible = rememberAbsoluteBottomButtonVisible(owner, loaded, newChat, switching, share,
-                nearBottom, phase, list, tail, send, ime)
+                nearBottom, phase, list, tail, send)
             LazyColumn(state = list, modifier = Modifier.height(200.dp)) {
                 items(20) { Box(Modifier.height(300.dp)) { Text("row $it") } }
             }
@@ -76,14 +75,14 @@ class ChatBottomScrollVisibilityTest {
         val exclusions = listOf<() -> Unit>(
             { loaded = null }, { newChat = true }, { switching = true }, { share = true },
             { nearBottom = true }, { phase = AbsoluteBottomScrollPhase.SEEKING },
-            { tail.isAutoFollowing = true }, { send = true }, { ime = true },
+            { tail.isAutoFollowing = true }, { send = true },
         )
         exclusions.forEach { exclude ->
             compose.runOnIdle { exclude() }
             compose.runOnIdle { assertFalse(visible.value) }
             compose.runOnIdle {
                 loaded = owner; newChat = false; switching = false; share = false; nearBottom = false
-                phase = AbsoluteBottomScrollPhase.IDLE; tail.isAutoFollowing = false; send = false; ime = false
+                phase = AbsoluteBottomScrollPhase.IDLE; tail.isAutoFollowing = false; send = false
             }
             compose.runOnIdle { assertTrue(visible.value) }
         }

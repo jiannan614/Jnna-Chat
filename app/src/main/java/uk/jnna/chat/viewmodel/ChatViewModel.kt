@@ -54,6 +54,71 @@ class ChatViewModel(
 
     val settings: SettingsRepository = settingsRepository
 
+    /** Memory management for the settings page: read-only list, single delete, clear. */
+    val memories: kotlinx.coroutines.flow.Flow<List<uk.jnna.chat.data.local.MemoryEntity>> =
+        database.memoryDao().observeAll()
+
+    /** Every group member, so a shared memory can name the role that stored it (§4). */
+    val groupMembers: kotlinx.coroutines.flow.Flow<List<uk.jnna.chat.data.local.GroupMemberEntity>> =
+        database.groupDao().observeAllMembers()
+
+    suspend fun updateMemory(memoryId: String, conversationId: String, content: String) {
+        val scope = uk.jnna.chat.data.local.MemoryScope.of(conversationId)
+        database.memoryDao().updateContent(
+            id = memoryId,
+            scope = scope,
+            content = content.trim(),
+            updatedAt = System.currentTimeMillis(),
+        )
+    }
+
+    suspend fun deleteMemory(memoryId: String, conversationId: String) {
+        database.memoryDao().delete(memoryId, uk.jnna.chat.data.local.MemoryScope.of(conversationId))
+    }
+
+    /**
+     * The in-message card's read: this reply's memory operations, each joined to the live row.
+     *
+     * Reads the record table, never the message text. `MemoryMarkup` is the only parser of the
+     * protocol block, and replies are stored already stripped, so re-deriving the operations from
+     * the answer would be a second parser with a second set of bugs.
+     */
+    fun memoryOpsFor(messageId: String): kotlinx.coroutines.flow.Flow<List<uk.jnna.chat.data.local.MemoryOpRecordView>> =
+        database.memoryDao().observeRecordsByMessageId(messageId)
+
+    /**
+     * Soft delete from the card: `enabled = false`.
+     *
+     * The row stays so the card can keep rendering what was removed, and
+     * `MemoryPromptSection.build()`'s `filter { it.enabled }` stops injecting it from the next
+     * request on. The settings page keeps its own hard delete ([deleteMemory]) — "删除" there means
+     * remove the row, and this method is what the card's "不再记住" means instead.
+     */
+    suspend fun disableMemory(memoryId: String, conversationId: String): Boolean =
+        setMemoryEnabled(memoryId, conversationId, enabled = false)
+
+    /** The settings page's way back: re-enables a row the card stopped remembering. */
+    suspend fun enableMemory(memoryId: String, conversationId: String): Boolean =
+        setMemoryEnabled(memoryId, conversationId, enabled = true)
+
+    private suspend fun setMemoryEnabled(
+        memoryId: String,
+        conversationId: String,
+        enabled: Boolean,
+    ): Boolean = database.memoryDao().setEnabled(
+        id = memoryId,
+        scope = uk.jnna.chat.data.local.MemoryScope.of(conversationId),
+        enabled = enabled,
+    ) > 0
+
+    suspend fun clearMemoriesFor(conversationId: String) {
+        database.memoryDao().deleteByScope(uk.jnna.chat.data.local.MemoryScope.of(conversationId))
+    }
+
+    suspend fun clearAllMemories() {
+        database.memoryDao().clearAll()
+    }
+
     /**
      * Conversation/message persistence behind the repository layer. CRUD, cascade-delete,
      * branch-selection and stuck-message logic live in [ConversationRepository]; managers
@@ -178,6 +243,16 @@ class ChatViewModel(
     val currentActiveModel: StateFlow<String> get() = selectionController.currentActiveModel
 
     fun getProviderForModel(modelId: String): String = providerRegistry.providerForModel(modelId)
+
+    /**
+     * The exact `ProviderConfig.baseUrl` the request builder will hand this model's provider.
+     *
+     * The UI needs it because a vendor flavor is decided by host first: `dashscope.aliyuncs.com`
+     * makes an endpoint QWEN even when the model id says `deepseek-…`. Judging from the model id
+     * alone made the search switch disagree with the request that followed it.
+     */
+    fun effectiveBaseUrlForModel(modelId: String): String? =
+        providerRegistry.getEffectiveBaseUrl(providerRegistry.providerForModel(modelId))
 
     // ── Auto Backup ───────────────────────────────────────────
 
@@ -410,6 +485,18 @@ class ChatViewModel(
 
     private val generationController: MessageGenerationController
         get() = chatRuntime.messageGeneration
+
+    /** Group fan-out (§3/§9.3): routing, per-member admissions and the serial tail. */
+    private val groupTurns: ChatGroupTurnCoordinator by lazy {
+        ChatGroupTurnCoordinator(
+            groupDao = { database.groupDao() },
+            factDao = { database.groupFactCardDao() },
+            providers = providerRegistry,
+            settings = settings,
+            turnLauncher = { generationController.groupTurnLauncher },
+            toChatMessage = { it.toUiChatMessage(appContext) },
+        )
+    }
     internal val conversationComposerSubmission by lazy {
         ConversationComposerSubmissionController(
             scope = viewModelScope,
@@ -429,7 +516,73 @@ class ChatViewModel(
                 generationController.prepareForegroundSend(target, composer, phoneClient)
             },
             send = { admission, text, attachments, onAccepted ->
-                generationController.sendMessage(admission, text, attachments, onAccepted, phoneClient)
+                // A group conversation fans one message out to its members (§3/§9.3). Member 1
+                // still goes through the ordinary send (its own snapshot), so Stop, queueing and
+                // the primary generation keep their existing semantics; members 2..N are chained
+                // by the serial driver once it settles.
+                val choice = groupTurns.resolveSend(
+                    admission.target.conversationId, text, admission.generationSnapshot,
+                )
+                val memberOne = choice?.first?.let { admission.copy(generationSnapshot = it.snapshot) }
+                    ?: admission
+                val acceptance = generationController.sendMessage(
+                    memberOne, text, attachments, onAccepted, phoneClient,
+                )
+                if (choice?.plan != null && acceptance is SendAcceptance.Direct) {
+                    viewModelScope.launch {
+                        // §9.1: 消息落盘 → 贴标签 → decision/progress 更新 FactCard. Both writes
+                        // are diagnostics-grade side effects: a failure must never lose the send.
+                        runCatching {
+                            val group = database.groupDao().group(acceptance.conversationId)
+                            if (group != null) {
+                                val members = database.groupDao().members(acceptance.conversationId)
+                                val tags = uk.jnna.chat.group.GroupTagEngine.tag(
+                                    text = text,
+                                    memberNames = members.map { it.name },
+                                    triggers = members.flatMap { it.triggers },
+                                )
+                                database.chatDao().updateMessageTags(
+                                    acceptance.messageId,
+                                    uk.jnna.chat.group.MessageTags.encode(tags),
+                                )
+                                uk.jnna.chat.group.GroupFactCardWriter.cardFor(
+                                    groupId = acceptance.conversationId,
+                                    messageId = acceptance.messageId,
+                                    text = text,
+                                    tags = tags,
+                                    now = System.currentTimeMillis(),
+                                )?.let { card ->
+                                    val existing = database.groupFactCardDao()
+                                        .cards(acceptance.conversationId)
+                                        .firstOrNull { it.id == card.id }
+                                    database.groupFactCardDao().upsert(
+                                        if (existing == null) {
+                                            card
+                                        } else {
+                                            card.copy(
+                                                sourceMsgIdsJson =
+                                                    uk.jnna.chat.group.GroupFactCardWriter
+                                                        .mergeSourceIds(existing.sourceMsgIdsJson, acceptance.messageId),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        try {
+                            groupTurns.continueAfterFirst(
+                                conversationId = acceptance.conversationId,
+                                userMessageId = acceptance.messageId,
+                                plan = choice.plan,
+                            )
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (error: Exception) {
+                            uk.jnna.chat.util.DebugLog.e("GroupTurn", "group tail failed", error)
+                        }
+                    }
+                }
+                acceptance
             },
             onAcceptedClearFailed = { _, retry ->
                 emitSnackbar(
@@ -467,6 +620,73 @@ class ChatViewModel(
     }
     suspend fun searchMessages(query: String, limit: Int = 20) = convRepo.searchMessages(query, limit)
     fun createNewChat() = selectionController.createNewChat()
+
+    /**
+     * §10: 新建群聊. The conversation row is created eagerly (unlike a plain new chat, which is
+     * materialized on first send) because the group row must exist before the user can add members.
+     * `groups.id == conversationId` (§4), so one write each is enough.
+     */
+    fun createNewGroupChat(onOpened: (String) -> Unit = {}) {
+        viewModelScope.launch {
+            val name = appContext.getString(R.string.group_default_name)
+            val conversationId = convRepo.createConversation(title = name)
+            database.groupDao().upsertGroup(
+                uk.jnna.chat.data.local.GroupEntity(
+                    id = conversationId,
+                    name = name,
+                    createdAt = System.currentTimeMillis(),
+                ),
+            )
+            selectionController.selectConversation(conversationId, hapticOnCompletion = false)
+            onOpened(conversationId)
+        }
+    }
+
+    /** Group members of one group; the settings page edits exactly these rows. */
+    fun groupMembers(groupId: String): kotlinx.coroutines.flow.Flow<List<uk.jnna.chat.data.local.GroupMemberEntity>> =
+        database.groupDao().observeMembers(groupId)
+
+    fun group(conversationId: String) =
+        database.groupDao().observeGroup(conversationId)
+
+    /** §10: the group settings page is a real screen; this is the conversation it is open for. */
+    private val _groupSettingsTarget = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val groupSettingsTarget: kotlinx.coroutines.flow.StateFlow<String?> = _groupSettingsTarget
+
+    fun openGroupSettings(conversationId: String) { _groupSettingsTarget.value = conversationId }
+
+    fun closeGroupSettings() { _groupSettingsTarget.value = null }
+
+    /** Every group conversation id, so the drawer can mark those rows (§10). */
+    val groupConversationIds: kotlinx.coroutines.flow.Flow<List<String>> =
+        database.groupDao().observeGroupIds()
+
+    /** §6.2: create or edit one member. */
+    suspend fun saveGroupMember(member: uk.jnna.chat.data.local.GroupMemberEntity) {
+        database.groupDao().upsertMember(member)
+    }
+
+    suspend fun deleteGroupMember(memberId: String, groupId: String) {
+        database.groupDao().deleteMember(memberId, groupId)
+    }
+
+    /** §6.1: rename the group. The conversation title follows so the drawer row stays truthful. */
+    suspend fun renameGroup(conversationId: String, name: String) {
+        val trimmed = name.trim().takeIf { it.isNotEmpty() } ?: return
+        val current = database.groupDao().group(conversationId) ?: return
+        database.groupDao().upsertGroup(current.copy(name = trimmed))
+        chatRuntime.conversationLifecycle.rename(conversationId, trimmed)
+    }
+
+    /** §3: the group-level listening mode (全听 / 程序判断). */
+    suspend fun setGroupListenMode(conversationId: String, listenMode: String) {
+        val current = database.groupDao().group(conversationId) ?: return
+        database.groupDao().upsertGroup(
+            current.copy(
+                listenMode = uk.jnna.chat.data.local.GroupEntity.normalizeListenMode(listenMode),
+            ),
+        )
+    }
 
     internal fun restoreNewChatDestination(onFailure: (() -> Unit)? = null) =
         selectionController.restoreNewChatDestination(onFailure)

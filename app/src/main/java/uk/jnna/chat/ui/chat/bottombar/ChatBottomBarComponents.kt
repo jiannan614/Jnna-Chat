@@ -57,33 +57,15 @@ import uk.jnna.chat.R
 import uk.jnna.chat.ui.theme.ChatType
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
 import uk.jnna.chat.ui.components.AgoraExposedDropdownMenu
+import uk.jnna.chat.ui.components.IosIconButton
 
 internal const val CHAT_DROPDOWN_MENU_ICON_SIZE_DP = 24
 
 private val MODEL_SELECTOR_HEIGHT = 32.dp
 private val MODEL_SELECTOR_PADDING = 6.dp
-private val COMPOSER_SEND_BUTTON_GAP = 14.dp
+internal val COMPOSER_SEND_BUTTON_GAP = 12.dp
 
-/**
- * The same controls capsule is used by ordinary and externally owned conversations. It may grow
- * up to the send button minus a fixed gap; only the model selector inside it is flexible.
- */
-@Composable
-internal fun RowScope.ComposerControlGroup(content: @Composable RowScope.() -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        // No fill of its own: the controls sit directly on the composer pane, one card instead of
-        // a capsule floating inside another card.
-        modifier = Modifier.weight(1f, fill = false).height(COMPOSER_CONTROL_HEIGHT)
-            // The 32 dp end buttons stay concentric with the pane's rounding (radius 16 + 5 = 21);
-            // the Row centers the 32 dp model selector vertically (radius 16 + 5 = 21).
-            .padding(horizontal = COMPOSER_CONTROL_HEIGHT / 2 - 16.dp),
-        content = content,
-    )
-    Spacer(modifier = Modifier.width(COMPOSER_SEND_BUTTON_GAP))
-}
-
-/** The only flexible child of [ComposerControlGroup]; the space left in the group caps its width. */
+/** The only flexible child of the control row; the space left in the row caps its width. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RowScope.ComposerModelSelector(
@@ -175,7 +157,7 @@ internal fun RowScope.ComposerModelSelector(
  *
  * State is carried by colour only: an enabled capability is drawn in the theme accent, a disabled
  * one drops to a low-contrast grey. That keeps the composer row narrow while still answering "what
- * will this request actually carry?" without opening the tools menu.
+ * will this request actually carry?" without opening the drawer.
  */
 @Composable
 internal fun ComposerCapabilityToggle(
@@ -191,10 +173,10 @@ internal fun ComposerCapabilityToggle(
         active -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
     }
-    IconButton(
+    IosIconButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier.size(30.dp),
+        modifier = Modifier.size(28.dp),
     ) {
         when {
             iconRes != null -> Icon(
@@ -225,7 +207,11 @@ internal fun ComposerModelMenuItem(displayText: String, selected: Boolean, onCli
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * The ring in the control row. It reports usage, not detail: tapping it opens the context
+ * breakdown dialog, where the same numbers are broken down. The old dropdown duplicated that card
+ * above the input.
+ */
 @Composable
 internal fun ComposerContextIndicator(
     estimatedTokens: Int?,
@@ -256,64 +242,101 @@ internal fun ComposerContextIndicator(
         label = "contextProgress",
     )
     val title = stringResource(R.string.context_title)
-    val usage = if (estimatedTokens != null && tokenBudget != null) stringResource(
+    val usage = if (available) stringResource(
         R.string.context_usage_messages,
         ContextBudget.compactLabel(estimatedTokens),
         ContextBudget.compactLabel(tokenBudget),
     ) else stringResource(R.string.unknown)
-    val usagePercent = if (estimatedTokens != null && tokenBudget != null) {
-        java.text.NumberFormat.getPercentInstance().format(contextUsagePercent(estimatedTokens, tokenBudget) / 100.0)
+    IosIconButton(
+        onClick = onClick,
+        enabled = available,
+        modifier = Modifier
+            .size(28.dp)
+            .semantics { contentDescription = title; stateDescription = usage },
+    ) {
+        CircularProgressIndicator(
+            progress = { if (available) contextProgress else 0f },
+            modifier = Modifier.size(18.dp),
+            strokeWidth = 2.5.dp,
+            color = contextProgressColor,
+        )
+    }
+}
+
+/**
+ * Usage headline plus the segmented bar. Shared by the context indicator's own popup and the plus
+ * card, so the two readouts can never drift apart.
+ */
+@Composable
+internal fun ContextUsageCard(
+    estimatedTokens: Int?,
+    tokenBudget: Int?,
+    compactThresholdPercent: Int = 90,
+    compactEnabled: Boolean = true,
+    systemPromptTokens: Int = 0,
+    toolTokens: Int = 0,
+    showBreakdown: Boolean = true,
+    compactLegend: Boolean = false,
+    /**
+     * Exact counts and a one-decimal percentage. The drawer is the detail surface, so it shows the
+     * real numbers instead of the compact "~230K" transcription used on the composer ring.
+     */
+    exact: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val available = estimatedTokens != null && tokenBudget != null
+    val overCompactThreshold = showBreakdown && estimatedTokens != null && tokenBudget != null &&
+        contextUsageExceedsCompactThreshold(estimatedTokens, tokenBudget, compactThresholdPercent)
+    val usage = if (available) {
+        if (exact) {
+            val numbers = java.text.NumberFormat.getIntegerInstance()
+            stringResource(
+                R.string.context_usage_exact,
+                numbers.format(estimatedTokens),
+                numbers.format(tokenBudget),
+            )
+        } else {
+            stringResource(
+                R.string.context_usage_messages,
+                ContextBudget.compactLabel(estimatedTokens),
+                ContextBudget.compactLabel(tokenBudget),
+            )
+        }
+    } else {
+        stringResource(R.string.unknown)
+    }
+    val usagePercent = if (available) {
+        if (exact) {
+            val share = if (tokenBudget <= 0) 0.0 else estimatedTokens * 100.0 / tokenBudget
+            String.format(java.util.Locale.getDefault(), "%.1f%%", share)
+        } else {
+            java.text.NumberFormat.getPercentInstance()
+                .format(contextUsagePercent(estimatedTokens, tokenBudget) / 100.0)
+        }
     } else {
         null
     }
-    ExposedDropdownMenuBox(expanded = expanded && available, onExpandedChange = {}) {
-        IconButton(
-            onClick = onClick,
-            enabled = available,
-            modifier = Modifier.size(32.dp)
-                .semantics { contentDescription = title; stateDescription = usage }
-                .menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = available),
-        ) {
-            CircularProgressIndicator(
-                progress = { if (available) contextProgress else 0f },
-                modifier = Modifier.size(20.dp),
-                strokeWidth = 2.5.dp,
-                color = contextProgressColor,
-            )
-        }
-        AgoraExposedDropdownMenu(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
-            expanded = expanded && available,
-            onDismissRequest = onDismissRequest,
-            matchAnchorWidth = false,
-        ) {
-            Column(
-                modifier = Modifier.width(CONTEXT_MENU_WIDTH).padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                // The usage heads the popup; "Context" stays the anchor's accessibility label.
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text = usage, style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.weight(1f))
-                    if (usagePercent != null) {
-                        Spacer(Modifier.width(12.dp))
-                        Text(text = usagePercent, style = MaterialTheme.typography.titleSmall)
-                    }
-                }
-                ContextCompositionBar(
-                    systemPromptTokens = systemPromptTokens,
-                    toolTokens = toolTokens,
-                    messageTokens = (
-                        (estimatedTokens ?: 0) - systemPromptTokens - toolTokens
-                        ).coerceAtLeast(0),
-                    tokenBudget = tokenBudget ?: 0,
-                    compactThresholdPercent = compactThresholdPercent,
-                    compactEnabled = compactEnabled,
-                    overCompactThreshold = overCompactThreshold,
-                    showBreakdown = showBreakdown,
-                )
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // "Context" stays the anchor's accessibility label; the usage heads the card.
+            Text(text = usage, style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.weight(1f))
+            if (usagePercent != null) {
+                Spacer(Modifier.width(12.dp))
+                Text(text = usagePercent, style = MaterialTheme.typography.titleSmall)
             }
         }
+        ContextCompositionBar(
+            systemPromptTokens = systemPromptTokens,
+            toolTokens = toolTokens,
+            messageTokens = ((estimatedTokens ?: 0) - systemPromptTokens - toolTokens).coerceAtLeast(0),
+            tokenBudget = tokenBudget ?: 0,
+            compactThresholdPercent = compactThresholdPercent,
+            compactEnabled = compactEnabled,
+            overCompactThreshold = overCompactThreshold,
+            showBreakdown = showBreakdown,
+            compactLegend = compactLegend,
+        )
     }
 }
 

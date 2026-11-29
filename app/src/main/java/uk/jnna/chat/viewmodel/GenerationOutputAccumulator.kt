@@ -28,6 +28,12 @@ internal class GenerationOutputAccumulator(
     var generationErrorCode: String? = null
     var retryText: String? = null
     val toolOverlay = GenerationToolOverlay(providerName)
+    /**
+     * How many distinct sources this generation reported. Hosted search can be accepted by the
+     * endpoint and still return none; the terminal diagnostic reads this to notice that case.
+     */
+    var citationCount = 0
+        private set
     val generatedImages = mutableListOf<String>()
     var currentAnswerBuf = StringBuilder()
     var currentAnswerDeltas = mutableListOf<StreamingTextDelta>()
@@ -112,6 +118,7 @@ internal class GenerationOutputAccumulator(
                 retryText = null
             }
             is StreamEvent.CitationUpdate -> {
+                citationCount++
                 toolOverlay.upsertCitation(
                     rebaseCitationForFinalAnswer(
                         citation = event.citation,

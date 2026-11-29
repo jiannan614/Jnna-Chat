@@ -22,6 +22,9 @@ internal sealed interface SnapshotRecord {
     data class Message(val entity: MessageEntity) : SnapshotRecord
     data class Loop(val entity: LoopEntity) : SnapshotRecord
     data class Task(val entity: TaskEntity) : SnapshotRecord
+
+    /** A memory row of one conversation; unlike messages it is never paged — 50 rows at most. */
+    data class Memory(val entity: uk.jnna.chat.data.local.MemoryEntity) : SnapshotRecord
 }
 
 /**
@@ -63,11 +66,21 @@ internal class ConversationExportSnapshotReader(
         )
         try {
             val snapshotDao = snapshotDatabase.chatDao()
+            val memoryDao = snapshotDatabase.memoryDao()
             snapshotDatabase.useReaderConnection { connection ->
                 connection.withTransaction(Transactor.SQLiteTransactionType.DEFERRED) {
                     for (conversation in snapshotDao.getAllConversationsList()) {
                         currentCoroutineContext().ensureActive()
                         onRecord(SnapshotRecord.Conversation(conversation))
+                        // Memory is emitted even when the conversation body is reused from the
+                        // baseline: memories change independently of dataChangedAt, and the
+                        // archive always carries them in full.
+                        memoryDao.allByScope(
+                            uk.jnna.chat.data.local.MemoryScope.of(conversation.id),
+                        ).forEach { memory ->
+                            currentCoroutineContext().ensureActive()
+                            onRecord(SnapshotRecord.Memory(memory))
+                        }
                         if (!includeBody(conversation)) continue
                         for (run in snapshotDao.getRunsForConversationSnapshot(conversation.id)) {
                             currentCoroutineContext().ensureActive()

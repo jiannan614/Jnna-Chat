@@ -63,7 +63,7 @@ class DrawerSearchLoadingSourceContractTest {
         assertTrue(drawer.contains("state = searchListState"))
         assertTrue(drawer.split("LazyColumn(").size - 1 == 2)
         assertTrue(drawer.contains("key = { \"search:\${it.key}\" }"))
-        assertTrue(drawer.contains("key = { it },"))
+        assertTrue(drawer.contains("key = { _, key -> key },"))
         // Date bucketing and key construction moved to DrawerDateGroups.kt.
         val groups = source("ui/chat/DrawerDateGroups.kt")
         assertTrue(groups.contains("add(\"conversation:" + "\${it.id}" + "\")"))
@@ -123,16 +123,20 @@ class DrawerSearchLoadingSourceContractTest {
             ),
         )
         assertTrue(drawer.contains("val visibleConversationTitle = replaceCustomProviderIdsForDisplay("))
-        val titleCrossfadeBlock = normalizedDrawer
-            .substringAfter("targetState = visibleConversationTitle")
+        // The row itself lives in its own file to stay under the 800-line source budget; the
+        // title crossfade contract follows it there.
+        val row = source("ui/chat/DrawerConversationRow.kt")
+        val normalizedRow = row.replace("\r\n", "\n")
+        val titleCrossfadeBlock = normalizedRow
+            .substringAfter("targetState = title")
             .substringBefore("label = \"DrawerConversationTitleCrossfade\"")
         assertTrue(titleCrossfadeBlock.contains("durationMillis = 200"))
         assertTrue(titleCrossfadeBlock.contains("easing = FastOutSlowInEasing"))
         assertTrue(titleCrossfadeBlock.contains("modifier = Modifier.weight(1f)"))
-        assertTrue(drawer.split("label = \"DrawerConversationTitleCrossfade\"").size - 1 == 1)
+        assertTrue(row.split("label = \"DrawerConversationTitleCrossfade\"").size - 1 == 1)
         assertTrue(drawer.split(".animateItem(").size - 1 == 1)
         assertFalse(drawer.contains("fadeInSpec = tween(180)"))
-        assertTrue(drawer.contains("overflow = TextOverflow.Ellipsis"))
+        assertTrue(row.contains("overflow = TextOverflow.Ellipsis"))
         assertTrue(searchResultItem.contains("overflow = TextOverflow.Ellipsis"))
         assertTrue(searchState.contains("var isSearching by mutableStateOf(false)"))
         assertTrue(searchState.contains("isSearching = true"))

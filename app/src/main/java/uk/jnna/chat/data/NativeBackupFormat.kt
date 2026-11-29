@@ -3,8 +3,11 @@ package uk.jnna.chat.data
 import kotlinx.serialization.Serializable
 
 internal object NativeBackupFormat {
-    /** v6 adds messages[].sourceJson (automatic user input source); v5 archives import with none. */
-    const val CURRENT_VERSION = 6
+    /**
+     * v7 adds `memories.json` (per-conversation long-term memory); v6 adds messages[].sourceJson
+     * (automatic user input source); v5 archives import with none.
+     */
+    const val CURRENT_VERSION = 7
     const val MIN_SUPPORTED_VERSION = 1
     /**
      * Backups older than this embedded secrets inside settings. From this version on secrets live
@@ -28,6 +31,7 @@ internal object NativeBackupFormat {
     const val SECRETS_ENTRY = "api_keys.json"
     const val SYSTEM_PROMPTS_ENTRY = "system_prompts.json"
     const val CUSTOM_FONT_ENTRY = "custom_font/font"
+    const val MEMORIES_ENTRY = "memories.json"
 
     const val IMAGE_MEDIA_PREFIX = "media/images/"
     const val VIDEO_MEDIA_PREFIX = "media/videos/"
@@ -41,6 +45,26 @@ internal object NativeBackupFormat {
             "%02x".format(byte.toInt() and 0xff)
         } + ".json"
 }
+
+/**
+ * One memory row in the archive. The scope is stored as the conversation id — the runtime
+ * `conversation:<id>` form is derived on import, so the archive never depends on the scope syntax.
+ */
+@Serializable
+internal data class NativeMemoryEntry(
+    val id: String,
+    val conversationId: String,
+    val content: String,
+    val enabled: Boolean = true,
+    val source: String = "model",
+    val createdAt: Long,
+    val updatedAt: Long,
+)
+
+@Serializable
+internal data class NativeMemories(
+    val memories: List<NativeMemoryEntry> = emptyList(),
+)
 
 @Serializable
 internal data class NativeConversationIndex(

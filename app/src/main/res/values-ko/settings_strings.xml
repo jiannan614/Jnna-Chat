@@ -16,7 +16,7 @@
     <string name="settings_transcription">이미지 전사</string>
     <string name="settings_transcription_desc">비전 모델을 사용하여 비비전 모델을 위해 이미지를 설명</string>
     <string name="settings_memory">메모리</string>
-    <string name="settings_memory_desc">활성 메모리 및 저장된 파일</string>
+    <string name="settings_memory_desc">이 대화가 기억하는 것</string>
     <string name="search_title">대화 검색</string>
     <string name="search_desc">대화 기록 접근 및 검색 방법</string>
 

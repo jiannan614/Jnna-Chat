@@ -92,13 +92,11 @@ class SettingsManager(private val context: Context) {
             ?: ThinkingLevels.legacyBudgetTokens(pref[THINKING_LEVEL])
             ?: ThinkingLevels.DefaultBudgetTokens
     }
-    val openAiServiceTierEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[OPENAI_SERVICE_TIER_ENABLED] ?: false }
+    val openAiServiceTierEnabled: Flow<Boolean> = context.dataStore.data.map { it[OPENAI_SERVICE_TIER_ENABLED] ?: false }
     val openAiServiceTier: Flow<String> = context.dataStore.data.map { pref ->
         OpenAiServiceTiers.normalize(pref[OPENAI_SERVICE_TIER])
     }
-    val openAiResponsesApiEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[OPENAI_RESPONSES_API_ENABLED] ?: false }
+    val openAiResponsesApiEnabled: Flow<Boolean> = context.dataStore.data.map { it[OPENAI_RESPONSES_API_ENABLED] ?: false }
     val titleGenerationEnabled: Flow<Boolean> = context.dataStore.data.map { it[TITLE_GENERATION_ENABLED] ?: true }
     val titleGenerationModel: Flow<String?> = context.dataStore.data.map { it[TITLE_GENERATION_MODEL] }
     val titleGenerationPrompt: Flow<String> = context.dataStore.data.map { pref ->
@@ -161,8 +159,7 @@ class SettingsManager(private val context: Context) {
     val conversationSettings: Flow<Map<String, ConversationSettings>> =
         context.dataStore.data.map { preferences -> decodeConversationSettings(preferences, json) }
     val autoCacheEnabled: Flow<Boolean> = context.dataStore.data.map { it[AUTO_CACHE_ENABLED] ?: true }
-    val showUncachedNotification: Flow<Boolean> =
-        context.dataStore.data.map { it[SHOW_UNCACHED_NOTIFICATION] ?: true }
+    val showUncachedNotification: Flow<Boolean> = context.dataStore.data.map { it[SHOW_UNCACHED_NOTIFICATION] ?: true }
     val autoUpdateCheck: Flow<Boolean> = context.dataStore.data.map { it[AUTO_UPDATE_CHECK] ?: true }
     val lastUpdateCheckTime: Flow<Long> = context.dataStore.data.map { it[LAST_UPDATE_CHECK_TIME] ?: 0L }
     val localLowContextModeEnabled: Flow<Boolean> = context.dataStore.data.map {
@@ -183,8 +180,7 @@ class SettingsManager(private val context: Context) {
     val shellEnabled: Flow<Boolean> = context.dataStore.data.map { it[SHELL_ENABLED] ?: true }
     val automationToolsEnabled: Flow<Boolean> = context.dataStore.data.map { it[AUTOMATION_TOOLS_ENABLED] ?: false }
     val exactExecutionEnabled: Flow<Boolean> = context.dataStore.data.map { it[EXACT_EXECUTION_ENABLED] ?: false }
-    val automationWakeLockEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[AUTOMATION_WAKE_LOCK_ENABLED] ?: false }
+    val automationWakeLockEnabled: Flow<Boolean> = context.dataStore.data.map { it[AUTOMATION_WAKE_LOCK_ENABLED] ?: false }
     val proxyEnabled: Flow<Boolean> = context.dataStore.data.map { it[PROXY_ENABLED] ?: false }
     val proxyType: Flow<String> = context.dataStore.data.map { it[PROXY_TYPE] ?: "http" }
     val proxyHost: Flow<String> = context.dataStore.data.map { it[PROXY_HOST] ?: DEFAULT_PROXY_HOST }
@@ -207,8 +203,7 @@ class SettingsManager(private val context: Context) {
         }
     }
     val sandboxEnabled: Flow<Boolean> = context.dataStore.data.map { it[SANDBOX_ENABLED] ?: false }
-    val sandboxSharedStorageEnabled: Flow<Boolean> =
-        context.dataStore.data.map { it[SANDBOX_SHARED_STORAGE_ENABLED] ?: false }
+    val sandboxSharedStorageEnabled: Flow<Boolean> = context.dataStore.data.map { it[SANDBOX_SHARED_STORAGE_ENABLED] ?: false }
 
     val themeMode: Flow<String> = context.dataStore.data.map { it[THEME_MODE] ?: "FOLLOW_DEVICE" }
     val amoledEnabled: Flow<Boolean> = context.dataStore.data.map { it[AMOLED_ENABLED] ?: false }
@@ -236,8 +231,19 @@ class SettingsManager(private val context: Context) {
     val customFontName: Flow<String> = context.dataStore.data.map { it[CUSTOM_FONT_NAME] ?: "" }
     val chatBackgroundPath: Flow<String> = context.dataStore.data.map { it[CHAT_BACKGROUND_PATH] ?: "" }
     val chatBackgroundDim: Flow<Float> = context.dataStore.data.map { it[CHAT_BACKGROUND_DIM] ?: 0.35f }
-    val glassEffectsEnabled: Flow<Boolean> = context.dataStore.data.map { it[GLASS_EFFECTS_ENABLED] ?: true }
+    // Native by default; existing users keep their choice because the key is written on selection.
+    val glassEffectsEnabled: Flow<Boolean> = context.dataStore.data.map { it[GLASS_EFFECTS_ENABLED] ?: false }
+    val dynamicBackdrop: Flow<Boolean> = context.dataStore.data.map { it[DYNAMIC_BACKDROP] ?: false }
+    val memoryEnabled: Flow<Boolean> = context.dataStore.data.map { it[MEMORY_ENABLED] ?: false }
+    val memoryAutoWrite: Flow<Boolean> = context.dataStore.data.map { it[MEMORY_AUTO_WRITE] ?: true }
+    /** The two materials are peers: a stored name, not a boolean. Falls back to the old flag. */
+    val glassStyle: Flow<String> = context.dataStore.data.map { prefs ->
+        prefs[GLASS_STYLE] ?: if (prefs[LIQUID_GLASS_ENABLED] == false) GLASS_STYLE_ACRYLIC else GLASS_STYLE_LIQUID
+    }
     val messageBubbleStyle: Flow<String> = context.dataStore.data.map { it[MESSAGE_BUBBLE_STYLE] ?: MESSAGE_BUBBLE_BUBBLE }
+    val userMessageDivider: Flow<Boolean> = context.dataStore.data.map { it[USER_MESSAGE_DIVIDER] ?: true }
+    val deepseekWebSearchSticky: Flow<Boolean> =
+        context.dataStore.data.map { it[DEEPSEEK_WEB_SEARCH_STICKY] ?: false }
     val firstLaunchTime: Flow<Long?> = context.dataStore.data.map { it[FIRST_LAUNCH_TIME] }
     val onboardingCompleted: Flow<Boolean> = context.dataStore.data.map { it[ONBOARDING_COMPLETED] ?: false }
     val ratingPromptSubmitted: Flow<Boolean> = context.dataStore.data.map { it[RATING_PROMPT_SUBMITTED] ?: false }
@@ -736,7 +742,19 @@ class SettingsManager(private val context: Context) {
     }
     suspend fun saveChatBackgroundDim(value: Float) = context.dataStore.edit { it[CHAT_BACKGROUND_DIM] = value.coerceIn(0f, 0.9f) }
     suspend fun saveGlassEffectsEnabled(value: Boolean) = context.dataStore.edit { it[GLASS_EFFECTS_ENABLED] = value }
+
+    suspend fun saveMemoryEnabled(value: Boolean) = context.dataStore.edit { it[MEMORY_ENABLED] = value }
+
+    suspend fun saveMemoryAutoWrite(value: Boolean) = context.dataStore.edit { it[MEMORY_AUTO_WRITE] = value }
+    suspend fun saveUserMessageDivider(value: Boolean) = context.dataStore.edit { it[USER_MESSAGE_DIVIDER] = value }
+    suspend fun saveDynamicBackdrop(value: Boolean) = context.dataStore.edit { it[DYNAMIC_BACKDROP] = value }
+    suspend fun saveGlassStyle(value: String) = context.dataStore.edit { it[GLASS_STYLE] = value }
+
+    suspend fun saveLiquidGlassEnabled(value: Boolean) =
+        saveGlassStyle(if (value) GLASS_STYLE_LIQUID else GLASS_STYLE_ACRYLIC)
     suspend fun saveMessageBubbleStyle(value: String) = context.dataStore.edit { it[MESSAGE_BUBBLE_STYLE] = value }
+    suspend fun saveDeepseekWebSearchSticky(value: Boolean) =
+        context.dataStore.edit { it[DEEPSEEK_WEB_SEARCH_STICKY] = value }
     suspend fun saveSchemeStyle(style: String) {
         context.dataStore.edit { it[SCHEME_STYLE] = style }
     }
@@ -770,17 +788,13 @@ class SettingsManager(private val context: Context) {
     /**
      * Clears only settings that are portable across devices. Secrets, conversation-scoped
      * overrides, local model files, sandbox state, onboarding/rating metadata, and auto-backup
-     * configuration are deliberately outside this reset boundary.
-     *
-     * Composite portable records (remote embedding models, shell devices, MCP servers, and the
-     * custom font) are rebuilt separately by the importer so device-local records and credentials
-     * can be retained or cleared according to their own import category.
+     * configuration are deliberately outside this reset boundary; composite portable records
+     * (embedding models, shell devices, MCP servers, custom font) are rebuilt by the importer.
      */
     suspend fun resetPortableSettingsForImport() {
         context.dataStore.edit { prefs ->
             clearPortableSettings(prefs)
         }
     }
-    suspend fun invalidatePortableModelCaches() =
-        modelPreferenceStore.invalidatePortableModelCaches()
+    suspend fun invalidatePortableModelCaches() = modelPreferenceStore.invalidatePortableModelCaches()
 }

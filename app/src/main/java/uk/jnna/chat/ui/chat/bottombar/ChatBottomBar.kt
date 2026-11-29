@@ -41,6 +41,8 @@ import uk.jnna.chat.R
 import uk.jnna.chat.model.AttachmentImportState
 import uk.jnna.chat.ui.common.LocalAgoraHaptics
 import uk.jnna.chat.ui.common.ThinkingEffortCard
+import uk.jnna.chat.ui.common.openAiServiceTierShortLabel
+import uk.jnna.chat.ui.common.thinkingControlShortLabel
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
 import uk.jnna.chat.viewmodel.ConversationComposerController
 import uk.jnna.chat.viewmodel.ConversationComposerSnapshot
@@ -66,20 +68,21 @@ import uk.jnna.chat.ui.components.AgoraExposedDropdownMenu
 internal val CHAT_BOTTOM_BAR_OUTER_RADIUS = 28.dp
 internal val CHAT_BOTTOM_BAR_OUTER_SHAPE = RoundedCornerShape(CHAT_BOTTOM_BAR_OUTER_RADIUS)
 // Composer geometry, measured from the panel's outer edge. There is no expand mode any more: the
-// field grows to a third of the window and then scrolls internally.
-internal val COMPOSER_CONTROL_HEIGHT = 42.dp
-internal val COMPOSER_CONTROLS_INSET = 10.dp
+// field grows to a third of the window and then scrolls internally. The row is deliberately short:
+// model + plus + send only, so the panel reads as one line of chrome instead of a toolbar.
+internal val COMPOSER_CONTROL_HEIGHT = 38.dp
+internal val COMPOSER_CONTROLS_INSET = 8.dp
 // Text and controls share the panel's corner inset; the two side insets stay equal so a one-line
 // draft is optically centred against the send button.
-internal val COMPOSER_CORNER_CONTENT_INSET = 18.dp
-// The input text starts 18 dp from the start edge and 12 dp from the top, and ends 16 dp above the
+internal val COMPOSER_CORNER_CONTENT_INSET = 16.dp
+// The input text starts 16 dp from the start edge and 10 dp from the top, and ends 10 dp above the
 // controls row.
-internal val COMPOSER_TEXT_START_INSET = 18.dp
-internal val COMPOSER_TEXT_TOP_INSET = 12.dp
-internal val COMPOSER_TEXT_CONTROLS_GAP = 16.dp
+internal val COMPOSER_TEXT_START_INSET = 16.dp
+internal val COMPOSER_TEXT_TOP_INSET = 10.dp
+internal val COMPOSER_TEXT_CONTROLS_GAP = 10.dp
 // Host padding shared by the status rows and attachment previews.
 internal val COMPOSER_HOST_SIDE_PADDING = 4.dp
-internal val COMPOSER_HOST_TOP_PADDING = 8.dp
+internal val COMPOSER_HOST_TOP_PADDING = 6.dp
 internal fun contextUsageExceedsCompactThreshold(
     estimatedTokens: Int, tokenBudget: Int, thresholdPercent: Int,
 ): Boolean {
@@ -106,10 +109,6 @@ internal fun ChatBottomBar(
     modelAliases: Map<String, String> = emptyMap(),
     modelProviderNames: Map<String, Boolean> = emptyMap(),
     customProviders: List<CustomProviderConfig> = emptyList(),
-    codeExecutionEnabled: Boolean = false,
-    googleSearchEnabled: Boolean = false,
-    openAiWebSearchAvailable: Boolean = false,
-    openAiWebSearchEnabled: Boolean = false,
     deepseekWebSearchAvailable: Boolean = false,
     deepseekWebSearchEnabled: Boolean = false,
     deepseekWebSearchModelSupported: Boolean = false,
@@ -120,13 +119,7 @@ internal fun ChatBottomBar(
     openAiServiceTierAvailable: Boolean = false,
     openAiServiceTierEnabled: Boolean = false,
     openAiServiceTier: String = "auto",
-    webSearchEnabled: Boolean = false,
-    shellEnabled: Boolean = false,
-    showLowContextMode: Boolean = false,
     lowContextModeEnabled: Boolean = false,
-    onCodeExecutionToggle: (Boolean) -> Unit = {},
-    onGoogleSearchToggle: (Boolean) -> Unit = {},
-    onOpenAiWebSearchToggle: (Boolean) -> Unit = {},
     onDeepSeekWebSearchToggle: (Boolean) -> Unit = {},
     onThinkingToggle: (Boolean) -> Unit = {},
     onThinkingLevelChange: (String) -> Unit = {},
@@ -134,10 +127,12 @@ internal fun ChatBottomBar(
     onThinkingBudgetTokensChange: (Int) -> Unit = {},
     onOpenAiServiceTierToggle: (Boolean) -> Unit = {},
     onOpenAiServiceTierChange: (String) -> Unit = {},
-    onWebSearchToggle: (Boolean) -> Unit = {},
-    onShellToggle: (Boolean) -> Unit = {},
-    onLowContextModeToggle: (Boolean) -> Unit = {},
     onModelSelect: (String) -> Unit,
+    /**
+     * 群聊：模型、联网、思考都由**每个成员**自己配，输入框里再放这三个开关只会与实际请求打架
+     * （主人 2026-11-28）。隐藏它们，其余（附件、上下文环、发送）保留。
+     */
+    groupMode: Boolean = false,
     onAllMediaClick: ((urls: List<String>, index: Int) -> Unit)? = null,
     onFileContentClick: ((fileName: String, content: String) -> Unit)? = null,
     onPdfPagesClick: ((pages: List<String>, startIndex: Int) -> Unit)? = null,
@@ -149,10 +144,10 @@ internal fun ChatBottomBar(
     modifier: Modifier = Modifier,
     textFieldState: TextFieldState = rememberSaveable(saver = TextFieldState.Saver) { TextFieldState() },
     composerState: ChatComposerState = rememberChatComposerState(),
+    /** Launchers published to the function drawer, which is rendered by the chat screen. */
+    attachmentActions: ComposerAttachmentActions = remember { ComposerAttachmentActions() },
     focusRequester: FocusRequester = FocusRequester(),
     onInputFocusChanged: (Boolean) -> Unit = {},
-    showWebSearch: Boolean = true,
-    showShell: Boolean = true,
     onAdvancedClick: () -> Unit = {},
     compactDefaultModel: String? = null,
     compactDefaultPrompt: String = "",
@@ -262,8 +257,6 @@ internal fun ChatBottomBar(
     }
     val showThinkingSheetState = rememberSaveable { mutableStateOf(false) }
     var showThinkingSheet by showThinkingSheetState
-    val showOpenAiServiceTierSheetState = rememberSaveable { mutableStateOf(false) }
-    var showOpenAiServiceTierSheet by showOpenAiServiceTierSheetState
     LaunchedEffect(fullScreenViewerUrls) {
         if (
             fullScreenViewerUrls == null &&
@@ -275,7 +268,7 @@ internal fun ChatBottomBar(
         }
     }
     LaunchedEffect(openAiServiceTierAvailable) {
-        if (!openAiServiceTierAvailable) showOpenAiServiceTierSheet = false
+        if (!openAiServiceTierAvailable) composer.showServiceTierSheet = false
     }
     LaunchedEffect(composerOwnerId, composerSnapshot.attachments, submission.isFrozen) {
         if (submission.isFrozen) {
@@ -394,6 +387,55 @@ internal fun ChatBottomBar(
     // Hoisted here because the panel is rendered inside the composer, above the input, and not
     // as a popup. A focusable popup steals the window focus and collapses the IME mid-typing.
     var showThinkingCard by remember { mutableStateOf(false) }
+    // The function drawer is rendered below the composer by the chat screen; this row owns the
+    // launchers, so it publishes them for the drawer's attachment tiles.
+    SideEffect {
+        attachmentActions.onCamera = {
+            activityLaunchScope.launch {
+                val target = composer.createCameraCaptureTarget()
+                if (target == null) {
+                    composer.reportCameraPreparationFailure()
+                    return@launch
+                }
+                if (canLaunchSystemImageCapture(context)) {
+                    pendingCameraPath = target.privatePath
+                    pendingCameraOwnerId = composerOwnerId
+                    runCatching { cameraLauncher.launch(target.uri) }
+                        .onFailure {
+                            pendingCameraPath = null
+                            pendingCameraOwnerId = null
+                            launchInternalCamera(composerOwnerId, target.privatePath)
+                        }
+                } else {
+                    launchInternalCamera(composerOwnerId, target.privatePath)
+                }
+            }
+        }
+        attachmentActions.onPhotos = {
+            pendingPhotoOwnerId = composerOwnerId
+            photoLauncher.launch(
+                androidx.activity.result.PickVisualMediaRequest(
+                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly,
+                ),
+            )
+        }
+        attachmentActions.onVideos = {
+            pendingVideoPickerOwnerId = composerOwnerId
+            videoLauncher.launch(
+                androidx.activity.result.PickVisualMediaRequest(
+                    androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.VideoOnly,
+                ),
+            )
+        }
+        attachmentActions.onFiles = {
+            pendingFileOwnerId = composerOwnerId
+            fileLauncher.launch("*/*")
+        }
+    }
+    val activeMenuState = remember { mutableStateOf<String?>(null) }
+    var activeMenu by activeMenuState
+    var lastModelDismissTime by remember { mutableLongStateOf(0L) }
+    val capabilityControlsEnabled = !lowContextModeEnabled
 
     // Resolved once and reused by both the composer prompt and the model chip, so the two can
     // never disagree about which endpoint the next send reaches.
@@ -410,7 +452,10 @@ internal fun ChatBottomBar(
     ChatComposerLayout(
         textFieldState = textFieldState,
         focusRequester = focusRequester,
-        onInputFocusChanged = onInputFocusChanged,
+        onInputFocusChanged = { focused ->
+            if (focused) composer.showFunctionDrawer = false
+            onInputFocusChanged(focused)
+        },
         modifier = modifier,
         inputModifier = Modifier.contentReceiver(clipboardImageReceiver),
         scrollState = scrollState,
@@ -454,246 +499,119 @@ internal fun ChatBottomBar(
         }
         },
     ) {
-            ComposerControlGroup {
-                AttachmentAddMenu(
-                    enabled = !submission.isFrozen,
-                    onCamera = {
-                        activityLaunchScope.launch {
-                            val target = composer.createCameraCaptureTarget()
-                            if (target == null) {
-                                composer.reportCameraPreparationFailure()
-                                return@launch
-                            }
-                            if (canLaunchSystemImageCapture(context)) {
-                                pendingCameraPath = target.privatePath
-                                pendingCameraOwnerId = composerOwnerId
-                                runCatching { cameraLauncher.launch(target.uri) }
-                                    .onFailure {
-                                        pendingCameraPath = null
-                                        pendingCameraOwnerId = null
-                                        launchInternalCamera(composerOwnerId, target.privatePath)
-                                    }
-                            } else {
-                                launchInternalCamera(composerOwnerId, target.privatePath)
-                            }
-                        }
-                    },
-                    onPhotos = {
-                        pendingPhotoOwnerId = composerOwnerId
-                        photoLauncher.launch(
-                            androidx.activity.result.PickVisualMediaRequest(
-                                androidx.activity.result.contract.ActivityResultContracts
-                                    .PickVisualMedia.ImageOnly,
-                            ),
-                        )
-                    },
-                    onVideos = {
-                        pendingVideoPickerOwnerId = composerOwnerId
-                        videoLauncher.launch(
-                            androidx.activity.result.PickVisualMediaRequest(
-                                androidx.activity.result.contract.ActivityResultContracts
-                                    .PickVisualMedia.VideoOnly,
-                            ),
-                        )
-                    },
-                    onFiles = { pendingFileOwnerId = composerOwnerId; fileLauncher.launch("*/*") },
-                )
-                val activeMenuState = remember { mutableStateOf<String?>(null) }
-                var activeMenu by activeMenuState
-                var lastModelDismissTime by remember { mutableLongStateOf(0L) }
-                var lastContextDismissTime by remember { mutableLongStateOf(0L) }
-                var lastToolsDismissTime by remember { mutableLongStateOf(0L) }
-
-                val selectedProvider = providerDisplayName(
-                    uk.jnna.chat.model.ModelId.parse(selectedModel).providerName,
-                    customProviders,
-                )
-                val capabilityControlsEnabled = !lowContextModeEnabled
-                val displayText = when {
-                    isModelValid -> composerModelLabel
-                    enabledModels.isNotEmpty() -> stringResource(R.string.select_model)
-                    else -> stringResource(R.string.no_model_selected)
-                }
-                
-                ComposerModelSelector(
-                    displayText = displayText,
-                    isModelValid = isModelValid,
-                    expanded = activeMenu == "model",
-                    onClick = {
-                        val now = System.currentTimeMillis()
-                        if (activeMenu == "model") activeMenu = null
-                        else if (now - lastModelDismissTime > 200) activeMenu = "model"
-                    },
-                    onDismissRequest = {
-                        if (activeMenu == "model") {
+        // Left: the model pill. Right: plus and send. Everything else the composer used to carry
+        // moved into the plus card, which is what turns this row from a toolbar into one line.
+        Row(
+            modifier = Modifier.weight(1f).height(COMPOSER_CONTROL_HEIGHT),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val displayText = when {
+                isModelValid -> composerModelLabel
+                enabledModels.isNotEmpty() -> stringResource(R.string.select_model)
+                else -> stringResource(R.string.no_model_selected)
+            }
+            if (!groupMode) ComposerModelSelector(
+                displayText = displayText,
+                isModelValid = isModelValid,
+                expanded = activeMenu == "model",
+                onClick = {
+                    val now = System.currentTimeMillis()
+                    if (activeMenu == "model") activeMenu = null
+                    else if (now - lastModelDismissTime > 200) activeMenu = "model"
+                },
+                onDismissRequest = {
+                    if (activeMenu == "model") {
+                        activeMenu = null
+                        lastModelDismissTime = System.currentTimeMillis()
+                    }
+                },
+            ) {
+                if (enabledModels.isEmpty()) {
+                    AgoraDropdownMenuItem(
+                        text = { Text(stringResource(R.string.models_no_models)) },
+                        onClick = {
                             activeMenu = null
-                            lastModelDismissTime = System.currentTimeMillis()
-                        }
-                    },
-                ) {
-                    if (enabledModels.isEmpty()) {
-                        AgoraDropdownMenuItem(
-                            text = { Text(stringResource(R.string.models_no_models)) },
-                            onClick = {
-                                activeMenu = null
-                                lastModelDismissTime = 0L // Reset to allow immediate re-open
-                            },
-                            enabled = false
-                        )
-                    } else {
-                        // Grouped by provider, then alphabetical. enabledModels is a Set whose
-                        // iteration order is insertion order (i.e. whenever each model was
-                        // enabled), which scrambles providers together in the picker.
-                        val sortedModels = remember(enabledModels, customProviders) {
-                            enabledModels.sortedWith(
-                                compareBy(
-                                    {
-                                        providerDisplayName(
-                                            uk.jnna.chat.model.ModelId.parse(it).providerName,
-                                            customProviders,
-                                        ).lowercase()
-                                    },
-                                    { uk.jnna.chat.model.ModelId.parse(it).apiModelName.lowercase() },
-                                )
-                            )
-                        }
-                        sortedModels.forEach { model ->
-                            ComposerModelMenuItem(
-                                displayText = modelDisplayName(model, modelAliases, customProviders, modelProviderNames[model] != false),
-                                selected = model == selectedModel,
-                                onClick = {
-                                    haptics.selection()
-                                    onModelSelect(model)
-                                    activeMenu = null
-                                    lastModelDismissTime = 0L
-                                }
-                            )
-                        }
-                    }
-                }
-
-                // Capability shortcuts sit directly beside the model name: bright when the next
-                // request carries them, grey when it does not.
-                if (thinkingCapability.canDisableThinking || displayedThinkingEnabled) {
-                    Box {
-                        ComposerCapabilityToggle(
-                            // A brain glyph, not the stock "head with gears": the latter reads as
-                            // a person, which is the wrong metaphor for a reasoning-gear slider.
-                            iconRes = R.drawable.neurology_24,
-                            active = displayedThinkingEnabled,
-                            enabled = capabilityControlsEnabled,
-                            contentDescription = stringResource(R.string.thinking),
-                            onClick = { showThinkingCard = !showThinkingCard },
-                        )
-                    }
-                }
-                if (deepseekWebSearchAvailable) {
-                    ComposerCapabilityToggle(
-                        icon = Icons.Default.TravelExplore,
-                        // A stored "on" on a model that cannot search would otherwise light the
-                        // glyph and promise a capability the request will never carry.
-                        active = deepseekWebSearchEnabled && deepseekWebSearchModelSupported,
-                        enabled = capabilityControlsEnabled,
-                        contentDescription = stringResource(R.string.deepseek_web_search),
-                        onClick = { onDeepSeekWebSearchToggle(!deepseekWebSearchEnabled) },
-                    )
-                }
-
-                ComposerContextIndicator(
-                    estimatedTokens = contextEstimatedTokens,
-                    tokenBudget = contextTokenBudget,
-                    compactThresholdPercent = contextCompactThresholdPercent,
-                    compactEnabled = contextCompactEnabled,
-                    systemPromptTokens = contextSystemPromptTokens,
-                    toolTokens = contextToolTokens,
-                    expanded = activeMenu == "context",
-                    onClick = {
-                        val now = System.currentTimeMillis()
-                        if (activeMenu == "context") activeMenu = null
-                        else if (now - lastContextDismissTime > 200) activeMenu = "context"
-                    },
-                    onDismissRequest = {
-                        if (activeMenu == "context") {
-                            activeMenu = null
-                            lastContextDismissTime = System.currentTimeMillis()
-                        }
-                    },
-                )
-
-                ExposedDropdownMenuBox(
-                    expanded = activeMenu == "tools",
-                    onExpandedChange = { }
-                ) {
-                    IconButton(
-                        onClick = { 
-                            val now = System.currentTimeMillis()
-                            if (activeMenu == "tools") {
-                                activeMenu = null
-                            } else if (now - lastToolsDismissTime > 200) {
-                                activeMenu = "tools"
-                            }
-                        }, 
-                        modifier = Modifier.size(32.dp).menuAnchor(type = ExposedDropdownMenuAnchorType.PrimaryNotEditable, enabled = true)
-                    ) {
-                        Icon(Icons.Default.MoreVert, stringResource(R.string.tools), modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    
-                    AgoraExposedDropdownMenu(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                        expanded = activeMenu == "tools",
-                        onDismissRequest = {
-                            if (activeMenu == "tools") {
-                                activeMenu = null
-                                lastToolsDismissTime = System.currentTimeMillis()
-                            }
+                            lastModelDismissTime = 0L
                         },
-                        matchAnchorWidth = false,
-                    ) {
-                        ComposerToolsMenuContent(
-                            activeMenuState = activeMenuState,
-                            showThinkingSheetState = showThinkingSheetState,
-                            showOpenAiServiceTierSheetState = showOpenAiServiceTierSheetState,
-                            showLowContextMode = showLowContextMode,
-                            lowContextModeEnabled = lowContextModeEnabled,
-                            onLowContextModeToggle = onLowContextModeToggle,
-                            thinkingEnabled = displayedThinkingEnabled,
-                            thinkingLevel = displayedThinkingLevel,
-                            thinkingBudgetEnabled = displayedThinkingBudgetEnabled,
-                            thinkingBudgetTokens = displayedThinkingBudgetTokens,
-                            onThinkingToggle = onThinkingToggle,
-                            thinkingCanDisable = thinkingCapability.canDisableThinking,
-                            selectedProvider = selectedProvider,
-                            isModelValid = isModelValid,
-                            codeExecutionEnabled = codeExecutionEnabled,
-                            onCodeExecutionToggle = onCodeExecutionToggle,
-                            googleSearchEnabled = googleSearchEnabled,
-                            onGoogleSearchToggle = onGoogleSearchToggle,
-                            capabilityControlsEnabled = capabilityControlsEnabled,
-                            openAiServiceTierAvailable = openAiServiceTierAvailable,
-                            openAiServiceTierEnabled = openAiServiceTierEnabled,
-                            openAiServiceTier = displayedServiceTier,
-                            onOpenAiServiceTierToggle = onOpenAiServiceTierToggle,
-                            openAiWebSearchAvailable = openAiWebSearchAvailable,
-                            openAiWebSearchEnabled = openAiWebSearchEnabled,
-                            onOpenAiWebSearchToggle = onOpenAiWebSearchToggle,
-                            deepseekWebSearchAvailable = deepseekWebSearchAvailable,
-                            deepseekWebSearchEnabled = deepseekWebSearchEnabled,
-                            deepseekWebSearchModelSupported = deepseekWebSearchModelSupported,
-                            onDeepSeekWebSearchToggle = onDeepSeekWebSearchToggle,
-                            showWebSearch = showWebSearch,
-                            webSearchEnabled = webSearchEnabled,
-                            onWebSearchToggle = onWebSearchToggle,
-                            showShell = showShell,
-                            shellEnabled = shellEnabled,
-                            onShellToggle = onShellToggle,
-                            canCompact = canCompact,
-                            isCompacting = isCompacting,
-                            onCompactClick = onCompactClick,
-                            onAdvancedClick = onAdvancedClick,
+                        enabled = false,
+                    )
+                } else {
+                    // Grouped by provider, then alphabetical: the enabled set is insertion-ordered,
+                    // which would otherwise scramble providers together in the picker.
+                    val sortedModels = remember(enabledModels, customProviders) {
+                        enabledModels.sortedWith(
+                            compareBy(
+                                {
+                                    providerDisplayName(
+                                        ModelId.parse(it).providerName,
+                                        customProviders,
+                                    ).lowercase()
+                                },
+                                { ModelId.parse(it).apiModelName.lowercase() },
+                            ),
+                        )
+                    }
+                    sortedModels.forEach { model ->
+                        ComposerModelMenuItem(
+                            displayText = modelDisplayName(
+                                model,
+                                modelAliases,
+                                customProviders,
+                                modelProviderNames[model] != false,
+                            ),
+                            selected = model == selectedModel,
+                            onClick = {
+                                haptics.selection()
+                                onModelSelect(model)
+                                activeMenu = null
+                                lastModelDismissTime = 0L
+                            },
                         )
                     }
                 }
             }
+            // Capabilities sit next to the model, not next to Send: they describe the next request,
+            // so they belong to the "what will be sent" cluster on the left.
+            if (thinkingCapability.canDisableThinking || displayedThinkingEnabled) {
+                ComposerCapabilityToggle(
+                    iconRes = R.drawable.neurology_24,
+                    active = displayedThinkingEnabled,
+                    enabled = capabilityControlsEnabled,
+                    contentDescription = stringResource(R.string.thinking),
+                    onClick = { showThinkingCard = !showThinkingCard },
+                )
+            }
+            if (deepseekWebSearchAvailable && !groupMode) {
+                ComposerCapabilityToggle(
+                    icon = Icons.Default.TravelExplore,
+                    active = deepseekWebSearchEnabled && deepseekWebSearchModelSupported,
+                    enabled = capabilityControlsEnabled && deepseekWebSearchModelSupported,
+                    contentDescription = stringResource(R.string.deepseek_web_search),
+                    onClick = { onDeepSeekWebSearchToggle(!deepseekWebSearchEnabled) },
+                )
+            }
+            ComposerContextIndicator(
+                estimatedTokens = contextEstimatedTokens,
+                tokenBudget = contextTokenBudget,
+                compactThresholdPercent = contextCompactThresholdPercent,
+                compactEnabled = contextCompactEnabled,
+                systemPromptTokens = contextSystemPromptTokens,
+                toolTokens = contextToolTokens,
+                expanded = false,
+                onClick = {
+                    composer.showFunctionDrawer = false
+                    composer.showContextBreakdown = true
+                },
+                onDismissRequest = {},
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ComposerPlusButton(
+                expanded = composer.showFunctionDrawer,
+                enabled = !submission.isFrozen,
+                onClick = { composer.showFunctionDrawer = !composer.showFunctionDrawer },
+            )
+            Spacer(Modifier.width(COMPOSER_SEND_BUTTON_GAP))
             ComposerSendButton(
                 textFieldState = textFieldState,
                 ownerId = composerOwnerId,
@@ -708,6 +626,7 @@ internal fun ChatBottomBar(
                 onSendQueued = onSendQueuedNow,
                 onStopGeneration = onStopGeneration,
             )
+        }
     }
 
     ChatBottomBarOverlayHost(
@@ -722,9 +641,9 @@ internal fun ChatBottomBar(
         onThinkingLevelChange = onThinkingLevelChange,
         onThinkingBudgetEnabledChange = onThinkingBudgetEnabledChange,
         onThinkingBudgetTokensChange = onThinkingBudgetTokensChange,
-        showOpenAiServiceTierSheet = showOpenAiServiceTierSheet,
+        showOpenAiServiceTierSheet = composer.showServiceTierSheet,
         openAiServiceTierAvailable = openAiServiceTierAvailable,
-        onDismissOpenAiServiceTierSheet = { showOpenAiServiceTierSheet = false },
+        onDismissOpenAiServiceTierSheet = { composer.showServiceTierSheet = false },
         openAiServiceTierEnabled = openAiServiceTierEnabled,
         openAiServiceTier = displayedServiceTier,
         availableServiceTiers = availableServiceTiers,

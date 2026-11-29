@@ -12,10 +12,15 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -36,18 +42,18 @@ import uk.jnna.chat.ui.common.AgoraHaptics
 import uk.jnna.chat.ui.components.TypewriterMode
 import uk.jnna.chat.ui.components.TypewriterText
 import uk.jnna.chat.ui.motion.AgoraMotionPolicy
+import uk.jnna.chat.ui.theme.GlassWeight
+import uk.jnna.chat.ui.theme.glassSurface
 import uk.jnna.chat.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 
-internal fun AnimatedContentTransitionScope<Pair<Boolean, Boolean>>.chatMainContentTransition(
+internal fun AnimatedContentTransitionScope<Boolean>.chatMainContentTransition(
     motionPolicy: AgoraMotionPolicy,
     pivotY: Float,
 ): ContentTransform {
-    val targetNewChat = targetState.first
-    val targetShowLaunch = targetState.second
-    val initialNewChat = initialState.first
-    val initialShowLaunch = initialState.second
+    val targetNewChat = targetState
+    val initialNewChat = initialState
 
-    return if (targetNewChat && (targetShowLaunch != initialShowLaunch || targetNewChat != initialNewChat)) {
+    return if (targetNewChat && targetNewChat != initialNewChat) {
         val fadeInSpec = tween<Float>(500)
         val enter = if (motionPolicy.allowSpatialTransitions) {
             val enterSpec = tween<Float>(
@@ -78,7 +84,6 @@ internal fun AnimatedContentTransitionScope<Pair<Boolean, Boolean>>.chatMainCont
 @Composable
 internal fun ChatWelcomeContent(
     bottomBarHeight: Dp,
-    windowHeightDp: Float,
     topBarH: Dp,
     newChatEntryId: Long,
     newChatMotion: NewChatMotionPolicy,
@@ -86,38 +91,50 @@ internal fun ChatWelcomeContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            // The composer reports only its own bar height; with the keyboard up the IME inset is
+            // extra, and without it the greeting centres in a region that runs under the keyboard.
+            .imePadding()
             .padding(bottom = bottomBarHeight),
         contentAlignment = Alignment.TopCenter
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            // A new chat recomputes the clock; an existing empty one keeps the greeting it was
-            // composed with instead of silently changing text under the user mid-frame.
-            val hour = remember(newChatEntryId) { java.time.LocalTime.now().hour }
-            val welcomeText = stringResource(greetingResForHour(hour))
-            val availableWelcomeHeight =
-                windowHeightDp +
-                    topBarH.value / 2f -
-                    bottomBarHeight.value
-            val welcomeTopPadding =
-                (availableWelcomeHeight / 2f).coerceAtLeast(0f).dp
-            val welcomeModifier =
-                Modifier.padding(top = welcomeTopPadding)
-            TypewriterText(
-                text = welcomeText,
-                animationKey = newChatEntryId,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                typeSpeedMs = 100,
-                animate = newChatMotion.animateWelcomeText,
-                mode = TypewriterMode.TEXT_GRADIENT,
-                modifier = welcomeModifier,
-            )
+        // Measured outside the scroll container: a scrollable child receives infinite height
+        // constraints, so a BoxWithConstraints inside one reports Infinity.
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            // Centre the greeting in the room that is actually left, not in the whole window.
+            // The old formula aligned its top edge at half the window height, so when the keyboard
+            // opened the composer grew upward and swallowed the text even though the conversation
+            // was empty. A viewport-tall column keeps it centred and lets it scroll if it ever
+            // gets taller than the room.
+            val viewport = maxHeight
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = viewport),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    // A new chat recomputes the clock; an existing empty one keeps the greeting it
+                    // was composed with instead of silently changing text under the user mid-frame.
+                    val hour = remember(newChatEntryId) { java.time.LocalTime.now().hour }
+                    val welcomeText = stringResource(greetingResForHour(hour))
+                    TypewriterText(
+                        text = welcomeText,
+                        animationKey = newChatEntryId,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        typeSpeedMs = 100,
+                        animate = newChatMotion.animateWelcomeText,
+                        mode = TypewriterMode.TEXT_GRADIENT,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
         }
     }
 }
@@ -188,12 +205,21 @@ internal fun ChatSwitchingOverlay(
         enter = fadeIn(animationSpec = tween(200)),
         exit = fadeOut(animationSpec = tween(200))
     ) {
-        // The background covers the whole body; the indicator centers in the visible range between
-        // the top bar and the bottom bar, whose measured height follows the IME like the welcome.
+        // The loading veil is itself a glass pane, not a solid plate. A solid
+        // `colorScheme.background` erased the wallpaper for the whole load — the background must
+        // stay resident, and the pane's pre-blurred slice *is* the "blur this background, then
+        // load the content over it" transition the owner described. Which texture that blur has
+        // follows the user's material switch for free: liquid style renders the clear-glass
+        // renderer (sharp slice, thin film), acrylic style its own frosted renderer. Glass off
+        // degrades to the same solid surface as before.
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
+                .glassSurface(
+                    shape = RectangleShape,
+                    weight = GlassWeight.PANEL,
+                    backdrop = true,
+                )
                 // Being the topmost hit target keeps touches away from the covered sibling content.
                 // Events are not consumed, so ancestor gestures such as the drawer swipe still work.
                 .pointerInput(Unit) {

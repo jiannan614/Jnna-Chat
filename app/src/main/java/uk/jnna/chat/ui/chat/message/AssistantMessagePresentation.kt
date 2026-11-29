@@ -70,7 +70,21 @@ internal fun assistantContentPresentation(
     thinkingSegmentDisplayMode: String,
     failedToGenerateText: String,
 ): AssistantContentPresentation {
-    val mergedSegments = mergeAdjacentSegments(message.segments.orEmpty())
+    // Memory protocol blocks are stripped at the display boundary, covering both halves of the
+    // answer: the flat text and every segment's content. The stored row keeps the raw text until
+    // the terminal step, which is what lets that step extract the operations.
+    val renderedText = uk.jnna.chat.api.MemoryMarkup.stripForDisplay(message.text)
+    val mergedSegments = mergeAdjacentSegments(
+        message.segments.orEmpty().map { segment ->
+            if (segment.content.contains(uk.jnna.chat.api.MemoryMarkup.OPEN)) {
+                segment.copy(
+                    content = uk.jnna.chat.api.MemoryMarkup.stripForDisplay(segment.content),
+                )
+            } else {
+                segment
+            }
+        },
+    )
     val generationActive = message.participant == Participant.MODEL &&
         (
             isStreaming ||
@@ -80,8 +94,7 @@ internal fun assistantContentPresentation(
                 message.status == MessageStatus.TRANSCRIBING
             )
     val hasAnswerContent =
-        message.text.isNotBlank() || mergedSegments.any { it.isVisibleAnswerSegment() }
-    val renderedText = message.text
+        renderedText.isNotBlank() || mergedSegments.any { it.isVisibleAnswerSegment() }
     val isError = message.status == MessageStatus.ERROR || message.participant == Participant.ERROR
     val errorContent = assistantErrorContent(message, mergedSegments, failedToGenerateText)
     val hasImageGenerationBoundary = mergedSegments.any { it.isImageGenerationSegment() }

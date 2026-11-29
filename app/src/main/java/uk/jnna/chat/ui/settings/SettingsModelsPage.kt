@@ -53,6 +53,7 @@ import uk.jnna.chat.util.Constants
 import uk.jnna.chat.util.noOpBringIntoView
 import uk.jnna.chat.viewmodel.ChatViewModel
 import uk.jnna.chat.ui.components.optionClickable
+import uk.jnna.chat.ui.theme.AgoraDialog
 
 // Shape constants matching SettingsGroup's per-position rounding (top / bottom corners by place).
 private val FullRounded   = RoundedCornerShape(24.dp)
@@ -456,8 +457,8 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     // ── Active Model Dialog ──
     if (showActiveModelDialog) {
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { showActiveModelDialog = false },
             title = { Text(stringResource(R.string.models_select_default), fontWeight = FontWeight.Bold) },
             text = {
@@ -538,9 +539,9 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             pendingModelId in customModels && pendingModelId != originalModelId
         val canSaveModel = pendingModelId.isNotEmpty() && !modelAlreadyExists
 
-        AlertDialog(
+        AgoraDialog(
             modifier = Modifier.clearFocusOnTap(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = Color.Transparent,
             onDismissRequest = {
                 customModelProviderMenuExpanded = false
                 showCustomModelDialog = false
@@ -672,8 +673,8 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     deletingCustomModel?.let { model ->
         val displayName = modelAliasDisplayName(model, modelAliases, customProviders)
-        AlertDialog(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        AgoraDialog(
+            containerColor = Color.Transparent,
             onDismissRequest = { deletingCustomModel = null },
             title = {
                 Text(
@@ -717,9 +718,9 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         val aliasState = rememberTextFieldState(displayAlias)
         var showProviderName by remember(model) { mutableStateOf(modelProviderNames[model] != false) }
 
-        AlertDialog(
+        AgoraDialog(
             modifier = Modifier.clearFocusOnTap(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            containerColor = Color.Transparent,
             onDismissRequest = { showModelAliasDialog = null },
             title = { Text(stringResource(R.string.models_rename), fontWeight = FontWeight.Bold) },
             text = {

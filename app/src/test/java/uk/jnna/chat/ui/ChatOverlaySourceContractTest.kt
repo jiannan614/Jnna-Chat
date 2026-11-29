@@ -9,14 +9,11 @@ import org.junit.Test
 internal class ChatOverlaySourceContractTest : UiSourceContractFixture() {
     @Test
     fun `chat bottom dropdowns keep twenty four dp icons and adaptive provider color`() {
-        val attachment = sourceFile(
-            "app/src/main/java/uk/jnna/chat/ui/chat/bottombar/AttachmentAddMenu.kt",
+        val plusMenu = sourceFile(
+            "app/src/main/java/uk/jnna/chat/ui/chat/bottombar/ComposerFunctionDrawer.kt",
         )
         val bottomBar = sourceFile(
             "app/src/main/java/uk/jnna/chat/ui/chat/bottombar/ChatBottomBar.kt",
-        )
-        val menuItems = sourceFile(
-            "app/src/main/java/uk/jnna/chat/ui/chat/bottombar/ComposerToolsMenuContent.kt",
         )
         val components = sourceFile(
             "app/src/main/java/uk/jnna/chat/ui/chat/bottombar/ChatBottomBarComponents.kt",
@@ -26,19 +23,17 @@ internal class ChatOverlaySourceContractTest : UiSourceContractFixture() {
         )
 
         assertTrue(components.contains("CHAT_DROPDOWN_MENU_ICON_SIZE_DP = 24"))
-        assertTrue(attachment.contains("CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp"))
-        assertTrue(bottomBar.contains("ComposerToolsMenuContent("))
-        assertTrue(menuItems.contains("CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp"))
+        assertTrue(plusMenu.contains("Modifier.size(26.dp)"))
+        assertTrue(bottomBar.contains("ComposerPlusButton("))
         assertTrue(components.contains("Modifier.size(CHAT_DROPDOWN_MENU_ICON_SIZE_DP.dp)"))
         // Provider icons use an adaptive tint so they follow the theme; the generic menu icons
         // are Material Icons that auto-tint, so no explicit ColorFilter is needed there.
         assertTrue(components.contains("tint = LocalContentColor.current"))
         assertFalse(components.contains("tint = Color.White"))
-        assertTrue(menuItems.contains("Icons.Default.Memory"))
-        assertTrue(attachment.contains("Icons.Default.Add"))
-        assertTrue(attachment.contains("modifier = Modifier.size(18.dp)"))
-        assertTrue(bottomBar.contains("Icons.Default.MoreVert"))
-        assertTrue(bottomBar.contains("modifier = Modifier.size(18.dp)"))
+        assertTrue(plusMenu.contains("Icons.Default.Memory"))
+        assertTrue(plusMenu.contains("Icons.Default.Add"))
+        assertTrue(plusMenu.contains("Modifier.size(20.dp)"))
+        assertTrue(bottomBar.contains("ComposerPlusButton("))
         assertTrue(userMessage.contains("leadingIcon = { Icon(Icons.Default.ContentCopy, null) }"))
     }
 
@@ -159,7 +154,11 @@ internal class ChatOverlaySourceContractTest : UiSourceContractFixture() {
         assertTrue(mediaDialog.contains("label = \"mediaPreviewBackdropAlpha\""))
         assertTrue(mediaDialog.contains(".graphicsLayer { alpha = backdropAlpha }"))
         assertTrue(mediaDialog.contains("DialogWindowNoSystemDim()"))
-        assertTrue(imageActions.contains("DialogWindowNoSystemDim()"))
+        assertTrue(imageActions.contains("AgoraModalBottomSheet("))
+        val sheetShell = sourceFile(
+            "app/src/main/java/uk/jnna/chat/ui/components/AgoraModalBottomSheet.kt",
+        )
+        assertTrue(sheetShell.contains("DialogWindowNoSystemDim()"))
         assertTrue(imageActions.contains("DialogWindowNoSystemAnimation()"))
         assertTrue(imageActions.contains("withFrameNanos { }"))
         assertTrue(imageActions.contains("HttpClient.client.newCall("))
@@ -228,7 +227,9 @@ internal class ChatOverlaySourceContractTest : UiSourceContractFixture() {
         assertFalse(main.contains("initialComposerFocusReady"))
         assertFalse(chat.contains("initialComposerFocusReady"))
         assertFalse(interactionEffects.contains("inputFocusRequester.requestFocus()"))
-        assertTrue(chat.contains("val showLaunchContent = true"))
+        // The launch-content latch was a constant true: it only kept a dead branch alive. Content
+        // stays visible from the first frame without it.
+        assertFalse(chat.contains("showLaunchContent"))
         assertTrue(generationChannel.contains("NotificationManager.IMPORTANCE_LOW"))
         assertTrue(generationChannel.contains("setSound(null, null)"))
         assertTrue(generationChannel.contains("setShowBadge(false)"))

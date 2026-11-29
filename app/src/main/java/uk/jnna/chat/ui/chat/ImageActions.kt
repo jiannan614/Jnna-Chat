@@ -56,6 +56,8 @@ import java.io.InputStream
 import java.io.IOException
 import java.util.Locale
 import uk.jnna.chat.ui.components.sheetOptionClickable
+import uk.jnna.chat.ui.theme.agoraSheetGlass
+import uk.jnna.chat.ui.components.AgoraModalBottomSheet
 
 private fun directImageFile(url: String): File? {
     val path = if (url.startsWith("file://", ignoreCase = true)) {
@@ -275,9 +277,7 @@ fun ImageActionsSheet(url: String, onMessage: (String) -> Unit, onDismiss: () ->
     ) { granted -> if (granted) doSave() else onMessage(failMsg) }
 
     if (sheetVisible) {
-        ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-            DialogWindowEdgeToEdge()
-            DialogWindowNoSystemDim()
+        AgoraModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
             Column(modifier = Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
                 ActionRow(Icons.Default.Download, stringResource(R.string.img_action_save)) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) collapseThen { doSave() }
@@ -344,8 +344,6 @@ private fun StableImageInfoDialog(
             decorFitsSystemWindows = false,
         ),
     ) {
-        DialogWindowEdgeToEdge()
-        DialogWindowNoSystemDim()
         DialogWindowNoSystemAnimation()
         Box(modifier = Modifier.fillMaxSize()) {
             transition.AnimatedVisibility(

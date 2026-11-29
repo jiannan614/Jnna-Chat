@@ -8,21 +8,21 @@ import org.junit.Test
 import java.io.File
 
 /**
- * Composer geometry after the full-screen expand mode was removed: one panel, a 42 dp control row,
- * a third-of-the-window height cap, and the same inset for text and controls.
+ * Composer geometry after the toolbar was folded into the plus card: one panel, a 38 dp control
+ * row holding model + plus + send, a third-of-the-window height cap, and one shared inset.
  */
 class ComposerConcentricInsetTest {
     @Test fun controlsKeepTheirSizeAndInset() {
         assertEquals(28.dp, CHAT_BOTTOM_BAR_OUTER_RADIUS)
-        assertEquals(42.dp, COMPOSER_CONTROL_HEIGHT)
-        assertEquals(10.dp, COMPOSER_CONTROLS_INSET)
+        assertEquals(38.dp, COMPOSER_CONTROL_HEIGHT)
+        assertEquals(8.dp, COMPOSER_CONTROLS_INSET)
     }
 
     @Test fun textAndControlsShareTheCornerInset() {
-        assertEquals(18.dp, COMPOSER_CORNER_CONTENT_INSET)
-        assertEquals(18.dp, COMPOSER_TEXT_START_INSET)
-        assertEquals(12.dp, COMPOSER_TEXT_TOP_INSET)
-        assertEquals(16.dp, COMPOSER_TEXT_CONTROLS_GAP)
+        assertEquals(16.dp, COMPOSER_CORNER_CONTENT_INSET)
+        assertEquals(16.dp, COMPOSER_TEXT_START_INSET)
+        assertEquals(10.dp, COMPOSER_TEXT_TOP_INSET)
+        assertEquals(10.dp, COMPOSER_TEXT_CONTROLS_GAP)
 
         val layout = source("ChatComposerLayout.kt")
         assertTrue(
@@ -46,7 +46,7 @@ class ComposerConcentricInsetTest {
         assertEquals(1, countOccurrences(layout.readText(), "TextField("))
 
         assertTrue(source("ComposerSendButton.kt").contains("Modifier.size(COMPOSER_CONTROL_HEIGHT)"))
-        assertTrue(source("ChatBottomBarComponents.kt").contains(".height(COMPOSER_CONTROL_HEIGHT)"))
+        assertTrue(source("ChatBottomBar.kt").contains(".height(COMPOSER_CONTROL_HEIGHT)"))
     }
 
     private fun source(name: String): File = listOf("src/main/java", "app/src/main/java")

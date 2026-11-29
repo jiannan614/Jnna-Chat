@@ -56,7 +56,18 @@ data class GenerationConfig(
     val maxTokens: Int? = null,
     val topP: Float? = null,
     val frequencyPenalty: Float? = null,
-    val presencePenalty: Float? = null
+    val presencePenalty: Float? = null,
+    /**
+     * Memory block this request was assembled with. The text half already lives inside
+     * [effectiveSystemPrompt]; this object keeps the `[n] → row id` mapping alive until the reply
+     * settles, so `update`/`delete` can only ever address rows the model actually saw.
+     */
+    val memoryInjection: MemoryInjection? = null,
+    /**
+     * Group chats: the member id that owns this reply, written into `memories.source` so the shared
+     * board can say "哪个角色存了什么" (§4). Null keeps the 1:1 value (`model`).
+     */
+    val senderMemberId: String? = null,
 )
 
 data class GenerationContext(

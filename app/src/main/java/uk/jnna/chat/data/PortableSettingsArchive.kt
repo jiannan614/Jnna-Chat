@@ -142,6 +142,11 @@ internal object PortableSettingsArchive {
         put("colorScheme", JsonPrimitive(sm.colorScheme.first()))
         put("dynamicColor", JsonPrimitive(sm.dynamicColor.first()))
         put("blurEffectsEnabled", JsonPrimitive(sm.blurEffectsEnabled.first()))
+        put("dynamicBackdrop", JsonPrimitive(sm.dynamicBackdrop.first()))
+        put("memoryEnabled", JsonPrimitive(sm.memoryEnabled.first()))
+        put("memoryAutoWrite", JsonPrimitive(sm.memoryAutoWrite.first()))
+        put("glassStyle", JsonPrimitive(sm.glassStyle.first()))
+        put("deepseekWebSearchSticky", JsonPrimitive(sm.deepseekWebSearchSticky.first()))
         put("reduceMotion", JsonPrimitive(sm.reduceMotion.first()))
         put("stickToBottom", JsonPrimitive(sm.stickToBottom.first()))
         put("parseInlineDollarMath", JsonPrimitive(sm.parseInlineDollarMath.first()))
@@ -467,6 +472,13 @@ internal object PortableSettingsArchive {
         obj.string("colorScheme")?.let { sm.saveColorScheme(it) }
         obj.boolean("dynamicColor")?.let { sm.saveDynamicColor(it) }
         obj.boolean("blurEffectsEnabled")?.let { sm.saveBlurEffectsEnabled(it) }
+        obj.boolean("dynamicBackdrop")?.let { sm.saveDynamicBackdrop(it) }
+        obj.boolean("memoryEnabled")?.let { sm.saveMemoryEnabled(it) }
+        obj.boolean("memoryAutoWrite")?.let { sm.saveMemoryAutoWrite(it) }
+        (obj.string("glassStyle") ?: obj.boolean("liquidGlassEnabled")?.let {
+            if (it) "liquid" else "acrylic"
+        })?.let { sm.saveGlassStyle(it) }
+        obj.boolean("deepseekWebSearchSticky")?.let { sm.saveDeepseekWebSearchSticky(it) }
         obj.boolean("reduceMotion")?.let { sm.saveReduceMotion(it) }
         obj.boolean("stickToBottom")?.let { sm.saveStickToBottom(it) }
         obj.boolean("parseInlineDollarMath")?.let { sm.saveParseInlineDollarMath(it) }

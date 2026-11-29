@@ -29,19 +29,29 @@ class Phase28UiSourceContractTest {
     }
 
     @Test
-    fun `user bubble and Select Text share exact 1_1x user-body line height`() {
+    fun `user bubble and Select Text share exact user-body line height`() {
         val type = source("uk/jnna/chat/ui/theme/Type.kt")
         val userBubble = messageSource("UserMessageBubble.kt")
         val detail = messageSource("SegmentDetailSheet.kt")
 
+        // 2026-11-27 v3: user and assistant body are both 16/24 — the voices differ by alignment
+        // and bubble, not by size. Both surfaces render the single ChatType.userBody declaration,
+        // and Type.kt must not keep the superseded 18/27 pair anywhere.
+        val userBodyBlock = type
+            .substringAfter("val userBody get() = TextStyle(")
+            .substringBefore(")")
+        assertTrue(userBodyBlock.contains("fontSize = 16.sp"))
+        assertTrue(userBodyBlock.contains("lineHeight = 24.sp"))
+        // Scoped to the token: 18sp still legitimately exists in the Thai heading style.
+        assertFalse(userBodyBlock.contains("18.sp"))
+        assertFalse(userBodyBlock.contains("27.sp"))
         assertTrue(type.contains(
-            "fontSize = 15.sp, lineHeight = 24.2.sp"
+            "fontSize = 16.sp, lineHeight = 24.sp"
         ))
         assertTrue(userBubble.contains("style = ChatType.userBody"))
-        assertTrue(detail.contains(
-            "ChatType.userBody.copy(fontSize = 14.sp)"
-        ))
+        assertTrue(detail.contains("style = ChatType.userBody"))
         assertFalse(userBubble.contains("lineHeight ="))
+        assertFalse(detail.contains("ChatType.userBody.copy(fontSize"))
         assertFalse(detail.contains(
             "ChatType.userBody.copy(fontSize = 14.sp, lineHeight ="
         ))

@@ -1,7 +1,6 @@
 package uk.jnna.chat.ui.settings
 
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,8 +38,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -98,23 +95,7 @@ internal fun CollapsingSettingsTitleBar(
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
 
-    Box(modifier = Modifier.fillMaxWidth()) {
-        // Fades into the page instead of sitting on it as a separate band: a solid strip read as
-        // a layer whose colour never matched the ambient field underneath. Still opaque enough at
-        // the top edge to keep the collapsing title legible while the list scrolls under it.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(statusBarTop + SettingsBarHeight + 28.dp)
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to MaterialTheme.colorScheme.background,
-                        0.70f to MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
-                        0.88f to MaterialTheme.colorScheme.background.copy(alpha = 0.55f),
-                        1.0f to Color.Transparent,
-                    ),
-                )
-        )
+        Box(modifier = Modifier.fillMaxWidth()) {
         BoxWithConstraints(
             modifier = Modifier
                 .align(Alignment.TopCenter)

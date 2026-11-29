@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -22,6 +23,7 @@ import uk.jnna.chat.ui.settings.SettingsItem
 import uk.jnna.chat.viewmodel.ChatViewModel
 import uk.jnna.chat.ui.components.AgoraDropdownMenu
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
+import uk.jnna.chat.ui.theme.AgoraDialog
 
 private fun categoryLabelRes(key: String): Int = when (key) {
     "conversations" -> R.string.export_category_conversations
@@ -266,8 +268,8 @@ private fun AutoBackupCategoriesDialog(
     val apiKeysChecked = "api_keys" in current
     val anyChecked = current.isNotEmpty()
 
-    AlertDialog(
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+    AgoraDialog(
+        containerColor = Color.Transparent,
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.auto_backup_categories_dialog_title), fontWeight = FontWeight.Bold) },
         text = {

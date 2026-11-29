@@ -1,5 +1,7 @@
 package uk.jnna.chat.viewmodel
 
+import kotlinx.coroutines.runBlocking
+import uk.jnna.chat.api.MemoryOp
 import uk.jnna.chat.model.MessageStatus
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -10,10 +12,12 @@ class GenerationCompletionEffectsExecutorTest {
         val events = mutableListOf<String>()
         val executor = executor(events, appInForeground = false)
 
-        executor.execute(
-            request(foregroundLeaseAcquired = true),
-            callbacks(events, hasQueuedSends = { events += "queue"; false }),
-        )
+        runBlocking {
+            executor.execute(
+                request(foregroundLeaseAcquired = true),
+                callbacks(events, hasQueuedSends = { events += "queue"; false }),
+            )
+        }
 
         assertEquals(
             listOf(
@@ -47,11 +51,13 @@ class GenerationCompletionEffectsExecutorTest {
                 conversationVisible = false,
             ),
             request(conversationVisible = false, hasPendingContinuation = true),
-        ).forEach { executor.execute(it, callbacks) }
-        executor.execute(
-            request(conversationVisible = false),
-            callbacks(events, hasQueuedSends = { true }),
-        )
+        ).forEach { runBlocking { executor.execute(it, callbacks) } }
+        runBlocking {
+            executor.execute(
+                request(conversationVisible = false),
+                callbacks(events, hasQueuedSends = { true }),
+            )
+        }
 
         assertEquals(
             listOf(
@@ -78,23 +84,56 @@ class GenerationCompletionEffectsExecutorTest {
             hasQueuedSends = { events += "queue"; true },
         )
 
-        executor.execute(
-            request(foregroundLeaseAcquired = true, conversationVisible = false),
-            callbacks,
-        )
+        runBlocking {
+            executor.execute(
+                request(foregroundLeaseAcquired = true, conversationVisible = false),
+                callbacks,
+            )
+        }
 
         assertEquals(listOf("index", "clear", "loading:false", "release:model", "queue"), events)
+    }
+
+    @Test
+    fun `memory writes run after cleanup and a failure cannot change the terminal state`() {
+        val events = mutableListOf<String>()
+        // The fake rejects every insert: the reply still settles, and cleanup has already run.
+        val executor = executor(
+            events = events,
+            appInForeground = false,
+            memoryDao = FakeMemoryDao(failOnInsert = true),
+        )
+
+        runBlocking {
+            executor.execute(
+                request(memoryOps = listOf(MemoryOp.Save("会写不进去"))),
+                callbacks(events),
+            )
+        }
+
+        assertEquals(
+            listOf(
+                "index:model:answer",
+                "clear",
+                "loading:false",
+                "foreground",
+                "notify:conversation:SUCCESS:answer",
+            ),
+            events,
+        )
     }
 
     private fun executor(
         events: MutableList<String>,
         appInForeground: Boolean,
+        memoryDao: uk.jnna.chat.data.local.MemoryDao? = null,
     ) = GenerationCompletionEffectsExecutor(
         isAppInForeground = { events += "foreground"; appInForeground },
         releaseForegroundLease = { events += "release:$it" },
         notify = { text, conversationId, status ->
             events += "notify:$conversationId:$status:$text"
         },
+        memoryRunner = memoryDao?.let(::MemoryEffectRunner),
     )
 
     private fun request(
@@ -104,6 +143,7 @@ class GenerationCompletionEffectsExecutorTest {
         isContextCompact: Boolean = false,
         conversationVisible: Boolean? = null,
         hasPendingContinuation: Boolean = false,
+        memoryOps: List<MemoryOp> = emptyList(),
     ) = GenerationCompletionEffectsRequest(
         terminalPersisted = true,
         status = status,
@@ -115,6 +155,7 @@ class GenerationCompletionEffectsExecutorTest {
         isContextCompact = isContextCompact,
         conversationVisible = conversationVisible,
         hasPendingContinuation = hasPendingContinuation,
+        memoryOps = memoryOps,
     )
 
     private fun callbacks(

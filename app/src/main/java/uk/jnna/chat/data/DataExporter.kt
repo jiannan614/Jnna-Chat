@@ -36,6 +36,7 @@ class DataExporter(
         private const val SNAPSHOT_CONVERSATION = "C"
         private const val SNAPSHOT_RUN = "R"
         private const val SNAPSHOT_MESSAGE = "M"
+        private const val SNAPSHOT_MEMORY = "Y"
     }
 
     enum class ExportCategory(val manifestKey: String) {
@@ -305,6 +306,22 @@ class DataExporter(
                         }
                         // Tool rounds and automation rows are gone from this build; an archive
                         // written by an older one simply drops them.
+                        is SnapshotRecord.Memory -> writer.writeMemory(
+                            Json.encodeToString(
+                                NativeMemoryEntry(
+                                    id = record.entity.id,
+                                    conversationId = uk.jnna.chat.data.local.MemoryScope
+                                        .conversationIdOf(record.entity.scope)
+                                        ?: return@readSnapshot,
+                                    content = record.entity.content,
+                                    enabled = record.entity.enabled,
+                                    source = record.entity.source,
+                                    createdAt = record.entity.createdAt,
+                                    updatedAt = record.entity.updatedAt,
+                                ),
+                            ),
+                        )
+
                         is SnapshotRecord.Loop,
                         is SnapshotRecord.Task,
                         -> Unit
@@ -317,6 +334,33 @@ class DataExporter(
             spool.delete()
             throw error
         }
+    }
+
+    /**
+     * Streams every memory row out of the spool into `memories.json`.
+     *
+     * Kept separate from the per-conversation writer because the memory of a conversation whose
+     * body came from the baseline is still new data: incremental exports never skip it, and the
+     * importer decides what is meaningful by checking that the conversation exists.
+     */
+    private fun writeMemoriesEntry(zip: ZipArchiveOutputStream, spool: ExportedSpool) {
+        val reader = ExportSpoolReader(spool.file)
+        val rows = mutableListOf<String>()
+        spool.index.conversations.forEach { conversation ->
+            val iterator = reader.recordIterator(conversation.slice, SNAPSHOT_MEMORY)
+            while (iterator.hasNext()) rows += iterator.next()
+        }
+        if (rows.isEmpty()) return
+        zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.MEMORIES_ENTRY))
+        val writer = zip.writer(Charsets.UTF_8)
+        writer.write("{\"memories\":[")
+        rows.forEachIndexed { index, raw ->
+            if (index > 0) writer.write(",")
+            writer.write(raw)
+        }
+        writer.write("]}")
+        writer.flush()
+        zip.closeArchiveEntry()
     }
 
     /**
@@ -548,7 +592,8 @@ class DataExporter(
 
         var imagesExportedTotal = 0
         var missingResourceCount = 0
-        val totalSteps = categories.size + 1 // +1 for manifest
+        val memoriesIncluded = ExportCategory.CONVERSATIONS in categories
+        val totalSteps = categories.size + 1 + if (memoriesIncluded) 1 else 0 // +1 for manifest
         var completed = 0
         fun step() { completed++; onProgress(completed.toFloat() / totalSteps) }
 
@@ -588,6 +633,15 @@ class DataExporter(
                     )
                     imagesExportedTotal += archiveResult.imagesExported
                     missingResourceCount += archiveResult.missingResourceCount
+                    step()
+                }
+
+                // Memories travel with conversations: they are scoped to one, and a memory whose
+                // window is gone is not worth restoring. Small enough to always write in full —
+                // an incremental archive still carries every row, so restores never depend on
+                // whether that conversation happened to change since the last backup.
+                if (conversationSpool != null && memoriesIncluded) {
+                    writeMemoriesEntry(zip, conversationSpool)
                     step()
                 }
 

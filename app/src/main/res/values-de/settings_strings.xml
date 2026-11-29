@@ -16,7 +16,7 @@
     <string name="settings_transcription">Bildtranskription</string>
     <string name="settings_transcription_desc">Ein Vision-Modell verwenden, um Bilder für Modelle ohne Vision zu beschreiben</string>
     <string name="settings_memory">Erinnerung</string>
-    <string name="settings_memory_desc">Aktive Erinnerung und gespeicherte Dateien</string>
+    <string name="settings_memory_desc">Was dieser Chat sich merkt</string>
     <string name="search_title">Unterhaltungssuche</string>
     <string name="search_desc">Zugriff auf den Unterhaltungsverlauf und Suchmethode</string>
 

@@ -16,7 +16,7 @@
     <string name="settings_transcription">图像转述</string>
     <string name="settings_transcription_desc">使用视觉模型为无视觉能力的模型描述图片内容</string>
     <string name="settings_memory">记忆</string>
-    <string name="settings_memory_desc">活跃记忆和已保存文件</string>
+    <string name="settings_memory_desc">当前会话记住了什么</string>
     <string name="search_title">对话搜索</string>
     <string name="search_desc">对话历史的访问控制和搜索方式</string>
 
@@ -436,6 +436,10 @@
     <string name="appearance_effects">视觉效果</string>
     <string name="glass_effects">亚克力玻璃质感</string>
     <string name="glass_effects_desc">输入框、侧边栏、顶栏与设置页使用半透明磨砂质感。关闭后恢复为不透明平面。</string>
+    <string name="liquid_glass">液态玻璃</string>
+    <string name="liquid_glass_desc">真实背板模糊、边缘折射光与缓慢流动的高光，面板按下时会轻微回弹。</string>
+    <string name="dynamic_backdrop">动态色彩背景</string>
+    <string name="dynamic_backdrop_desc">主色光晕在设置页与聊天页底层缓慢漂移、呼吸。关闭后背景保持静止。</string>
     <string name="message_bubbles">消息气泡</string>
     <string name="message_bubbles_desc_on">每条消息都放在圆角气泡里。</string>
     <string name="message_bubbles_desc_off">消息直接显示在背景上，不使用对话框。</string>

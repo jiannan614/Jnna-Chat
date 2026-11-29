@@ -79,17 +79,9 @@ internal fun ChatScrollCoordinator.estimateRemainingAbsoluteBottomDistance(
     val lastUserMessageId = messages
         .lastOrNull(MessageGenerationBoundaryResolver::isRealUser)
         ?.id
-    val tailMinimumHeightPx = if (lastUserMessageId == null || viewportHeightPx == 0) {
-        0f
-    } else {
-        calculateTailMinHeightPx(
-            viewportHeightPx = viewportHeightPx,
-            targetTopPx = with(density) { 140.dp.roundToPx() },
-            bottomObstructionPx = with(density) {
-                (bottomBarHeight + shareSelectionBarSpace + 8.dp).roundToPx()
-            },
-        ).toFloat()
-    }
+    // The list no longer reserves a viewport of empty tail, so the estimate must not either:
+    // otherwise a short conversation "has" hundreds of pixels left to scroll that do not exist.
+    val tailMinimumHeightPx = 0f
     val sentinelHeightPx = with(density) { 1.dp.toPx() }
 
     fun estimatedItemSize(index: Int): Float {
