@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import uk.jnna.chat.ui.chat.message.LocalMemoryOpsPresenter
 import uk.jnna.chat.ui.chat.message.MemoryOpsPresenter
 import uk.jnna.chat.viewmodel.ChatViewModel
+import uk.jnna.chat.viewmodel.disableMemoryByLayer
+import uk.jnna.chat.viewmodel.promoteMemoryToGlobal
 
 /**
  * Publishes the memory card's presenter once, around the message list.
@@ -26,7 +28,8 @@ internal fun ProvideMemoryOps(
     val presenter = remember(viewModel) {
         MemoryOpsPresenter(
             opsFor = viewModel::memoryOpsFor,
-            disable = viewModel::disableMemory,
+            disable = viewModel::disableMemoryByLayer,
+            promote = viewModel::promoteMemoryToGlobal,
         )
     }
     // §11: the message header needs the member's role label and colour, which the message row does

@@ -30,6 +30,9 @@ import uk.jnna.chat.data.local.migration.MIGRATION_38_39
 import uk.jnna.chat.data.local.migration.MIGRATION_39_40
 import uk.jnna.chat.data.local.migration.MIGRATION_40_41
 import uk.jnna.chat.data.local.migration.MIGRATION_41_42
+import uk.jnna.chat.data.local.migration.MIGRATION_42_43
+import uk.jnna.chat.data.local.migration.MIGRATION_43_44
+import uk.jnna.chat.data.local.migration.MIGRATION_44_45
 import java.util.concurrent.Executor
 
 @Database(
@@ -46,6 +49,7 @@ import java.util.concurrent.Executor
         MaintenanceDebtEntity::class,
         MemoryEntity::class,
         MemoryOpRecordEntity::class,
+        UserProfileEntity::class,
         GroupEntity::class,
         GroupMemberEntity::class,
         GroupFactCardEntity::class,
@@ -57,11 +61,12 @@ abstract class ChatDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
     abstract fun maintenanceDebtDao(): MaintenanceDebtDao
     abstract fun memoryDao(): MemoryDao
+    abstract fun userProfileDao(): UserProfileDao
     abstract fun groupDao(): GroupDao
     abstract fun groupFactCardDao(): GroupFactCardDao
 
     companion object {
-        const val CURRENT_VERSION = 42
+        const val CURRENT_VERSION = 45
         const val DB_NAME = "agora_db"
 
         val ALL_MIGRATIONS = listOf(
@@ -220,6 +225,9 @@ abstract class ChatDatabase : RoomDatabase() {
             MIGRATION_39_40,
             MIGRATION_40_41,
             MIGRATION_41_42,
+            MIGRATION_42_43,
+            MIGRATION_43_44,
+            MIGRATION_44_45,
         )
 
         fun inspectCompatibility(context: Context): DatabaseCompatibility {

@@ -26,7 +26,7 @@
 |---|---|
 | 名称 | **Jnna** |
 | 应用 ID / 命名空间 | `uk.jnna.chat`（上游为 `com.newoether.agora`） |
-| 版本 | 1.1.0（versionCode 30） |
+| 版本 | 1.2.0-BETA（versionCode 33） |
 | 修改起始 | 2026-11 |
 | 修改方 | Jnna 分支维护者 |
 
@@ -44,7 +44,7 @@
 | 云提供商 | `api/anthropic/`、`api/gemini/`，以及 OpenAI、Qwen、Groq、OpenRouter、OpenCode Go 等内置适配器。保留 `CustomOpenAiProvider` 以支持任意 OpenAI 兼容端点 |
 | 本地推理（0.5.0 移除） | `api/ollama/`（Ollama 适配）、`api/local/LocalProvider`、`LocalModelRuntime`、`LlamaEngine` / `LlamaChatEngine` JNI 层、`app/src/main/cpp/`、`thirdparty/llama.cpp` 子模块、GGUF 导入与 `mmproj` 视觉投影、`EmbeddingModelType.LOCAL` |
 | 自动化 | `automation/` 中除 `ConversationExecutionCoordinator`（普通生成串行化，保留）外的全部；Tasks、Loops、cron 调度、WorkManager 运行器、开机接收器 |
-| 记忆与检索 | `MemoryManager`、`SkillManager`、嵌入索引、语义搜索、嵌入缓存 Worker |
+| 上游智能体记忆与检索 | `MemoryManager`、`SkillManager`、嵌入索引、语义搜索、嵌入缓存 Worker（1.2.0-BETA 新增的按对话隔离长期记忆为自研实现，见 3.2，与本行移除的上游系统无关） |
 | 远程与加密传输 | `remote/`、`ui/remote/`、Conch 加密传输、SSH/Shell 工具 |
 | WebUI | `webui/` 及其 `assets/webui/` 前端资源、内嵌 HTTP 服务 |
 | 网络代理 | `ProxyConfig` / `ProxyType` 装配、代理设置页、`Authenticator` 接线 |
@@ -54,6 +54,25 @@
 
 ### 3.2 新增与重做
 
+- **长期记忆（1.2.0-BETA，自研）**（`api/MemoryMarkup.kt`、`viewmodel/MemoryPromptSection.kt`、
+  `viewmodel/MemoryEffectRunner.kt`、`data/local/MemoryEntity.kt`、`data/local/MemoryOpRecordEntity.kt`、
+  `data/local/UserProfileEntity.kt`、`viewmodel/ChatViewModelGlobalMemory.kt`、
+  `data/MemoryArchive.kt`、`ui/settings/SettingsMemoryContentPage.kt`）：
+  两层记忆。对话层按对话严格隔离；全局层（`user:local`）含 4 字段白名单用户画像与全局事件，
+  跨对话共享，写入由「允许写入全局记忆」开关门禁（默认关）。模型按注入协议在回复末尾输出
+  记忆操作（set/保存/更新/删除），解析后写入本机 Room（`memories`、`memory_op_records`、
+  `user_profile` 表），后续请求按固定顺序注入系统提示词；设置 → 记忆与数据 → 记忆提供开关
+  （默认关）与管理，回复下方有带层级徽章的记忆操作卡片。「记忆内容」页把画像与全局记忆合并为
+  名称-内容列表，页内直接编辑保存；记忆可导出为独立 JSON 文件并导入（含全部层，追加/覆盖两种方式，
+  默认追加；追加冲突两版并存并由模型询问用户收敛）。数据控制备份归档（v8）的 `memories.json`
+  同样包含全部记忆层，导入支持追加/覆盖，覆盖按条目身份替换、不清空整表。
+  无语义检索、无云端同步；与 3.1 移除的上游记忆系统无关。
+- **群聊（1.2.0-BETA，BETA 实验性）**（`group/`、`viewmodel/ChatGroupTurnCoordinator.kt`、
+  `data/local/GroupEntity.kt`、`GroupMemberEntity.kt`、`GroupFactCardEntity.kt`）：
+  侧边栏「新建群聊」，多个 AI 成员各用各的人设与模型，按 @/点名与倾听模式路由、串行发言，
+  群内记忆共享并标注记录成员。上下文去污染（`group/GroupTranscript.kt`）：群历史渲染为带
+  说话人标签的单条用户消息，L2 最前注入「当前情境」卡，群事实卡/群记忆带记录者溯源与归属声明，
+  @成员追问的指代词按程序抽取继承上一成员回复的实体。功能仍在迭代，不保证完善。
 - **DeepSeek 提供商**（`api/openai/DeepSeekProvider.kt`）：内置默认端点 `https://api.deepseek.com`。
 - **服务端联网搜索**：按条件声明 `{"type":"deepseek_web_search"}`（提供商为 DeepSeek 且模型名含 `flash`），
   解析 `delta.annotations` 中的 `url_citation` 生成本地引用事件（`api/openai/ChatCitationEvents.kt`）。
@@ -87,10 +106,13 @@
 ### 3.3 行为变化
 
 - 请求**不再携带任何客户端工具声明**；`GenerationApiPathBuilder` 只在上述 DeepSeek 联网条件下声明一个服务端工具。
-- Room 数据库版本 37：上游 `MIGRATION_36_37` 清空语义索引与自动化表；`tasks` / `loops` / `embeddings`
-  表结构保留以维持迁移链，但本分支不再写入或读取其内容。
-- 设置导航仅保留：服务（提供商、模型）、响应（提示词、生成、上下文、标题生成）、多模态（转写）、
-  记忆与数据（数据管理）、外观与语言、开发者（隐藏）、关于。
+- Room 数据库版本 45：上游 `MIGRATION_36_37` 清空语义索引与自动化表；`tasks` / `loops` / `embeddings`
+  表结构保留以维持迁移链，但本分支不再写入或读取其内容。后续迁移新增记忆
+  （`memories`、`memory_op_records`、`user_profile`）与群聊（`groups`、`group_members`、`group_fact_cards`）表，
+  为 `memories` 增加展示用 `title` 列（43 → 44），再为 `memories` 增加 `conflictOf`、
+  `user_profile` 增加 `altContent`/`altUpdatedAt`（44 → 45，均纯增量）。
+- 设置导航仅保留：服务（提供商、模型）、回复（系统指令、生成、上下文、标题生成）、多模态（图像转述）、
+  记忆与数据（记忆、数据控制）、外观与语言、开发者（隐藏）、关于。
 - `AndroidManifest.xml` 不再声明 WebUI 服务、自动化/开机/Shell/询问用户等接收器、沙箱文档提供者及相关权限。
 - 应用不再发起任何遥测、评分、崩溃上传或更新检查请求。
 - 引导页不再播放上游内置的四段 MP4，改为代码绘制；提供商列表以 DeepSeek 与国产预设为主。
@@ -106,6 +128,8 @@
   数据层的旧记录仍可解码。
 - 0.6.0 起**默认备份目录改为 `Download/JnnaChat/Backup`**，备份与导出文件名改用 `JnnaChat_` 前缀；
   旧目录中由本分支早期版本写出的文件仍可被识别与清理。
+- 0.8.0 起**默认备份目录改为 `Download/Jnna/Backup`**、相册目录改为 `Pictures/Jnna`；
+  旧路径（`Agora/Backup`、`JnnaChat/Backup`）在读写时自动改写，旧备份文件仍能被识别与清理。
 - 0.6.0 起**关于页改为五块叙事**（缘起 / 定位 / 重构 / 合规与边界 / 声明），并保留
   「致谢与来源」分组（原作者、原仓库、原作者官网、本版本修改说明、许可证全文入口）；
   移除的是 Issue、贡献、上游隐私政策外链与 MIT 历史等条目。
@@ -172,8 +196,15 @@ and the UI was rebuilt (glass surfaces, custom wallpaper, particle thinking slid
 startup and IME handling). Telemetry, rating submission, crash upload and update checks were
 removed entirely. As of 0.5.0, Ollama and on-device llama.cpp inference (including the llama.cpp
 submodule and all native code) were removed as well: model output is produced exclusively by cloud
-providers and moderated by them, and the build no longer needs NDK/CMake. The full list is in
-section 3 above.
+providers and moderated by them, and the build no longer needs NDK/CMake. As of 1.2.0-BETA, a
+self-built long-term memory (local only, off by default; per-conversation layer plus a global
+profile/events layer whose writes are gated by a separate default-off switch, a unified
+memory-content page with in-place editing, standalone JSON export/import, full-layer backup
+export/import with append-or-overwrite modes and model-mediated conflict resolution, no semantic
+retrieval) and an experimental group-chat mode (BETA, with speaker-labelled transcripts, a
+per-member situation card and recorder provenance on shared facts/memories to keep members from
+absorbing each other's personas) were added; the upstream
+memory/RAG system remains removed. The full list is in section 3 above.
 
 Upstream's name, logo and screenshots are not covered by the code licence and are not used as a
 claim of origin or endorsement. This build carries no native code and no bundled model runtime;

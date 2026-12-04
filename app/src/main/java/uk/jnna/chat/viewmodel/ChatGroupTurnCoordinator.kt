@@ -51,6 +51,11 @@ internal class ChatGroupTurnCoordinator(
     private val settings: SettingsRepository,
     private val turnLauncher: () -> GroupTurnLauncher,
     private val toChatMessage: (uk.jnna.chat.data.local.MessageEntity) -> uk.jnna.chat.model.ChatMessage,
+    // 去污染 §3.3: the group memory injection is built here (recorder names, conflict pairs)
+    // because only the coordinator knows the member roster and the route reason.
+    private val memoryDao: () -> uk.jnna.chat.data.local.MemoryDao? = { null },
+    private val profileDao: () -> uk.jnna.chat.data.local.UserProfileDao? = { null },
+    private val chatDao: () -> uk.jnna.chat.data.local.ChatDao? = { null },
 ) {
     suspend fun plan(
         conversationId: String,
@@ -65,15 +70,20 @@ internal class ChatGroupTurnCoordinator(
         val route = GroupRouter.route(text, members, group.listenMode)
         if (route.memberIds.isEmpty()) return null
         // §8 L4: fact cards accumulated by earlier turns ride in the system position.
-        val facts = factDao()?.cards(conversationId).orEmpty().map { card ->
-            GroupFactCard(
-                id = card.id,
-                kind = card.kind,
-                conclusion = card.conclusion,
-                updatedAt = card.updatedAt,
-            )
+        // 去污染 §3.3: each card names its recorder, resolved from the source reply's senderName.
+        val facts = factCards(conversationId)
+        val memory = buildGroupMemory(conversationId, members)
+        val factNotice = facts.isNotEmpty() && !memory.conversationBlockPresent
+        // §3.2: the router reason becomes the situation card's trigger way, verbatim per spec.
+        val triggerWay = triggerWayOf(route.reason)
+        // §3.5 (P2): an @-follow-up with an anaphor inherits the entity from the previous member
+        // reply. Pure program extraction; failure degrades to "no resolution line", never an error.
+        val triggerText = if (route.reason == uk.jnna.chat.group.GroupRouteReason.ADDRESSED) {
+            resolveAnaphora(conversationId, text, members) ?: text
+        } else {
+            text
         }
-        val trigger = ChatGroupTurnTrigger.of(text)
+        val trigger = ChatGroupTurnTrigger.of(triggerText)
         val peerNames = members.map { it.name }.filter { it.isNotBlank() }
         val admissions = route.memberIds.mapIndexedNotNull { index, memberId ->
             members.firstOrNull { it.id == memberId }?.let { member ->
@@ -84,9 +94,9 @@ internal class ChatGroupTurnCoordinator(
                     hardRules = hardRules,
                     facts = facts,
                     // Member 2..N answer after a model turn. The trailing USER turn (1) keeps the
-                    // history shape valid and (2) tells this member that the earlier assistant
-                    // turns belong to the other members — without that the model reads them as its
-                    // own words and answers "群里就我一个".
+                    // history shape valid and (2) re-states the trigger for this member — the
+                    // labeled transcript already marks every speaker, so the wording no longer
+                    // claims the history holds assistant turns.
                     trailingUserPrompt = if (index == 0) {
                         null
                     } else {
@@ -96,11 +106,18 @@ internal class ChatGroupTurnCoordinator(
                             if (peers.isNotEmpty()) {
                                 append("，群里还有：").append(peers.joinToString("、"))
                             }
-                            append("。上面 assistant 的发言是其他成员说的，不是你说的。")
+                            append("。上面群聊历史中各成员的发言属于他们本人，不是你说的。")
                             append("请以").append(member.name).append("的身份回答用户的这条消息：\n")
                             append(text)
                         }
                     },
+                    situationCard = uk.jnna.chat.group.GroupTranscript.situationCard(
+                        memberName = member.name,
+                        triggerWay = triggerWay,
+                        peers = peerNames.filter { it != member.name },
+                    ),
+                    memory = memory,
+                    factProvenanceNotice = factNotice,
                 )
             }
         }
@@ -111,6 +128,81 @@ internal class ChatGroupTurnCoordinator(
             route = route,
         )
     }
+
+    private fun triggerWayOf(reason: uk.jnna.chat.group.GroupRouteReason?): String = when (reason) {
+        uk.jnna.chat.group.GroupRouteReason.ADDRESSED -> "用户@你"
+        uk.jnna.chat.group.GroupRouteReason.EVERYONE -> "全听模式"
+        uk.jnna.chat.group.GroupRouteReason.BODY_MENTIONED -> "程序判断命中"
+        else -> "群聊轮转"
+    }
+
+    /** Fact cards with the §3.3 recorder resolved from the first source reply's senderName. */
+    private suspend fun factCards(conversationId: String): List<GroupFactCard> =
+        factDao()?.cards(conversationId).orEmpty().map { card ->
+            val sourceIds = runCatching {
+                kotlinx.serialization.json.Json.decodeFromString<List<String>>(card.sourceMsgIdsJson)
+            }.getOrDefault(emptyList())
+            val recorder = sourceIds.firstOrNull()?.let { id ->
+                runCatching { chatDao()?.getMessage(id)?.senderName }.getOrNull()
+            }?.trim()?.takeIf { it.isNotEmpty() }
+            GroupFactCard(
+                id = card.id,
+                kind = card.kind,
+                conclusion = card.conclusion,
+                updatedAt = card.updatedAt,
+                recorder = recorder,
+            )
+        }
+
+    /**
+     * The group-mode memory injection shared by every member of this turn: conversation rows with
+     * recorder clauses, the global layer with the ownership sentence, and any append-import
+     * conflict pairs. Disabled memory yields [MemoryInjection.DISABLED] so no stale conversation
+     * refs ride a member request.
+     */
+    private suspend fun buildGroupMemory(
+        conversationId: String,
+        members: List<GroupMemberEntity>,
+    ): MemoryInjection {
+        if (!settings.memoryEnabled.value) return MemoryInjection.DISABLED
+        val dao = memoryDao() ?: return MemoryInjection.DISABLED
+        val sourceNames = members.associate { it.id to it.name.trim() }
+        return runCatching {
+            MemoryPromptSection.build(
+                conversationId = conversationId,
+                rows = dao.enabledByScope(uk.jnna.chat.data.local.MemoryScope.of(conversationId)),
+                autoWrite = settings.memoryAutoWrite.value,
+                profile = profileDao()?.allRows().orEmpty(),
+                globalRows = dao.enabledByScope(uk.jnna.chat.data.local.MemoryScope.USER),
+                sourceNames = sourceNames,
+                groupMode = true,
+            )
+        }.getOrDefault(MemoryInjection.DISABLED)
+    }
+
+    /** §3.5: the trigger text with a resolution line appended, or null when nothing fits. */
+    private suspend fun resolveAnaphora(
+        conversationId: String,
+        text: String,
+        members: List<GroupMemberEntity>,
+    ): String? = runCatching {
+        val marker = uk.jnna.chat.group.GroupTranscript.anaphoraIn(text) ?: return@runCatching null
+        // At plan time the new user row is not durable yet, so the last durable message is the
+        // previous turn's tail — a member reply when one exists.
+        val source = chatDao()?.getLastMessageForConversation(conversationId)
+            ?.takeIf { it.participant == uk.jnna.chat.model.Participant.MODEL }
+            ?: return@runCatching null
+        val sourceName = source.senderName?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return@runCatching null
+        val tags = uk.jnna.chat.group.GroupTagEngine.tag(
+            text = source.text,
+            memberNames = members.map { it.name },
+            triggers = members.flatMap { it.triggers },
+        )
+        val entity = (tags.objects + tags.topics).firstOrNull { it.isNotBlank() }
+            ?: return@runCatching null
+        text + "\n" + uk.jnna.chat.group.GroupTranscript.inheritanceLine(marker, entity, sourceName)
+    }.getOrNull()
 
     /**
      * The first member's admission, used when the route named nobody.
@@ -126,21 +218,24 @@ internal class ChatGroupTurnCoordinator(
     ): GroupMemberAdmission? {
         val dao = groupDao() ?: return null
         dao.group(conversationId) ?: return null
-        val member = dao.members(conversationId).firstOrNull() ?: return null
+        val members = dao.members(conversationId)
+        val member = members.firstOrNull() ?: return null
+        val memory = buildGroupMemory(conversationId, members)
+        val facts = factCards(conversationId)
         return admissionFor(
             base = base,
             member = member,
             trigger = ChatGroupTurnTrigger.of(text),
             hardRules = emptyList(),
-            facts = factDao()?.cards(conversationId).orEmpty().map { card ->
-                GroupFactCard(
-                    id = card.id,
-                    kind = card.kind,
-                    conclusion = card.conclusion,
-                    updatedAt = card.updatedAt,
-                )
-            },
+            facts = facts,
             trailingUserPrompt = null,
+            situationCard = uk.jnna.chat.group.GroupTranscript.situationCard(
+                memberName = member.name,
+                triggerWay = triggerWayOf(null),
+                peers = members.map { it.name }.filter { it.isNotBlank() && it != member.name },
+            ),
+            memory = memory,
+            factProvenanceNotice = facts.isNotEmpty() && !memory.conversationBlockPresent,
         )
     }
 
@@ -194,6 +289,9 @@ internal class ChatGroupTurnCoordinator(
         hardRules: List<String>,
         facts: List<GroupFactCard>,
         trailingUserPrompt: String?,
+        situationCard: String? = null,
+        memory: MemoryInjection? = null,
+        factProvenanceNotice: Boolean = false,
     ): GroupMemberAdmission? {
         val providerName = providers.providerForModel(member.model)
         val canonical = providers.canonicalModelId(member.model)
@@ -202,6 +300,11 @@ internal class ChatGroupTurnCoordinator(
             DebugLog.w("GroupTurn", "member ${member.name} has no usable endpoint provider=$providerName")
             return null
         }
+        // The member's own provider dialects, resolved exactly like GenerationRequestBuilder does
+        // for a 1:1 request. Inheriting the conversation snapshot's pinned flavor would mis-wire
+        // (or silently disable) a different vendor member's web search and thinking fields.
+        val memberProviderConfig = settings.customProviders.value
+            .firstOrNull { it.name == providerName || it.ownsIdentity(providerName) }
         return groupMemberAdmission(
             base = base,
             member = member,
@@ -211,11 +314,17 @@ internal class ChatGroupTurnCoordinator(
                 apiModelId = ModelId.parse(canonical).modelName,
                 apiKey = apiKey,
                 baseUrl = providers.getEffectiveBaseUrl(providerName),
+                vendorFlavor = memberProviderConfig?.vendorFlavor ?: uk.jnna.chat.data.VendorFlavor.AUTO,
+                thinkingDialect = memberProviderConfig?.thinkingDialect
+                    ?: uk.jnna.chat.data.ThinkingDialect.AUTO,
             ),
             hardRules = hardRules,
             facts = facts,
             trigger = trigger,
             trailingUserPrompt = trailingUserPrompt,
+            situationCard = situationCard,
+            memory = memory,
+            factProvenanceNotice = factProvenanceNotice,
         )
     }
 }

@@ -1,5 +1,6 @@
 package uk.jnna.chat.ui.settings
 
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -36,29 +37,39 @@ import uk.jnna.chat.ui.theme.AgoraDialog
 import uk.jnna.chat.viewmodel.ChatViewModel
 
 /**
- * Memory management: the two switches that decide whether memory exists at all, then what the model
- * has saved — grouped by conversation, because memory is strictly per window.
+ * Memory management: the three switches that decide whether memory exists and who may write it,
+ * one entry into the unified memory-content page (profile + global, edited in place), and the
+ * per-conversation board — because conversation memory is still strictly per window.
  *
- * Phase one is deliberately read-only besides deletion. There is no "add memory" form: the value
- * here is seeing and pruning what the model wrote, and a manual editor would need a scope picker
- * whose failure mode (writing into the wrong window) is exactly what the per-conversation design
- * exists to prevent.
+ * The conversation board stays read-only besides deletion: the model writes these rows, and a
+ * manual "add memory" form would need a scope picker whose failure mode (writing into the wrong
+ * window) is exactly what the per-conversation design exists to prevent.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+    var showContentPage by remember { mutableStateOf(false) }
+    if (showContentPage) {
+        SettingsMemoryContentPage(viewModel, onBack = { showContentPage = false })
+        return
+    }
+
     val memories by viewModel.memories.collectAsState(initial = emptyList())
+    val profile by viewModel.userProfile.collectAsState(initial = emptyList())
     val members by viewModel.groupMembers.collectAsState(initial = emptyList())
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val conversations by viewModel.conversations.collectAsState()
     val memoryEnabled by viewModel.settings.memoryEnabled.collectAsState()
     val autoWrite by viewModel.settings.memoryAutoWrite.collectAsState()
+    val globalWrite by viewModel.settings.memoryGlobalWrite.collectAsState()
     val scope = rememberCoroutineScope()
     var pendingClear by remember { mutableStateOf<ClearTarget?>(null) }
     var editing by remember { mutableStateOf<MemoryEdit?>(null) }
 
     val titles = conversations.orEmpty().associate { it.id to it.title }
+    val globalCount = memories.count { MemoryScope.isGlobal(it.scope) }
     val groups = memories
+        .filterNot { MemoryScope.isGlobal(it.scope) }
         .groupBy { MemoryScope.conversationIdOf(it.scope).orEmpty() }
         .toList()
         .sortedByDescending { (_, rows) -> rows.maxOf { it.updatedAt } }
@@ -94,12 +105,53 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     },
                 )
             }
+            val globalWriteItem: @Composable () -> Unit = {
+                SettingsItem(
+                    headlineContent = { Text(stringResource(R.string.memory_global_write)) },
+                    supportingContent = { Text(stringResource(R.string.memory_global_write_desc)) },
+                    trailingContent = {
+                        Switch(
+                            checked = globalWrite,
+                            onCheckedChange = { viewModel.settings.setMemoryGlobalWrite(it) },
+                            enabled = memoryEnabled,
+                        )
+                    },
+                )
+            }
             SettingsGroup(
                 title = stringResource(R.string.settings_memory),
-                items = listOf(enabledItem, autoWriteItem),
+                items = listOf(enabledItem, autoWriteItem, globalWriteItem),
             )
 
-            if (groups.isEmpty()) {
+            // ── Unified content page: profile + global, one name-content list ────────
+            val contentEntry: @Composable () -> Unit = {
+                SettingsItem(
+                    modifier = Modifier.clickable { showContentPage = true },
+                    headlineContent = { Text(stringResource(R.string.memory_content_title)) },
+                    supportingContent = {
+                        Text(
+                            stringResource(
+                                R.string.memory_content_summary,
+                                profile.size,
+                                globalCount,
+                            ),
+                        )
+                    },
+                    leadingContent = {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                )
+            }
+            SettingsGroup(
+                title = stringResource(R.string.memory_content_title),
+                items = listOf(contentEntry),
+            )
+
+            if (groups.isEmpty() && globalCount == 0 && profile.isEmpty()) {
                 val emptyItem: @Composable () -> Unit = {
                     SettingsItem(
                         headlineContent = { Text(stringResource(R.string.memory_empty)) },
@@ -110,7 +162,7 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     title = stringResource(R.string.settings_memory),
                     items = listOf(emptyItem),
                 )
-            } else {
+            } else if (groups.isNotEmpty()) {
                 groups.forEach { (conversationId, rows) ->
                     val title = titles[conversationId]
                         ?: stringResource(R.string.memory_unknown_conversation)

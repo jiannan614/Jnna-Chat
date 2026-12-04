@@ -35,6 +35,7 @@ class ChatRuntime(
     executionCoordinator: ConversationExecutionCoordinator,
     scope: CoroutineScope,
     private val memoryDao: uk.jnna.chat.data.local.MemoryDao? = null,
+    private val userProfileDao: uk.jnna.chat.data.local.UserProfileDao? = null,
 ) {
     // replay=0: events raised while no client is collecting are dropped rather than replayed
     // stale to the next client. The 1-slot buffer keeps tryEmit lossless for slow collectors.
@@ -57,6 +58,8 @@ class ChatRuntime(
             context = appContext,
             customProviders = { settings.customProviders.value },
             memoryDao = memoryDao,
+            userProfileDao = userProfileDao,
+            globalWriteEnabled = { settings.memoryGlobalWrite.value },
         )
     }
 
@@ -67,6 +70,7 @@ class ChatRuntime(
         providerRegistry = providerRegistry,
         appContext = appContext,
         memoryDao = memoryDao,
+        userProfileDao = userProfileDao,
     )
 
     internal val messageGeneration: MessageGenerationController by lazy {

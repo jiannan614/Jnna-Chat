@@ -7,6 +7,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uk.jnna.chat.api.LlmProvider
+import uk.jnna.chat.data.ThinkingDialect
+import uk.jnna.chat.data.VendorFlavor
 import uk.jnna.chat.data.local.GroupMemberEntity
 import uk.jnna.chat.group.GroupFactCard
 import uk.jnna.chat.model.ChatMessage
@@ -159,7 +161,7 @@ class GroupMemberAdmissionTest {
         val system = admission.snapshot.config.effectiveSystemPrompt.orEmpty()
         assertTrue(system.contains("【硬性约束】"))
         assertTrue(system.contains("- 必须用中文"))
-        assertTrue(system.contains("- [已定] 采用 A 方案"))
+        assertTrue(system.contains("【群事实·已定】采用 A 方案"))
     }
 
     @Test
@@ -275,5 +277,48 @@ class GroupMemberAdmissionTest {
         assertEquals(base.context.conversationId, admission.snapshot.context.conversationId)
         // The frozen provider map is carried over untouched.
         assertEquals(base.providerInstances.keys, admission.snapshot.providerInstances.keys)
+    }
+
+    @Test
+    fun theMemberOwnsItsVendorFlavorAndThinkingDialectInsteadOfTheConversations() {
+        // Regression: the conversation is pinned to Qwen (explicit flavor wins over URL/model
+        // inference). A DeepSeek member must not inherit that pin, or its hosted search tool is
+        // never declared and the search switch silently does nothing for member 2..N.
+        val base = baseSnapshot().let { snap ->
+            snap.copy(
+                config = snap.config.copy(
+                    vendorFlavor = VendorFlavor.QWEN,
+                    thinkingDialect = ThinkingDialect.ENABLE_THINKING,
+                ),
+            )
+        }
+        val admission = requireNotNull(
+            groupMemberAdmission(
+                base = base,
+                member = member(),
+                endpoint = endpoint().copy(
+                    vendorFlavor = VendorFlavor.DEEPSEEK,
+                    thinkingDialect = ThinkingDialect.THINKING_OBJECT,
+                ),
+                trigger = trigger,
+            ),
+        )
+
+        assertEquals(VendorFlavor.DEEPSEEK, admission.snapshot.config.vendorFlavor)
+        assertEquals(ThinkingDialect.THINKING_OBJECT, admission.snapshot.config.thinkingDialect)
+    }
+
+    @Test
+    fun unpinnedMemberDialectsStayAutoSoTheEndpointInfersThemPerRequest() {
+        val base = baseSnapshot().let { snap ->
+            snap.copy(config = snap.config.copy(vendorFlavor = VendorFlavor.QWEN))
+        }
+        val admission = requireNotNull(
+            groupMemberAdmission(base = base, member = member(), endpoint = endpoint(), trigger = trigger),
+        )
+
+        // AUTO lets the builder infer from the member's own baseUrl/modelId.
+        assertEquals(VendorFlavor.AUTO, admission.snapshot.config.vendorFlavor)
+        assertEquals(ThinkingDialect.AUTO, admission.snapshot.config.thinkingDialect)
     }
 }

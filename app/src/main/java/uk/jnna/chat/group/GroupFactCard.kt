@@ -18,6 +18,12 @@ data class GroupFactCard(
     val entities: List<String> = emptyList(),
     val sourceMsgIds: List<String> = emptyList(),
     val updatedAt: Long,
+    /**
+     * Display name of the member whose reply produced this card (去污染 §3.3). Resolved by the
+     * coordinator from [sourceMsgIds] at admission time; null for cards written before provenance
+     * existed, which then render without the recorder clause.
+     */
+    val recorder: String? = null,
 ) {
     companion object {
         const val KIND_DECISION = "decision"

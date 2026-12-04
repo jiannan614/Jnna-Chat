@@ -235,7 +235,7 @@ class SettingsRepository(
     val glassEffectsEnabled: StateFlow<Boolean> = hot(settingsManager.glassEffectsEnabled, false)
     val dynamicBackdrop: StateFlow<Boolean> = hot(settingsManager.dynamicBackdrop, false)
     val memoryEnabled: StateFlow<Boolean> = hot(settingsManager.memoryEnabled, false)
-    val memoryAutoWrite: StateFlow<Boolean> = hot(settingsManager.memoryAutoWrite, true)
+    val memoryAutoWrite: StateFlow<Boolean> = hot(settingsManager.memoryAutoWrite, true); val memoryGlobalWrite: StateFlow<Boolean> = hot(settingsManager.memoryGlobalWrite, false)
     val glassStyle: StateFlow<String> = hot(settingsManager.glassStyle, GLASS_STYLE_LIQUID)
     val messageBubbleStyle: StateFlow<String> = hot(settingsManager.messageBubbleStyle, MESSAGE_BUBBLE_BUBBLE)
     val userMessageDivider: StateFlow<Boolean> = hot(settingsManager.userMessageDivider, true)
@@ -699,7 +699,7 @@ class SettingsRepository(
     fun setGlassEffectsEnabled(v: Boolean) = scope.launch { settingsManager.saveGlassEffectsEnabled(v) }
     fun setDynamicBackdrop(v: Boolean) = scope.launch { settingsManager.saveDynamicBackdrop(v) }
     fun setGlassStyle(v: String) = scope.launch { settingsManager.saveGlassStyle(v) }
-    fun setMemoryEnabled(v: Boolean) = scope.launch { settingsManager.saveMemoryEnabled(v) }; fun setMemoryAutoWrite(v: Boolean) = scope.launch { settingsManager.saveMemoryAutoWrite(v) }
+    fun setMemoryEnabled(v: Boolean) = scope.launch { settingsManager.saveMemoryEnabled(v) }; fun setMemoryAutoWrite(v: Boolean) = scope.launch { settingsManager.saveMemoryAutoWrite(v) }; fun setMemoryGlobalWrite(v: Boolean) = scope.launch { settingsManager.saveMemoryGlobalWrite(v) }
     fun setUserMessageDivider(v: Boolean) = scope.launch { settingsManager.saveUserMessageDivider(v) }
 
     fun setLiquidGlassEnabled(v: Boolean) = scope.launch { settingsManager.saveLiquidGlassEnabled(v) }

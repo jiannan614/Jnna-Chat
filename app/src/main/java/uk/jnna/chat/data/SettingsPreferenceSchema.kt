@@ -137,6 +137,7 @@ internal val USER_MESSAGE_DIVIDER = booleanPreferencesKey("user_message_divider"
 internal val MEMORY_ENABLED = booleanPreferencesKey("memory_enabled")
 /** Allow the model to write/update/delete memories; off keeps memory read-only. */
 internal val MEMORY_AUTO_WRITE = booleanPreferencesKey("memory_auto_write")
+internal val MEMORY_GLOBAL_WRITE = booleanPreferencesKey("memory_global_write")
 /** Slowly drifting colour glows behind the settings field and the chat surface. */
 internal val DYNAMIC_BACKDROP = booleanPreferencesKey("dynamic_backdrop")
 /** Liquid-glass chrome: blurred backdrop, refractive rim, travelling highlight, press give. */

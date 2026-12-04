@@ -18,12 +18,17 @@ class MemoryBackupContractTest {
     private val dataControl = source("ui/settings/datacontrol/SettingsDataControlPage.kt")
 
     @Test
-    fun `archive version seven owns the memories entry`() {
-        assertTrue(format.contains("const val CURRENT_VERSION = 7"))
+    fun `archive version eight owns the full memory layer`() {
+        assertTrue(format.contains("const val CURRENT_VERSION = 8"))
         assertTrue(format.contains("const val MEMORIES_ENTRY = \"memories.json\""))
         assertTrue(format.contains("internal data class NativeMemoryEntry("))
         // The scope is stored as a conversation id, never as the runtime "conversation:" string.
         assertTrue(format.contains("val conversationId: String"))
+        // v8: global events, the profile and the conflict link ride the same entry.
+        assertTrue(format.contains("val global: Boolean = false"))
+        assertTrue(format.contains("val conflictOf: String? = null"))
+        assertTrue(format.contains("internal data class NativeUserProfileEntry("))
+        assertTrue(format.contains("val profile: List<NativeUserProfileEntry> = emptyList()"))
     }
 
     @Test
@@ -36,6 +41,11 @@ class MemoryBackupContractTest {
         assertTrue(exporter.contains("conversationIdOf(record.entity.scope)"))
         assertFalse(exporter.contains("private val memoryDao"))
         assertFalse(exporter.contains("MemoryDao"))
+        // v8: the global bucket and the profile complete the exported layer.
+        assertTrue(reader.contains("SnapshotRecord.GlobalMemory("))
+        assertTrue(reader.contains("SnapshotRecord.Profile("))
+        assertTrue(exporter.contains("is SnapshotRecord.GlobalMemory -> writer.writeGlobalMemory("))
+        assertTrue(exporter.contains("is SnapshotRecord.Profile -> writer.writeProfile("))
     }
 
     @Test
@@ -48,14 +58,29 @@ class MemoryBackupContractTest {
     }
 
     @Test
-    fun `import only restores memories whose conversation exists`() {
+    fun `import only restores conversation memories whose conversation exists`() {
         val step = importer.substringAfter("private suspend fun importMemories(")
-            .substringBefore("private suspend fun stageConversationGraph(")
+            .substringBefore("private fun NativeMemoryEntry.toMemoryEntity(")
         assertTrue(step.contains("chatDao.getConversation(entry.conversationId) == null"))
-        assertTrue(step.contains("ImportStrategy.REPLACE"))
         assertTrue(step.contains("MemoryScope.of(entry.conversationId)"))
         // Dangling rows are skipped per entry, not fail the import.
         assertTrue(step.contains("return@forEach"))
+        // Global rows bypass the conversation check; the profile always applies.
+        assertTrue(step.contains("MemoryScope.USER"))
+        assertTrue(step.contains("profileDao.contentByKey(field.key)"))
+    }
+
+    @Test
+    fun `append keeps both versions and overwrite replaces by identity without wiping`() {
+        val step = importer.substringAfter("private suspend fun importMemories(")
+            .substringBefore("private fun NativeMemoryEntry.toMemoryEntity(")
+        // Append: identical content is idempotent, different content becomes a linked second version.
+        assertTrue(step.contains("dao.rowById(entry.id)"))
+        assertTrue(step.contains("conflictOf = existing.id"))
+        assertTrue(step.contains("profileDao.setAlt(field.key, field.content, now)"))
+        // Overwrite: identity upsert + conflict cleanup; the pre-v8 global-wiping clearAll is gone.
+        assertTrue(step.contains("dao.clearConflictLinks(entry.id)"))
+        assertFalse(step.contains("dao.clearAll()"))
     }
 
     @Test

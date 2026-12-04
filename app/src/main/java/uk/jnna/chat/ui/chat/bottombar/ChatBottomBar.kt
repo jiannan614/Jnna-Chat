@@ -467,7 +467,7 @@ internal fun ChatBottomBar(
                 modifier = Modifier.zIndex(0f),
             )
             AnimatedVisibility(
-                visible = showThinkingCard,
+                visible = showThinkingCard && !groupMode,
                 enter = fadeIn(tween(160)) + expandVertically(tween(200)),
                 exit = fadeOut(tween(120)) + shrinkVertically(tween(160)),
             ) {
@@ -572,7 +572,9 @@ internal fun ChatBottomBar(
             }
             // Capabilities sit next to the model, not next to Send: they describe the next request,
             // so they belong to the "what will be sent" cluster on the left.
-            if (thinkingCapability.canDisableThinking || displayedThinkingEnabled) {
+            // Group chats: thinking is per member (member settings own the level), so the
+            // conversation-level toggle would edit a value no member request reads — hide it.
+            if (!groupMode && (thinkingCapability.canDisableThinking || displayedThinkingEnabled)) {
                 ComposerCapabilityToggle(
                     iconRes = R.drawable.neurology_24,
                     active = displayedThinkingEnabled,

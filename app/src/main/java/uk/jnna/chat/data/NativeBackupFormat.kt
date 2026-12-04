@@ -4,10 +4,11 @@ import kotlinx.serialization.Serializable
 
 internal object NativeBackupFormat {
     /**
-     * v7 adds `memories.json` (per-conversation long-term memory); v6 adds messages[].sourceJson
-     * (automatic user input source); v5 archives import with none.
+     * v8 carries the *full* memory layer in `memories.json`: global events, the user profile and
+     * the kind/pinned/title/conflictOf columns, on top of v7's per-conversation rows; v6 adds
+     * messages[].sourceJson (automatic user input source); v5 archives import with none.
      */
-    const val CURRENT_VERSION = 7
+    const val CURRENT_VERSION = 8
     const val MIN_SUPPORTED_VERSION = 1
     /**
      * Backups older than this embedded secrets inside settings. From this version on secrets live
@@ -47,8 +48,10 @@ internal object NativeBackupFormat {
 }
 
 /**
- * One memory row in the archive. The scope is stored as the conversation id — the runtime
+ * One memory row in the archive. Conversation rows store the conversation id — the runtime
  * `conversation:<id>` form is derived on import, so the archive never depends on the scope syntax.
+ * Global events ([global] = true) carry an empty [conversationId] and restore into `user:local`.
+ * v7 archives omit the newer fields; kotlinx defaults keep them readable.
  */
 @Serializable
 internal data class NativeMemoryEntry(
@@ -59,11 +62,27 @@ internal data class NativeMemoryEntry(
     val source: String = "model",
     val createdAt: Long,
     val updatedAt: Long,
+    val global: Boolean = false,
+    val kind: String = "fact",
+    val pinned: Boolean = false,
+    val title: String = "",
+    val conflictOf: String? = null,
+)
+
+/** One user-profile field in the archive (v8+), including a parked append-import version. */
+@Serializable
+internal data class NativeUserProfileEntry(
+    val key: String,
+    val content: String,
+    val updatedAt: Long,
+    val altContent: String? = null,
+    val altUpdatedAt: Long? = null,
 )
 
 @Serializable
 internal data class NativeMemories(
     val memories: List<NativeMemoryEntry> = emptyList(),
+    val profile: List<NativeUserProfileEntry> = emptyList(),
 )
 
 @Serializable

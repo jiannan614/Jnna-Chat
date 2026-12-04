@@ -43,6 +43,8 @@ class GenerationManager(
     private val context: android.content.Context,
     private val customProviders: () -> List<CustomProviderConfig> = { emptyList() },
     memoryDao: uk.jnna.chat.data.local.MemoryDao? = null,
+    userProfileDao: uk.jnna.chat.data.local.UserProfileDao? = null,
+    globalWriteEnabled: () -> Boolean = { false },
 ) {
     private val providerPassEffects = ProviderPassEffectExecutor()
     private val runFinalizationExecutor = GenerationRunFinalizationExecutor(conversations)
@@ -56,7 +58,13 @@ class GenerationManager(
         isAppInForeground = { AppForegroundTracker.isInForeground },
         releaseForegroundLease = AgoraForegroundService::release,
         notify = ::showTerminalNotification,
-        memoryRunner = memoryDao?.let(::MemoryEffectRunner),
+        memoryRunner = memoryDao?.let {
+            MemoryEffectRunner(
+                dao = it,
+                profileDao = userProfileDao,
+                globalWriteEnabled = globalWriteEnabled,
+            )
+        },
     )
 
     internal fun showTerminalNotification(
@@ -579,6 +587,7 @@ val providerRequestIndex = providerRequestOrdinal
                     conversationVisible = terminalConversationVisible,
                     memoryOps = terminalMemoryOps,
                     memoryRefs = config.memoryInjection?.refToRowId.orEmpty(),
+                    memoryGlobalRefs = config.memoryInjection?.gRefToRowId.orEmpty(),
                     memoryDropped = terminalMemoryDropped,
                     memorySource = config.senderMemberId,
                 ),

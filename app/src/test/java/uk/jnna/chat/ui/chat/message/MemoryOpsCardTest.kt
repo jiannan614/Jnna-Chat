@@ -44,6 +44,7 @@ class MemoryOpsCardTest {
         content: String,
         rowId: String = "row-$id",
         enabled: Boolean = true,
+        layer: String = MemoryOpRecordEntity.LAYER_CONVERSATION,
     ) = MemoryOpRecordView(
         id = id,
         messageId = "reply-1",
@@ -53,16 +54,22 @@ class MemoryOpsCardTest {
         content = content,
         createdAt = 1L,
         enabled = enabled,
+        layer = layer,
     )
 
     private fun setContent(
         records: List<MemoryOpRecordView>,
         onDisable: (String, String) -> Unit = { _, _ -> },
+        onPromote: (String, String) -> Unit = { _, _ -> },
     ) {
         val presenter = MemoryOpsPresenter(
             opsFor = { flowOf(records) },
-            disable = { rowId, conversationId ->
+            disable = { rowId, conversationId, _ ->
                 onDisable(rowId, conversationId)
+                true
+            },
+            promote = { rowId, conversationId ->
+                onPromote(rowId, conversationId)
                 true
             },
         )
@@ -135,5 +142,37 @@ class MemoryOpsCardTest {
             .assertDoesNotExist()
         compose.onNodeWithText(resources.getString(R.string.memory_ops_card_title_operations, 0))
             .assertDoesNotExist()
+    }
+
+    @Test
+    fun promoteIsOfferedOnlyForConversationRowsAndProfileRowsHaveNoDisable() {
+        var promoted: Pair<String, String>? = null
+        setContent(
+            listOf(
+                record("1", MemoryOpRecordEntity.OP_SAVE, "对话事实", rowId = "row-conv"),
+                record(
+                    "2", MemoryOpRecordEntity.OP_SAVE, "全局事件", rowId = "row-global",
+                    layer = MemoryOpRecordEntity.LAYER_GLOBAL_EVENT,
+                ),
+                record(
+                    "3", MemoryOpRecordEntity.OP_SET, "画像字段", rowId = "identity",
+                    layer = MemoryOpRecordEntity.LAYER_PROFILE,
+                ),
+            ),
+            onPromote = { rowId, conversationId -> promoted = rowId to conversationId },
+        )
+        compose.onNodeWithText(resources.getString(R.string.memory_ops_card_title_saved, 3))
+            .performClick()
+
+        // Exactly one promote affordance (the conversation row) and two disable affordances
+        // (conversation + global; the profile field is managed in settings).
+        compose.onAllNodes(hasContentDescription(resources.getString(R.string.memory_promote_global)))
+            .assertCountEquals(1)
+        compose.onAllNodes(hasContentDescription(resources.getString(R.string.memory_ops_disable)))
+            .assertCountEquals(2)
+
+        compose.onNode(hasContentDescription(resources.getString(R.string.memory_promote_global)))
+            .performClick()
+        assertEquals("row-conv" to "conv-1", promoted)
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.Upgrade
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,7 +70,9 @@ import androidx.compose.runtime.compositionLocalOf
  */
 internal class MemoryOpsPresenter(
     val opsFor: (messageId: String) -> Flow<List<MemoryOpRecordView>>,
-    val disable: suspend (rowId: String, conversationId: String) -> Boolean,
+    val disable: suspend (rowId: String, conversationId: String, layer: String) -> Boolean,
+    /** Copy one conversation memory into the global bucket ("提升为全局"). */
+    val promote: suspend (rowId: String, conversationId: String) -> Boolean = { _, _ -> false },
 )
 
 internal val LocalMemoryOpsPresenter = compositionLocalOf<MemoryOpsPresenter?> { null }
@@ -184,13 +187,23 @@ internal fun MemoryOpsCard(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                     modifier = Modifier.padding(start = 12.dp, end = 4.dp, bottom = 8.dp),
                 ) {
+                    val promoted = remember(messageId) { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
                     records.forEach { record ->
                         MemoryOpsRow(
                             record = record,
+                            promoted = promoted[record.id] == true,
                             onDisable = {
                                 haptics.confirm()
                                 scope.launch {
-                                    presenter.disable(record.rowId, record.conversationId)
+                                    presenter.disable(record.rowId, record.conversationId, record.layer)
+                                }
+                            },
+                            onPromote = {
+                                haptics.confirm()
+                                scope.launch {
+                                    if (presenter.promote(record.rowId, record.conversationId)) {
+                                        promoted[record.id] = true
+                                    }
                                 }
                             },
                         )
@@ -202,7 +215,12 @@ internal fun MemoryOpsCard(
 }
 
 @Composable
-private fun MemoryOpsRow(record: MemoryOpRecordView, onDisable: () -> Unit) {
+private fun MemoryOpsRow(
+    record: MemoryOpRecordView,
+    promoted: Boolean,
+    onDisable: () -> Unit,
+    onPromote: () -> Unit,
+) {
     Row(
         verticalAlignment = Alignment.Top,
         modifier = Modifier
@@ -212,6 +230,7 @@ private fun MemoryOpsRow(record: MemoryOpRecordView, onDisable: () -> Unit) {
         val badge = when (record.op) {
             MemoryOpRecordEntity.OP_UPDATE -> R.string.memory_op_update
             MemoryOpRecordEntity.OP_DELETE -> R.string.memory_op_delete
+            MemoryOpRecordEntity.OP_SET -> R.string.memory_op_set
             else -> R.string.memory_op_save
         }
         val badgeTint = if (record.enabled) {
@@ -227,6 +246,19 @@ private fun MemoryOpsRow(record: MemoryOpRecordView, onDisable: () -> Unit) {
             maxLines = 1,
             modifier = Modifier.width(40.dp),
         )
+        // Layer badge: where this write landed. The audit row's `layer` is the only source.
+        val layerLabel = when (record.layer) {
+            MemoryOpRecordEntity.LAYER_PROFILE -> R.string.memory_layer_profile
+            MemoryOpRecordEntity.LAYER_GLOBAL_EVENT -> R.string.memory_layer_global
+            else -> R.string.memory_layer_conversation
+        }
+        Text(
+            text = stringResource(layerLabel),
+            style = ChatType.meta,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+            maxLines = 1,
+            modifier = Modifier.width(44.dp),
+        )
         Text(
             text = record.content,
             style = ChatType.metaNormal,
@@ -238,8 +270,32 @@ private fun MemoryOpsRow(record: MemoryOpRecordView, onDisable: () -> Unit) {
             textDecoration = if (record.enabled) null else TextDecoration.LineThrough,
             modifier = Modifier.weight(1f),
         )
-        // A delete record (or an already disabled one) has nothing left to disable.
-        if (record.enabled && record.op != MemoryOpRecordEntity.OP_DELETE) {
+        // "Promote to global": only a live conversation row can be copied into the shared bucket.
+        if (record.layer == MemoryOpRecordEntity.LAYER_CONVERSATION &&
+            record.enabled && record.op != MemoryOpRecordEntity.OP_DELETE
+        ) {
+            IconButton(
+                onClick = onPromote,
+                enabled = !promoted,
+                modifier = Modifier.size(24.dp),
+            ) {
+                Icon(
+                    Icons.Default.Upgrade,
+                    contentDescription = stringResource(R.string.memory_promote_global),
+                    modifier = Modifier.size(14.dp),
+                    tint = if (promoted) {
+                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                    } else {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                    },
+                )
+            }
+        }
+        // A delete record (or an already disabled one) has nothing left to disable. Profile fields
+        // are managed in settings, not from here.
+        if (record.enabled && record.op != MemoryOpRecordEntity.OP_DELETE &&
+            record.layer != MemoryOpRecordEntity.LAYER_PROFILE
+        ) {
             IconButton(onClick = onDisable, modifier = Modifier.size(24.dp)) {
                 Icon(
                     Icons.Default.Clear,

@@ -460,7 +460,11 @@ class ImportExportManager(
         }
     }
 
-    fun importData(uri: Uri, decisions: Map<DataExporter.ExportCategory, DataImporter.ImportStrategy>) {
+    fun importData(
+        uri: Uri,
+        decisions: Map<DataExporter.ExportCategory, DataImporter.ImportStrategy>,
+        memoryAppend: Boolean = true,
+    ) {
         _importProgress.value = 0f
         scope.launch(Dispatchers.IO) {
             try {
@@ -471,7 +475,7 @@ class ImportExportManager(
                     settingsManager,
                     conversationSettingsTransfers,
                 )
-                suspend fun performImport() = importer.import(uri, decisions) { progress ->
+                suspend fun performImport() = importer.import(uri, decisions, memoryAppend) { progress ->
                     _importProgress.value = progress
                 }
                 val result = performImport()
@@ -484,6 +488,7 @@ class ImportExportManager(
                 if (result.conversationsImported > 0) parts.add("${result.conversationsImported} conversations")
                 if (result.tasksImported > 0) parts.add("${result.tasksImported} tasks")
                 if (result.loopsImported > 0) parts.add("${result.loopsImported} loops")
+                if (result.memoriesImported > 0) parts.add("${result.memoriesImported} memories")
                 if (result.systemPromptsImported > 0) parts.add("${result.systemPromptsImported} prompts")
                 if (result.settingsImported) parts.add("settings")
                 if (result.apiKeysImported) parts.add("API keys")

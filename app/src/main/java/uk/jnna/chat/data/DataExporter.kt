@@ -37,6 +37,8 @@ class DataExporter(
         private const val SNAPSHOT_RUN = "R"
         private const val SNAPSHOT_MESSAGE = "M"
         private const val SNAPSHOT_MEMORY = "Y"
+        private const val SNAPSHOT_GLOBAL_MEMORY = "G"
+        private const val SNAPSHOT_PROFILE = "P"
     }
 
     enum class ExportCategory(val manifestKey: String) {
@@ -318,6 +320,42 @@ class DataExporter(
                                     source = record.entity.source,
                                     createdAt = record.entity.createdAt,
                                     updatedAt = record.entity.updatedAt,
+                                    kind = record.entity.kind,
+                                    pinned = record.entity.pinned,
+                                    title = record.entity.title,
+                                    conflictOf = record.entity.conflictOf,
+                                ),
+                            ),
+                        )
+
+                        // 数据控制 v8: global events and the profile complete the memory layer.
+                        is SnapshotRecord.GlobalMemory -> writer.writeGlobalMemory(
+                            Json.encodeToString(
+                                NativeMemoryEntry(
+                                    id = record.entity.id,
+                                    conversationId = "",
+                                    global = true,
+                                    content = record.entity.content,
+                                    enabled = record.entity.enabled,
+                                    source = record.entity.source,
+                                    createdAt = record.entity.createdAt,
+                                    updatedAt = record.entity.updatedAt,
+                                    kind = record.entity.kind,
+                                    pinned = record.entity.pinned,
+                                    title = record.entity.title,
+                                    conflictOf = record.entity.conflictOf,
+                                ),
+                            ),
+                        )
+
+                        is SnapshotRecord.Profile -> writer.writeProfile(
+                            Json.encodeToString(
+                                NativeUserProfileEntry(
+                                    key = record.entity.key,
+                                    content = record.entity.content,
+                                    updatedAt = record.entity.updatedAt,
+                                    altContent = record.entity.altContent,
+                                    altUpdatedAt = record.entity.altUpdatedAt,
                                 ),
                             ),
                         )
@@ -350,11 +388,26 @@ class DataExporter(
             val iterator = reader.recordIterator(conversation.slice, SNAPSHOT_MEMORY)
             while (iterator.hasNext()) rows += iterator.next()
         }
-        if (rows.isEmpty()) return
+        // v8: the global slice completes the layer — global events plus the four profile fields.
+        val profileRows = mutableListOf<String>()
+        spool.index.globalSlice?.let { slice ->
+            reader.readRecords(slice) { type, json ->
+                when (type) {
+                    SNAPSHOT_GLOBAL_MEMORY -> rows += json
+                    SNAPSHOT_PROFILE -> profileRows += json
+                }
+            }
+        }
+        if (rows.isEmpty() && profileRows.isEmpty()) return
         zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.MEMORIES_ENTRY))
         val writer = zip.writer(Charsets.UTF_8)
         writer.write("{\"memories\":[")
         rows.forEachIndexed { index, raw ->
+            if (index > 0) writer.write(",")
+            writer.write(raw)
+        }
+        writer.write("],\"profile\":[")
+        profileRows.forEachIndexed { index, raw ->
             if (index > 0) writer.write(",")
             writer.write(raw)
         }

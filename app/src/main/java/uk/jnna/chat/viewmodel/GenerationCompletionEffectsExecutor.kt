@@ -18,6 +18,8 @@ internal data class GenerationCompletionEffectsRequest(
     val memoryOps: List<MemoryOp> = emptyList(),
     /** `[n]` → row id for the request that produced this reply. */
     val memoryRefs: Map<Int, String> = emptyMap(),
+    /** `[gN]` → global event row id, frozen with the same request. */
+    val memoryGlobalRefs: Map<Int, String> = emptyMap(),
     /** Group member that owns this reply; becomes `memories.source` (§4). Null = 1:1 chat. */
     val memorySource: String? = null,
     val memoryDropped: Int = 0,
@@ -77,6 +79,7 @@ internal class GenerationCompletionEffectsExecutor(
                     source = request.memorySource,
                     ops = request.memoryOps,
                     refToRowId = request.memoryRefs,
+                    gRefToRowId = request.memoryGlobalRefs,
                     droppedByParser = request.memoryDropped,
                 )
                 if (result != null) {
@@ -87,7 +90,7 @@ internal class GenerationCompletionEffectsExecutor(
                     uk.jnna.chat.util.DebugLog.d(
                         "Memory",
                         "scope=${result.scope} saved=${result.saved} updated=${result.updated} " +
-                            "deleted=${result.deleted} missed=${result.missed} " +
+                            "deleted=${result.deleted} set=${result.set} missed=${result.missed} " +
                             "dropped=${result.dropped} records=${result.records.size}",
                     )
                 }

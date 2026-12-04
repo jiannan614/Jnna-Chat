@@ -17,13 +17,58 @@ class MemoryMigrationContractTest {
     private val recordsMigration = source("data/local/migration/Migration39To40.kt")
 
     @Test
-    fun `database is on version 41 with both memory tables registered`() {
-        assertTrue(database.contains("const val CURRENT_VERSION = 42"))
+    fun `database is on version 45 with all memory tables registered`() {
+        assertTrue(database.contains("const val CURRENT_VERSION = 45"))
         assertTrue(database.contains("MemoryEntity::class"))
         assertTrue(database.contains("MemoryOpRecordEntity::class"))
+        assertTrue(database.contains("UserProfileEntity::class"))
         assertTrue(database.contains("abstract fun memoryDao(): MemoryDao"))
+        assertTrue(database.contains("abstract fun userProfileDao(): UserProfileDao"))
         assertTrue(database.contains("MIGRATION_38_39,"))
         assertTrue(database.contains("MIGRATION_39_40,"))
+        assertTrue(database.contains("MIGRATION_42_43,"))
+        assertTrue(database.contains("MIGRATION_43_44,"))
+        assertTrue(database.contains("MIGRATION_44_45,"))
+    }
+
+    @Test
+    fun `the conflict migration only adds nullable link columns`() {
+        val conflictMigration = source("data/local/migration/Migration44To45.kt")
+        assertTrue(conflictMigration.contains("Migration(44, 45)"))
+        assertTrue(conflictMigration.contains("ADD COLUMN `conflictOf` TEXT"))
+        assertTrue(conflictMigration.contains("ADD COLUMN `altContent` TEXT"))
+        assertTrue(conflictMigration.contains("ADD COLUMN `altUpdatedAt` INTEGER"))
+        // Additive only: every existing row keeps NULL links and survives untouched.
+        assertFalse(conflictMigration.contains("DROP TABLE"))
+        assertFalse(conflictMigration.contains("DELETE FROM"))
+        assertFalse(conflictMigration.contains("UPDATE "))
+    }
+
+    @Test
+    fun `the title migration only adds the label column`() {
+        val titleMigration = source("data/local/migration/Migration43To44.kt")
+        assertTrue(titleMigration.contains("Migration(43, 44)"))
+        assertTrue(titleMigration.contains("ADD COLUMN `title` TEXT NOT NULL DEFAULT ''"))
+        // Additive only: existing rows keep an empty title and survive untouched.
+        assertFalse(titleMigration.contains("DROP TABLE"))
+        assertFalse(titleMigration.contains("DELETE FROM"))
+        assertFalse(titleMigration.contains("UPDATE "))
+    }
+
+    @Test
+    fun `the global-layer migration is additive and never destroys rows`() {
+        val globalMigration = source("data/local/migration/Migration42To43.kt")
+        assertTrue(globalMigration.contains("Migration(42, 43)"))
+        assertTrue(globalMigration.contains("ADD COLUMN `kind`"))
+        assertTrue(globalMigration.contains("ADD COLUMN `pinned`"))
+        assertTrue(globalMigration.contains("ADD COLUMN `hitCount`"))
+        assertTrue(globalMigration.contains("ADD COLUMN `layer`"))
+        assertTrue(globalMigration.contains("CREATE TABLE IF NOT EXISTS `user_profile`"))
+        assertTrue(globalMigration.contains("index_memories_scope_enabled_createdAt"))
+        // Additive only: existing conversation memories survive the upgrade untouched.
+        assertFalse(globalMigration.contains("DROP TABLE"))
+        assertFalse(globalMigration.contains("DELETE FROM"))
+        assertFalse(globalMigration.contains("UPDATE "))
     }
 
     @Test

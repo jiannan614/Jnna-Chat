@@ -145,6 +145,7 @@ internal object PortableSettingsArchive {
         put("dynamicBackdrop", JsonPrimitive(sm.dynamicBackdrop.first()))
         put("memoryEnabled", JsonPrimitive(sm.memoryEnabled.first()))
         put("memoryAutoWrite", JsonPrimitive(sm.memoryAutoWrite.first()))
+        put("memoryGlobalWrite", JsonPrimitive(sm.memoryGlobalWrite.first()))
         put("glassStyle", JsonPrimitive(sm.glassStyle.first()))
         put("deepseekWebSearchSticky", JsonPrimitive(sm.deepseekWebSearchSticky.first()))
         put("reduceMotion", JsonPrimitive(sm.reduceMotion.first()))
@@ -475,6 +476,7 @@ internal object PortableSettingsArchive {
         obj.boolean("dynamicBackdrop")?.let { sm.saveDynamicBackdrop(it) }
         obj.boolean("memoryEnabled")?.let { sm.saveMemoryEnabled(it) }
         obj.boolean("memoryAutoWrite")?.let { sm.saveMemoryAutoWrite(it) }
+        obj.boolean("memoryGlobalWrite")?.let { sm.saveMemoryGlobalWrite(it) }
         (obj.string("glassStyle") ?: obj.boolean("liquidGlassEnabled")?.let {
             if (it) "liquid" else "acrylic"
         })?.let { sm.saveGlassStyle(it) }

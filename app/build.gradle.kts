@@ -29,8 +29,8 @@ android {
         applicationId = "uk.jnna.chat"
         minSdk = 26
         targetSdk = 36
-        versionCode = 30
-        versionName = "1.1.0"
+        versionCode = 33
+        versionName = "1.2.0-BETA"
     }
 
     ksp {

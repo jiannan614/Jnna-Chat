@@ -167,6 +167,7 @@ class DataImporter(
         var conversationCount = 0
         var taskCount = 0
         var systemPromptCount = 0
+        var memoryCount = 0
         val settingsPresent = archive.has(NativeBackupFormat.SETTINGS_ENTRY)
         val apiKeysPresent = archive.has(NativeBackupFormat.SECRETS_ENTRY)
 
@@ -195,10 +196,19 @@ class DataImporter(
             } catch (e: Exception) { DebugLog.e("DataImporter", "Failed to parse system_prompts.json", e) }
         }
 
+        // v8: the preview counts the whole memory layer so the dialog can offer 追加/覆盖.
+        archive[NativeBackupFormat.MEMORIES_ENTRY]?.let { json ->
+            try {
+                val data = importJson.decodeFromString<NativeMemories>(json.decodeToString())
+                memoryCount = data.memories.size + data.profile.size
+            } catch (e: Exception) { DebugLog.e("DataImporter", "Failed to parse memories.json", e) }
+        }
+
         return ImportPreview(
             manifest = manifest,
             conversationCount = conversationCount,
             taskCount = taskCount,
+            memoryCount = memoryCount,
             systemPromptCount = systemPromptCount,
             settingsPresent = settingsPresent,
             apiKeysPresent = apiKeysPresent
@@ -281,43 +291,116 @@ class DataImporter(
      * legacy conversations.json. Anything copied is deleted again if a step fails.
      */
     /**
-     * Restores per-conversation memories from the archive.
+     * Restores the full memory layer (v8: conversation rows + global events + profile fields).
      *
-     * Runs after the conversation graph is committed: a memory whose conversation is not in this
-     * database (not selected, not in the archive, or removed since) is skipped rather than kept as
-     * an orphan. `REPLACE` starts from an empty table so the archive is the new truth; `MERGE`
-     * upserts by row id, which makes re-importing the same archive idempotent.
+     * Runs after the conversation graph is committed: a conversation row whose window is not in
+     * this database (not selected, not in the archive, or removed since) is skipped rather than
+     * kept as an orphan; global rows and profile fields always apply.
+     *
+     * [append] = true (追加): an entry whose id already exists with identical content is skipped,
+     * which makes re-importing the same archive idempotent; with *different* content both versions
+     * survive — the imported one lands as a new row linked by `conflictOf` (profile: parked in
+     * `altContent`), and the read path renders the pair and asks the user which to keep.
+     * [append] = false (覆盖): identity replace — each entry upserts by id/key and clears the
+     * conflict links touching it. Rows absent from the archive are never destroyed, and the
+     * global bucket is no longer wiped (the pre-v8 `clearAll` bug).
      */
     private suspend fun importMemories(
         archive: NativeBackupArchive,
-        strategy: ImportStrategy,
+        append: Boolean,
     ): Int {
         val raw = archive[NativeBackupFormat.MEMORIES_ENTRY] ?: return 0
         val payload = runCatching {
             importJson.decodeFromString<NativeMemories>(raw.decodeToString())
         }.getOrNull() ?: return 0
         val dao = database.memoryDao()
-        if (strategy == ImportStrategy.REPLACE) dao.clearAll()
+        val profileDao = database.userProfileDao()
+        val now = System.currentTimeMillis()
         var imported = 0
         payload.memories.forEach { entry ->
             if (entry.content.isBlank()) return@forEach
-            if (chatDao.getConversation(entry.conversationId) == null) return@forEach
-            runCatching {
-                dao.insert(
-                    uk.jnna.chat.data.local.MemoryEntity(
-                        id = entry.id,
-                        scope = uk.jnna.chat.data.local.MemoryScope.of(entry.conversationId),
-                        content = entry.content,
-                        enabled = entry.enabled,
-                        source = entry.source,
-                        createdAt = entry.createdAt,
-                        updatedAt = entry.updatedAt,
-                    ),
-                )
-            }.onSuccess { imported++ }
+            val scope = if (entry.global) {
+                uk.jnna.chat.data.local.MemoryScope.USER
+            } else {
+                if (chatDao.getConversation(entry.conversationId) == null) return@forEach
+                uk.jnna.chat.data.local.MemoryScope.of(entry.conversationId)
+            }
+            val written = runCatching {
+                val existing = dao.rowById(entry.id)
+                if (append) {
+                    when {
+                        existing == null -> {
+                            dao.insert(entry.toMemoryEntity(scope)); true
+                        }
+                        existing.scope == scope && existing.content == entry.content -> false
+                        else -> {
+                            dao.insert(
+                                entry.toMemoryEntity(scope).copy(
+                                    id = UUID.randomUUID().toString(),
+                                    conflictOf = existing.id,
+                                    createdAt = now,
+                                    updatedAt = now,
+                                ),
+                            )
+                            true
+                        }
+                    }
+                } else {
+                    dao.insert(entry.toMemoryEntity(scope))
+                    dao.clearConflictLinks(entry.id)
+                    true
+                }
+            }.getOrDefault(false)
+            if (written) imported++
+        }
+        payload.profile.forEach { field ->
+            if (!uk.jnna.chat.data.local.UserProfileKeys.isWhitelisted(field.key)) return@forEach
+            if (field.content.isBlank()) return@forEach
+            val written = runCatching {
+                val existing = profileDao.contentByKey(field.key)
+                if (append) {
+                    when {
+                        existing == null -> {
+                            profileDao.upsert(field.toProfileEntity()); true
+                        }
+                        existing == field.content -> false
+                        else -> {
+                            profileDao.setAlt(field.key, field.content, now); true
+                        }
+                    }
+                } else {
+                    profileDao.upsert(field.toProfileEntity())
+                    true
+                }
+            }.getOrDefault(false)
+            if (written) imported++
         }
         return imported
     }
+
+    private fun NativeMemoryEntry.toMemoryEntity(scope: String) =
+        uk.jnna.chat.data.local.MemoryEntity(
+            id = id,
+            scope = scope,
+            content = content,
+            enabled = enabled,
+            source = source,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+            kind = kind,
+            pinned = pinned,
+            title = title,
+            conflictOf = conflictOf,
+        )
+
+    private fun NativeUserProfileEntry.toProfileEntity() =
+        uk.jnna.chat.data.local.UserProfileEntity(
+            key = key,
+            content = content,
+            updatedAt = updatedAt,
+            altContent = altContent,
+            altUpdatedAt = altUpdatedAt,
+        )
 
     private suspend fun stageConversationGraph(
         archive: NativeBackupArchive,
@@ -404,6 +487,8 @@ class DataImporter(
     suspend fun import(
         uri: Uri,
         decisions: Map<DataExporter.ExportCategory, DataImporter.ImportStrategy>,
+        /** 记忆导入方式：true = 追加（冲突保留两版并询问），false = 按身份覆盖。默认追加，绝不静默覆盖画像。 */
+        memoryAppend: Boolean = true,
         onProgress: (Float) -> Unit = {}
     ): ImportResult {
         return withContext(Dispatchers.IO) {
@@ -541,7 +626,7 @@ class DataImporter(
                         // Memories are restored after the conversations exist: a row whose window
                         // is not in this database has nothing to attach to and is skipped.
                         try {
-                            memoriesImported = importMemories(opened, checkNotNull(convDecision))
+                            memoriesImported = importMemories(opened, memoryAppend)
                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                             throw cancelled
                         } catch (error: Exception) {
@@ -557,6 +642,18 @@ class DataImporter(
                         staged.close()
                     }
                     step()
+                }
+                // A memory-only selection (no conversation graph staged) still restores the layer:
+                // global rows and profile fields need no conversation, and conversation rows are
+                // checked against the windows that already exist on this device.
+                if (staged == null && opened.has(NativeBackupFormat.MEMORIES_ENTRY)) {
+                    try {
+                        memoriesImported = importMemories(opened, memoryAppend)
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        errors += "Memories: ${error.localizedMessage ?: "Unknown error"}"
+                    }
                 }
                 if (settingsDecision != null && settingsDecision != ImportStrategy.SKIP) {
                     var restoredFont: RestoredCustomFont? = null

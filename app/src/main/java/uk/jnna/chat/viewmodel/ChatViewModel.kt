@@ -119,6 +119,10 @@ class ChatViewModel(
         database.memoryDao().clearAll()
     }
 
+    // Global layer (commands in ChatViewModelGlobalMemory.kt): profile fields + shared events.
+    val userProfile: kotlinx.coroutines.flow.Flow<List<uk.jnna.chat.data.local.UserProfileEntity>> = database.userProfileDao().observeAll()
+    internal val memoryDatabase: uk.jnna.chat.data.local.ChatDatabase get() = database
+
     /**
      * Conversation/message persistence behind the repository layer. CRUD, cascade-delete,
      * branch-selection and stuck-message logic live in [ConversationRepository]; managers
@@ -489,12 +493,12 @@ class ChatViewModel(
     /** Group fan-out (§3/§9.3): routing, per-member admissions and the serial tail. */
     private val groupTurns: ChatGroupTurnCoordinator by lazy {
         ChatGroupTurnCoordinator(
-            groupDao = { database.groupDao() },
-            factDao = { database.groupFactCardDao() },
+            groupDao = { database.groupDao() }, factDao = { database.groupFactCardDao() },
             providers = providerRegistry,
             settings = settings,
             turnLauncher = { generationController.groupTurnLauncher },
             toChatMessage = { it.toUiChatMessage(appContext) },
+            memoryDao = { database.memoryDao() }, profileDao = { database.userProfileDao() }, chatDao = { database.chatDao() },
         )
     }
     internal val conversationComposerSubmission by lazy {

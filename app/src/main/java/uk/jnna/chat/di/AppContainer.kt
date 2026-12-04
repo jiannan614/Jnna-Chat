@@ -146,6 +146,7 @@ class AppContainer(
             executionCoordinator = conversationExecutionCoordinator,
             scope = appScope,
             memoryDao = database.memoryDao(),
+            userProfileDao = database.userProfileDao(),
         )
     }
 

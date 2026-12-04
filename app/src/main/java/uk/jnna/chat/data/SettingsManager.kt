@@ -235,7 +235,7 @@ class SettingsManager(private val context: Context) {
     val glassEffectsEnabled: Flow<Boolean> = context.dataStore.data.map { it[GLASS_EFFECTS_ENABLED] ?: false }
     val dynamicBackdrop: Flow<Boolean> = context.dataStore.data.map { it[DYNAMIC_BACKDROP] ?: false }
     val memoryEnabled: Flow<Boolean> = context.dataStore.data.map { it[MEMORY_ENABLED] ?: false }
-    val memoryAutoWrite: Flow<Boolean> = context.dataStore.data.map { it[MEMORY_AUTO_WRITE] ?: true }
+    val memoryAutoWrite: Flow<Boolean> = context.dataStore.data.map { it[MEMORY_AUTO_WRITE] ?: true }; val memoryGlobalWrite: Flow<Boolean> = context.dataStore.data.map { it[MEMORY_GLOBAL_WRITE] ?: false }
     /** The two materials are peers: a stored name, not a boolean. Falls back to the old flag. */
     val glassStyle: Flow<String> = context.dataStore.data.map { prefs ->
         prefs[GLASS_STYLE] ?: if (prefs[LIQUID_GLASS_ENABLED] == false) GLASS_STYLE_ACRYLIC else GLASS_STYLE_LIQUID
@@ -745,7 +745,7 @@ class SettingsManager(private val context: Context) {
 
     suspend fun saveMemoryEnabled(value: Boolean) = context.dataStore.edit { it[MEMORY_ENABLED] = value }
 
-    suspend fun saveMemoryAutoWrite(value: Boolean) = context.dataStore.edit { it[MEMORY_AUTO_WRITE] = value }
+    suspend fun saveMemoryAutoWrite(value: Boolean) = context.dataStore.edit { it[MEMORY_AUTO_WRITE] = value }; suspend fun saveMemoryGlobalWrite(value: Boolean) = context.dataStore.edit { it[MEMORY_GLOBAL_WRITE] = value }
     suspend fun saveUserMessageDivider(value: Boolean) = context.dataStore.edit { it[USER_MESSAGE_DIVIDER] = value }
     suspend fun saveDynamicBackdrop(value: Boolean) = context.dataStore.edit { it[DYNAMIC_BACKDROP] = value }
     suspend fun saveGlassStyle(value: String) = context.dataStore.edit { it[GLASS_STYLE] = value }

@@ -63,6 +63,7 @@ class GenerationRequestBuilder(
     private val providerRegistry: ProviderRegistry,
     private val appContext: Context,
     private val memoryDao: uk.jnna.chat.data.local.MemoryDao? = null,
+    private val userProfileDao: uk.jnna.chat.data.local.UserProfileDao? = null,
 ) {
     data class ProviderKey(val providerName: String, val apiKey: String)
 
@@ -604,10 +605,20 @@ class GenerationRequestBuilder(
         val rows = runCatching {
             dao.enabledByScope(uk.jnna.chat.data.local.MemoryScope.of(conversationId))
         }.getOrNull() ?: return null
+        // The global layer is best-effort just like the conversation one: a read failure degrades
+        // to "no global memory this turn", never to a failed send.
+        val globalRows = runCatching {
+            dao.enabledByScope(uk.jnna.chat.data.local.MemoryScope.USER)
+        }.getOrNull().orEmpty()
+        val profile = runCatching {
+            userProfileDao?.allRows()
+        }.getOrNull().orEmpty()
         return MemoryPromptSection.build(
             conversationId = conversationId,
             rows = rows,
             autoWrite = settings.memoryAutoWrite.value,
+            profile = profile,
+            globalRows = globalRows,
         )
     }
 

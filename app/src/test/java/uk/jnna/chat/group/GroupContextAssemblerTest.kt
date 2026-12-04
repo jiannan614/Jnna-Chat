@@ -146,8 +146,8 @@ class GroupContextAssemblerTest {
         assertTrue(roleAt in 0 until rulesAt)
         assertTrue(rulesAt < factsAt)
         assertTrue(factsAt < memoryAt)
-        // Fact cards keep the conclusion and its kind, oldest first.
-        assertTrue(text.indexOf("- [已定] 采用 A 方案") < text.indexOf("- [进度] 接口已联调"))
+        // Fact cards keep the conclusion and its kind, oldest first (去污染 §3.3 format).
+        assertTrue(text.indexOf("【群事实·已定】采用 A 方案") < text.indexOf("【群事实·进度】接口已联调"))
     }
 
     @Test

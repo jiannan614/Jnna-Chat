@@ -8,9 +8,26 @@ import kotlinx.serialization.json.jsonPrimitive
 
 /** One memory operation the model wrote into its reply. */
 internal sealed interface MemoryOp {
-    data class Save(val content: String) : MemoryOp
-    data class Update(val refId: Int, val content: String) : MemoryOp
-    data class Delete(val refId: Int) : MemoryOp
+    /** Upsert one whitelisted profile field; the key set is closed (validated by the executor). */
+    data class Set(val key: String, val content: String) : MemoryOp
+
+    /**
+     * Append one memory. [global] targets the shared `user:local` bucket, otherwise the current
+     * conversation. [kind] is the global-layer classification; null keeps the executor's default.
+     */
+    data class Save(
+        val content: String,
+        val global: Boolean = false,
+        val kind: String? = null,
+    ) : MemoryOp
+
+    /**
+     * [ref] is the编号 the model saw: `"g1"`-style for global events, plain digits for conversation
+     * memories. Which map it resolves against decides the scope — never the model's own claim.
+     */
+    data class Update(val ref: String, val content: String) : MemoryOp
+
+    data class Delete(val ref: String) : MemoryOp
 }
 
 /** Clean prose plus whatever operations the reply carried. */
@@ -99,20 +116,48 @@ internal object MemoryMarkup {
     private fun parseOp(obj: JsonObject): MemoryOp? = when (
         obj["op"]?.jsonPrimitive?.content?.trim()?.lowercase()
     ) {
-        "save" -> obj["content"]?.jsonPrimitive?.content?.trim()
-            ?.takeIf(String::isNotEmpty)
-            ?.let(MemoryOp::Save)
-
-        "update" -> {
-            val id = obj["id"]?.jsonPrimitive?.intOrNull()
+        "set" -> {
+            val key = obj["key"]?.jsonPrimitive?.content?.trim()
             val content = obj["content"]?.jsonPrimitive?.content?.trim()
-            if (id == null || content.isNullOrEmpty()) null else MemoryOp.Update(id, content)
+            if (key.isNullOrEmpty() || content.isNullOrEmpty()) null else MemoryOp.Set(key, content)
         }
 
-        "delete" -> obj["id"]?.jsonPrimitive?.intOrNull()?.let(MemoryOp::Delete)
+        "save" -> obj["content"]?.jsonPrimitive?.content?.trim()
+            ?.takeIf(String::isNotEmpty)
+            ?.let { content ->
+                MemoryOp.Save(
+                    content = content,
+                    global = obj["scope"]?.jsonPrimitive?.content?.trim()?.lowercase() == "user",
+                    kind = obj["kind"]?.jsonPrimitive?.content?.trim()?.lowercase()
+                        ?.takeIf(String::isNotEmpty),
+                )
+            }
+
+        "update" -> {
+            val ref = parseRef(obj)
+            val content = obj["content"]?.jsonPrimitive?.content?.trim()
+            if (ref == null || content.isNullOrEmpty()) null else MemoryOp.Update(ref, content)
+        }
+
+        "delete" -> parseRef(obj)?.let(MemoryOp::Delete)
 
         else -> null
     }
+
+    /**
+     * `ref` is the current protocol (`"g2"` / `"2"`); the legacy integer `id` field is still
+     * accepted so an older model habit (or a replayed transcript) keeps working. Anything that is
+     * neither shape is malformed and dropped per-op.
+     */
+    private fun parseRef(obj: JsonObject): String? {
+        val ref = obj["ref"]?.jsonPrimitive?.content?.trim()
+        if (!ref.isNullOrEmpty()) {
+            return ref.takeIf { REF_SHAPE.matches(it) }
+        }
+        return obj["id"]?.jsonPrimitive?.intOrNull()?.toString()
+    }
+
+    private val REF_SHAPE = Regex("^[gG]?\\d+$")
 }
 
 private fun kotlinx.serialization.json.JsonPrimitive.intOrNull(): Int? =

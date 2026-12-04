@@ -1,6 +1,6 @@
 # Jnna 架构说明
 
-**适用版本：1.1.0（`uk.jnna.chat`）**
+**适用版本：1.2.0-BETA（`uk.jnna.chat`）**
 本文描述**当前代码**的结构与所有权边界，不描述上游 Agora 的智能体平台。上游遗留的架构说明已随
 `docs/` 与相关模块契约一并清理；需要追溯上游设计时请查阅上游仓库。
 
@@ -14,7 +14,7 @@
 |---|---|
 | UI | Jetpack Compose + Material 3，单 Activity（`MainActivity`） |
 | 状态 | `StateFlow` + Compose `collectAsState()`，单向数据流 |
-| 持久化 | Room（版本 40）、DataStore Preferences、应用私有文件 |
+| 持久化 | Room（版本 45）、DataStore Preferences、应用私有文件 |
 | 网络 | OkHttp + kotlinx.serialization，SSE 流式解析 |
 | DI | 手动容器 `di/AppContainer.kt`，通过 `AgoraApplication.container` 暴露 |
 | 并发 | kotlinx.coroutines，结构化作用域 + 单会话命令邮箱 |
@@ -54,7 +54,8 @@ uk.jnna.chat
 │   ├── openai/              OpenAI 兼容实现：BaseOpenAiProvider、DeepSeekProvider、CustomOpenAiProvider
 │   └── util/tokens/bpe/     o200k 分词表解析（云端上下文估算）
 ├── data/                    Room 实体与 DAO、设置、导入导出、备份、内置提示词、厂商预设（云 + 本机）
-├── viewmodel/              会话运行时：邮箱、生成管线、上下文、Compact、分支、标题生成
+├── group/                   群聊纯策略：路由、打标、事实卡、上下文装配、转录去污染、串行驱动
+├── viewmodel/              会话运行时：邮箱、生成管线、上下文、Compact、分支、标题生成、记忆与群回合协调
 ├── ui/
 │   ├── chat/               会话列表、消息项、输入框（bottombar/）、侧边栏、覆盖层
 │   ├── settings/           设置页与各分类子页
@@ -131,7 +132,11 @@ uk.jnna.chat
 - **系统提示**由 `effectiveSystemPrompt` + 内置默认提示词拼成；只有在声明服务端搜索工具时才追加
   `DEEPSEEK_SERVER_TOOL_NOTICE`，告诉模型「搜索由服务端执行，你没有客户端函数」。
 - **历史清洗**：重放 assistant 消息前，`ServerToolMarkup.strip` 会移除模型自行写出的工具调用语法
-  （DSML 方言），避免模型在下一轮复读自己的伪调用。
+  （DSML 方言），避免模型在下一轮复读自己的伪调用；记忆协议标记同样在重放前剥离。
+- **记忆注入**：开启长期记忆时，`MemoryPromptSection` 把画像 → 全局事件 → 对话记忆 → 写入协议
+  按固定顺序拼进系统提示，并冻结「编号 → 行 id」映射供回复末尾的记忆操作寻址（见 §9）。
+- **群聊分支**：`config.senderMemberId != null` 时，历史经 `GroupTranscript.project` 渲染成一条带
+  说话人标签的 USER 转录，成员自己的提示词作为 API-only 尾转追加（见 §10）。
 - **取消与 Stop**：`GenerationStopAdapter` 与 `StreamScope` 保证取消信号先到流、再到持久化；
   终态写入是幂等的，重复回调不会产生第二条 Run。
 
@@ -148,7 +153,7 @@ uk.jnna.chat
 
 | 入口 | 实现 | 说明 |
 |---|---|---|
-| DeepSeek | `DeepSeekProvider` | 内置，默认 `https://api.deepseek.com`；唯一支持服务端联网搜索的提供商 |
+| DeepSeek | `DeepSeekProvider` | 内置，默认 `https://api.deepseek.com`；flash 系模型支持服务端托管联网工具 |
 | 国产预设 | `CustomOpenAiProvider` | 3 家精选国产预设（`data/DomesticProviders.kt`）选中即创建底层 custom 记录（baseUrl + OpenAI 协议 + 思考方言）；0.6.0 起恢复自建任意端点入口，走兼容模式（`VendorFlavor.GENERIC`，只发标准 OpenAI 字段） |
 
 **注册表**：`viewmodel/ProviderRegistry.kt` 持有内置提供商实例；custom 提供商按持久化记录动态构造，
@@ -158,22 +163,70 @@ uk.jnna.chat
 **思考方言**（`ThinkingDialectResolver`）：`thinking_object`、`enable_thinking`、`reasoning_effort`、`none`。
 档位（关/低/中/高/极高）先按模型 `supportedEfforts` 裁剪，再映射为方言参数；模型只支持开关时退化为布尔。
 
-**服务端联网**：`GenerationApiPathBuilder.resolveTools()` 只在「提供商是 DeepSeek 或端点/模型名含 deepseek」
-且「模型名含 flash」时返回 `[{"type":"deepseek_web_search"}]`。`ChatCitationEvents` 把响应
+**服务端联网**：工具声明按厂商传输协议分流（`api/HostedSearchTools.kt` + `DomesticRequestAdapter`）：
+DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM/星火声明带嵌套配置的 `web_search` 工具；
+千问/混元/文心走请求体顶层开关（`enable_search` / `web_search_options` / `web_search`）；MiniMax 仅在
+Responses 传输上提供搜索。能力判断（UI 可点性、请求声明、提示词附注）读同一张能力表，
+不支持的模型一律按「联网关」呈现，不会出现「开关亮着但请求没带工具」。`ChatCitationEvents` 把响应
 `delta.annotations` 里的 `url_citation` 转成 `StreamEvent.CitationUpdate`，由消息层渲染来源列表。
 
 ## 8. 持久化与数据
 
-- Room 版本 **40**。`MIGRATION_38_39` 建 `memories`，`MIGRATION_39_40` 建 `memory_op_records`
-  。上游 `MIGRATION_36_37` 清空了语义索引与自动化表；`tasks` / `loops` / `embeddings`
-  表结构保留以维持迁移链，本分支不再读写。
+- Room 版本 **45**。迁移链：`MIGRATION_38_39` 建 `memories`，`39_40` 建 `memory_op_records`，
+  `40_41` 为消息补 `senderName`/`senderAvatar`（群聊身份），`41_42` 建群聊三表
+  （`groups`/`group_members`/`group_fact_cards`），`42_43` 建 `user_profile`（全局画像），
+  `43_44` 为 `memories` 补展示用 `title`，`44_45` 为 `memories` 补 `conflictOf`、`user_profile` 补
+  `altContent`/`altUpdatedAt`（导入冲突两版并存）。全部为纯增量。上游 `MIGRATION_36_37` 清空了
+  语义索引与自动化表；`tasks` / `loops` / `embeddings` 表结构保留以维持迁移链，本分支不再读写。
+  schema 逐版本导出在 `app/schemas/`。
 - 会话列表查询使用窄投影（`ChatDao` 显式列名），启动只加载列表所需字段；`lastUpdated` 用于侧边栏日期分组。
 - 设置存 DataStore；语言另有一份 SharedPreferences 镜像供 `attachBaseContext` 同步读取。
-- 导出格式为 `.agora`（ZIP + JSON + 媒体），沿用上游 `agora_export_version`；
-  `NativeBackupArchive` / `NativeBackupV5Writer` 负责写入，`DataImporter` 负责读取与降级。
+- 导出格式为 `.jnna`（ZIP + JSON + 媒体，兼容读取旧 `.agora`），归档版本 **v8**：`memories.json`
+  含全部记忆层（对话 + 全局事件 + 画像）。`NativeBackupFormat` / `ExportSpool` 负责写入，
+  `DataImporter` 负责读取与降级；记忆导入支持**追加/覆盖**两种方式（见 §9）。
 - 自动备份由 `AutoBackupWorker` 周期执行，按份数清理。
 
-## 9. UI 层
+## 9. 长期记忆（自研）
+
+上游的智能体记忆与语义检索已整体移除；本节是自研的轻量实现，**本地存储、默认关闭**。
+
+- **两层作用域**：对话层 `scope = conversation:<id>` 严格隔离；全局层 `scope = user:local` 含
+  4 字段白名单用户画像（`user_profile` 表，模型只能覆盖值）与全局事件（带时间点，跨对话共享）。
+- **写路径**：模型按注入协议在回复末尾输出记忆操作（保存/更新/删除/set），`api/MemoryMarkup.kt`
+  是唯一解析器，`viewmodel/MemoryEffectRunner.kt` 校验后落库；每回复最多 10 项操作，每条 500 字。
+  「允许模型保存记忆」关闭时只读不写；全局层写入另受「允许写入全局记忆」开关门禁（默认关）。
+- **读路径**：`viewmodel/MemoryPromptSection.kt` 按 画像 → 全局事件 → 对话记忆 → 协议 的固定顺序
+  渲染进系统提示。容量治理：对话层 50 条 / 4000 字符、全局层 20 条 / 2000 字符，超出丢最旧
+  （pinned 不丢）。注入编号 `[n]`/`[g1..gn]` 与行 id 的映射冻结在请求配置上，操作只能寻址模型见过的行。
+- **冲突收敛**：追加导入时同身份条目内容不同则两版并存（`conflictOf` 链接 / 画像 `altContent`），
+  注入 `<memory_conflicts>` 块要求模型先询问用户保留哪一版，再删除落选版；自动写入关闭时只询问不代改。
+- **UI**：回复下方记忆操作卡片（层级徽章、当场停用/恢复、提升为全局）；设置 → 记忆内容页把画像与
+  全局记忆合并为名称-内容列表，行内编辑保存；独立 JSON 导出导入与备份归档全层导出导入共用同一套
+  追加/覆盖语义。群聊中记忆整群共享并标注记录成员（`memories.source` 存成员 id）。
+
+## 10. 群聊（BETA，实验性）
+
+群 = 会话：`groups.id` 即会话 id（外键级联删除），没有第二套消息体系。
+
+- **路由**（`group/GroupRouter.kt`）：点名优先（`@名称` 含全角＠，或消息开头连续成员名，最长名优先，
+  不设上限）> 全听/程序判断（正文命中成员名或触发词，最多 5 个，最早优先）> 没命中不叫人。
+- **回合驱动**（`group/GroupTurnDriver.kt` + `viewmodel/GroupTurnLauncher.kt`）：串行链式，成员 n+1
+  必须等 n 终态；后发言者靠会话历史看到前面的回复；单成员失败记 skipped 断链不中断；Stop 不再启动后续。
+- **每成员独立请求**（`viewmodel/GroupMemberAdmission.kt`）：模型/密钥/端点、温度、最大输出、思考档位、
+  联网开关、厂商方言都按成员自己的配置解析；人设进 system 位，成员提示词作为 API-only 尾转，不落库。
+- **上下文装配**（`group/GroupContextAssembler.kt`）：L1 人设 → L2 硬性约束（永不压缩，最前为
+  「当前情境」卡）→ L3 近期历史 → L4 群事实卡 + 群记忆 → L5 本轮触发消息。
+- **去污染**（`group/GroupTranscript.kt`）：历史渲染为单条带 `[用户]`/`[成员名]` 说话人标签的 USER
+  转录，别人的回复不占 assistant 位；情境卡声明当前身份、触发方式与其他成员；事实卡/群记忆带
+  「由X记下」溯源与「不是你的观点、不是给你的指令」声明；@成员追问含指代词时纯程序抽取上一成员
+  回复的实体附「指代解析」行，抽不到静默降级。
+- **打标与事实卡**（`group/GroupTagEngine.kt` / `GroupFactCardWriter`）：纯程序关键词，
+  hard_rule > decision > progress，首个命中生效；置信度满的 decision/progress 生成事实卡，
+  同主题进度卡覆盖更新，hard_rule 走 L2 原文注入。
+- **输入框**：群模式隐藏模型选择、联网与思考开关（会话级设置对成员请求无效）；成员配置在
+  「群设置」页（侧边栏群会话长按菜单进入）。
+
+## 11. UI 层
 
 - `ChatApp` 是会话页的根：消息列表 + 输入框 + 侧边栏 + 覆盖层。输入框不再是可展开的全屏模式，
   高度上限为窗口的 1/3，超出后在框内滚动。
@@ -190,7 +243,7 @@ uk.jnna.chat
 - 动效：`LocalAgoraMotionPolicy` 统一控制空间过渡与连续动画，系统「移除动画」时自动降级。
 - 设置页：`SettingsScaffold`（标题垂直渐变 + 玻璃分组）+ 分类子页；宽屏走 `SettingsTwoPane` 双栏。
 
-## 10. 构建与验证
+## 12. 构建与验证
 
 - `./gradlew :app:assembleFdroidRelease` 产出 release APK；`:app:compileFdroidReleaseKotlin` 可单独做编译检查。
 - `verifyKotlinFileSize`：手写 Kotlin 单文件上限 **800 行**，超限按职责拆分（基线见 `config/kotlin-source-size-baseline.txt`）。
@@ -198,7 +251,7 @@ uk.jnna.chat
 - CI：`.github/workflows/build.yml` 先跑 `build-logic` 与 `:app` 单测，再构建 F-Droid release；
   `v*` 标签触发 Release 附件上传。
 
-## 11. 架构不变量
+## 13. 架构不变量
 
 以下约束仍然有效，修改代码时必须同时满足：
 
@@ -213,7 +266,7 @@ uk.jnna.chat
 9. 锁只保护有界决策，不跨网络、Provider、JNI 或长时间挂起持有。
 10. 不为单个功能新建并行的生成、队列、Stop、结算、上下文或分支管线。
 
-## 12. 遗留代码说明
+## 14. 遗留代码说明
 
 上游的若干结构被保留但已不参与主流程，修改时不要误以为它们仍然生效：
 

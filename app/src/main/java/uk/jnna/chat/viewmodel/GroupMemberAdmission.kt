@@ -1,6 +1,8 @@
 package uk.jnna.chat.viewmodel
 
 import uk.jnna.chat.api.LlmProvider
+import uk.jnna.chat.data.ThinkingDialect
+import uk.jnna.chat.data.VendorFlavor
 import uk.jnna.chat.data.local.GroupMemberEntity
 import uk.jnna.chat.group.GroupContextAssembler
 import uk.jnna.chat.group.GroupFactCard
@@ -20,6 +22,15 @@ internal data class GroupMemberEndpoint(
     val apiModelId: String,
     val apiKey: String,
     val baseUrl: String?,
+    /**
+     * The member provider's own pinned dialects, resolved by the caller exactly like
+     * `GenerationRequestBuilder` does for a 1:1 request. They must NOT be inherited from the
+     * conversation snapshot: an explicit flavor wins over URL/model inference, so a conversation
+     * pinned to one vendor would otherwise silence (or mis-wire) another vendor member's web
+     * search and thinking fields.
+     */
+    val vendorFlavor: VendorFlavor = VendorFlavor.AUTO,
+    val thinkingDialect: ThinkingDialect = ThinkingDialect.AUTO,
 )
 
 /**
@@ -50,10 +61,11 @@ internal data class GroupMemberAdmission(
  *  - web search → the member's own switch;
  *  - one extra USER turn → the member's user prompt (D8).
  *
- * The group memory section is deliberately **not** rendered here: the existing memory pipeline
- * (`MemoryPromptSection`) already injects it into whatever system prompt the request carries, and
- * rendering it twice would duplicate the `[n]` numbering. [GroupContextAssembler] still accepts it
- * because the assembler is also the grammar for a caller that has no memory pipeline.
+ * The group memory section is rendered by the coordinator through [MemoryPromptSection] in group
+ * mode (去污染 §3.3: recorder clauses + ownership/provenance notices) and handed in as [memory];
+ * this function appends it to the assembled system text and freezes its ref maps on the config.
+ * [GroupContextAssembler] still accepts a raw `groupMemory` string because the assembler is also
+ * the grammar for a caller that has no memory pipeline.
  *
  * Returns null when the member's provider is no longer registered — a deleted provider must not
  * crash the turn; the caller logs and skips that member.
@@ -76,6 +88,12 @@ internal fun groupMemberAdmission(
      * turn fixes the shape without adding a visible message to the transcript.
      */
     trailingUserPrompt: String? = null,
+    /** 去污染 §3.2: the situation card for L2's front, built by the coordinator. */
+    situationCard: String? = null,
+    /** Group-mode memory injection; null keeps the legacy no-memory-pipeline behavior. */
+    memory: MemoryInjection? = null,
+    /** 去污染 §3.3: facts-only provenance notice (the memory section renders its own otherwise). */
+    factProvenanceNotice: Boolean = false,
 ): GroupMemberAdmission? {
     if (endpoint.providerName !in base.providerInstances) return null
     val trailing = trailingUserPrompt?.trim()?.takeIf { it.isNotEmpty() }
@@ -86,13 +104,19 @@ internal fun groupMemberAdmission(
         hardRules = hardRules,
         facts = facts,
         groupMemory = null,
+        situationCard = situationCard,
+        factProvenanceNotice = factProvenanceNotice,
     )
     val memberConfig = base.config.copy(
         providerName = endpoint.providerName,
         modelId = endpoint.apiModelId,
         apiKey = endpoint.apiKey,
         baseUrl = endpoint.baseUrl,
-        effectiveSystemPrompt = context.systemText.takeIf { it.isNotBlank() },
+        effectiveSystemPrompt = MemoryPromptSection.applyTo(context.systemText, memory)
+            ?.takeIf { it.isNotBlank() },
+        // The group injection replaces the conversation snapshot's own: its numbering and ref
+        // maps are the ones this member actually saw (group-mode provenance included).
+        memoryInjection = memory ?: base.config.memoryInjection,
         initialUserPrompt = context.userPromptMessage?.text ?: trailing,
         temperature = member.temperature,
         maxTokens = member.maxOutput,
@@ -100,6 +124,10 @@ internal fun groupMemberAdmission(
         thinkingEnabled = !member.thinkingLevel.equals("off", ignoreCase = true),
         thinkingLevel = member.thinkingLevel,
         deepseekWebSearchEnabled = member.webSearch,
+        // The wire dialects follow the member's own endpoint, never the conversation's model:
+        // search tool declaration and thinking fields are both flavor-keyed downstream.
+        vendorFlavor = endpoint.vendorFlavor,
+        thinkingDialect = endpoint.thinkingDialect,
         // §4: group memory records which role saved the fact.
         senderMemberId = member.id,
         // Groups build the prompt from the member's role prompt, so the conversation's

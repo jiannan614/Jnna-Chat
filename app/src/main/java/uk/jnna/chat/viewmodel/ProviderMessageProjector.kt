@@ -118,6 +118,8 @@ internal fun projectProviderMessages(
             runSequence = entity.runSequence,
             consumedAtPass = entity.consumedAtPass,
             source = MessageSource.decode(entity.sourceJson),
+            // 群聊去污染 §3.1: the transcript labels each member reply with its persisted speaker.
+            senderName = entity.senderName,
         )
     }
 }

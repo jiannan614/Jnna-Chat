@@ -18,6 +18,8 @@ private const val SNAPSHOT_MESSAGE = "M"
 private const val SNAPSHOT_TASK = "T"
 private const val SNAPSHOT_LOOP = "L"
 private const val SNAPSHOT_MEMORY = "Y"
+private const val SNAPSHOT_GLOBAL_MEMORY = "G"
+private const val SNAPSHOT_PROFILE = "P"
 
 /** Byte range covering one or more newline-delimited spool records. */
 internal data class ExportSpoolSlice(val startOffset: Long, val endOffset: Long)
@@ -36,6 +38,8 @@ internal data class ExportSpoolConversation(
 internal class ExportSpoolIndex(
     val conversations: List<ExportSpoolConversation>,
     val taskSlices: List<ExportSpoolSlice>,
+    /** Global memories + profile fields (v8); null for spools written before the full layer. */
+    val globalSlice: ExportSpoolSlice? = null,
 ) {
     val watermarks: Map<String, Long>
         get() = conversations.associate { it.id to it.dataChangedAt }
@@ -75,6 +79,9 @@ internal class ExportSpoolWriter(file: File) : Closeable {
     private val taskRanges = mutableListOf<ExportSpoolSlice>()
     private var taskOpen = false
     private var taskStartOffset = 0L
+    private var globalOpen = false
+    private var globalStartOffset = 0L
+    private var globalRange: ExportSpoolSlice? = null
 
     fun writeConversation(id: String, dataChangedAt: Long, json: String) {
         closeCurrentConversation()
@@ -102,11 +109,26 @@ internal class ExportSpoolWriter(file: File) : Closeable {
         writeRecord(SNAPSHOT_TASK, json)
     }
 
+    /** Global event rows live outside any conversation slice, like tasks (§数据控制 v8). */
+    fun writeGlobalMemory(json: String) {
+        closeCurrentConversation()
+        openGlobalSection()
+        writeRecord(SNAPSHOT_GLOBAL_MEMORY, json)
+    }
+
+    /** Profile fields share the global section; one archive carries at most four. */
+    fun writeProfile(json: String) {
+        closeCurrentConversation()
+        openGlobalSection()
+        writeRecord(SNAPSHOT_PROFILE, json)
+    }
+
     /** Flushes pending bytes, closes the open slice boundaries, and returns the spool layout. */
     fun finish(): ExportSpoolIndex {
         closeCurrentConversation()
         closeCurrentTask()
-        return ExportSpoolIndex(conversations.toList(), taskRanges.toList())
+        closeGlobalSection()
+        return ExportSpoolIndex(conversations.toList(), taskRanges.toList(), globalRange)
     }
 
     override fun close() = writer.close()
@@ -139,6 +161,20 @@ internal class ExportSpoolWriter(file: File) : Closeable {
         writer.flush()
         taskRanges += ExportSpoolSlice(taskStartOffset, counter.written)
         taskOpen = false
+    }
+
+    private fun openGlobalSection() {
+        if (!globalOpen) {
+            globalOpen = true
+            globalStartOffset = counter.written
+        }
+    }
+
+    private fun closeGlobalSection() {
+        if (!globalOpen) return
+        writer.flush()
+        globalRange = ExportSpoolSlice(globalStartOffset, counter.written)
+        globalOpen = false
     }
 }
 

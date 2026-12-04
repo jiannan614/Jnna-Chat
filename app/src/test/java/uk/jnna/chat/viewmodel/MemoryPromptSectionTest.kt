@@ -120,4 +120,89 @@ class MemoryPromptSectionTest {
         assertEquals("只有用户提示", MemoryPromptSection.applyTo("只有用户提示", MemoryInjection.DISABLED))
         assertNull(MemoryPromptSection.applyTo(null, MemoryInjection.DISABLED))
     }
+
+    // ── Global layer: profile block, key events, g-numbering ──────────────────────────
+
+    private fun profileField(key: String, content: String) =
+        uk.jnna.chat.data.local.UserProfileEntity(key = key, content = content, updatedAt = 1)
+
+    private fun event(id: String, content: String, createdAt: Long, pinned: Boolean = false) =
+        MemoryEntity(
+            id = id,
+            scope = MemoryScope.USER,
+            content = content,
+            createdAt = createdAt,
+            updatedAt = createdAt,
+            kind = MemoryEntity.KIND_EVENT,
+            pinned = pinned,
+        )
+
+    @Test
+    fun `the profile renders in whitelist order with the hard instruction verbatim`() {
+        val injection = MemoryPromptSection.build(
+            conversationId = "c1",
+            rows = emptyList(),
+            autoWrite = false,
+            profile = listOf(
+                profileField("tech_stack", "Python, Kotlin"),
+                profileField("identity", "后端工程师"),
+            ),
+        )
+
+        val section = requireNotNull(injection.section)
+        assertTrue(section.contains("<user_profile>"))
+        assertTrue(section.contains(MemoryPromptSection.HARD_INSTRUCTION))
+        assertTrue(section.indexOf("- identity:") < section.indexOf("- tech_stack:"))
+        // Empty whitelist fields are skipped entirely.
+        assertFalse(section.contains("- preferences:"))
+        assertFalse(section.contains("- ongoing:"))
+    }
+
+    @Test
+    fun `global events get g-numbering frozen into their own map`() {
+        val injection = MemoryPromptSection.build(
+            conversationId = "c1",
+            rows = listOf(row("a", "对话事实", 10)),
+            autoWrite = false,
+            globalRows = listOf(event("e2", "后发生", 20), event("e1", "先发生", 10)),
+        )
+
+        assertEquals(mapOf(1 to "e1", 2 to "e2"), injection.gRefToRowId)
+        assertEquals(mapOf(1 to "a"), injection.refToRowId)
+        val section = requireNotNull(injection.section)
+        assertTrue(section.contains("[g1] 先发生"))
+        assertTrue(section.contains("[g2] 后发生"))
+        // Injection order: profile/events before the conversation block.
+        assertTrue(section.indexOf("<key_events>") < section.indexOf("<user_memory>"))
+    }
+
+    @Test
+    fun `the global cap drops the oldest but never a pinned event`() {
+        val rows = (1..25).map { index ->
+            event("e-$index", "事件$index", index.toLong(), pinned = index == 1)
+        }
+
+        val injection = MemoryPromptSection.build("c1", emptyList(), autoWrite = false, globalRows = rows)
+
+        assertEquals(MemoryPromptSection.MAX_GLOBAL_ENTRIES, injection.gRefToRowId.size)
+        // The pinned oldest row survives; the drop starts from the oldest non-pinned one.
+        assertTrue(injection.gRefToRowId.containsValue("e-1"))
+        assertFalse(injection.gRefToRowId.containsValue("e-2"))
+        assertTrue(injection.gRefToRowId.containsValue("e-25"))
+    }
+
+    @Test
+    fun `the global character cap also protects pinned rows`() {
+        val wide = "x".repeat(900)
+        val rows = listOf(
+            event("pin", wide, 1, pinned = true),
+            event("e2", wide, 2),
+            event("e3", wide, 3),
+        )
+
+        val injection = MemoryPromptSection.build("c1", emptyList(), autoWrite = false, globalRows = rows)
+
+        assertTrue(injection.gRefToRowId.containsValue("pin"))
+        assertEquals(2, injection.gRefToRowId.size)
+    }
 }

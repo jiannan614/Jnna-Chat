@@ -63,12 +63,50 @@ class MemoryMarkupTest {
         assertEquals(
             listOf(
                 MemoryOp.Save("用户在开发 Jnna"),
-                MemoryOp.Update(1, "用户换了一家咖啡店"),
-                MemoryOp.Delete(2),
+                MemoryOp.Update("1", "用户换了一家咖啡店"),
+                MemoryOp.Delete("2"),
             ),
             extraction.ops,
         )
         assertEquals(0, extraction.dropped)
+    }
+
+    @Test
+    fun `the phase-two protocol parses set, scoped save, and string refs`() {
+        val raw = """
+            <memory_ops>{"ops":[
+              {"op":"set","key":"tech_stack","content":"Python, Kotlin, Vue"},
+              {"op":"save","scope":"user","kind":"event","content":"2026-12 决定改用 Vue"},
+              {"op":"save","scope":"conversation","content":"当前在调登录页"},
+              {"op":"update","ref":"g1","content":"改期到 2027-01"},
+              {"op":"delete","ref":"2"}
+            ]}</memory_ops>
+        """.trimIndent()
+
+        val extraction = MemoryMarkup.extractAndStrip(raw)
+
+        assertEquals(
+            listOf(
+                MemoryOp.Set("tech_stack", "Python, Kotlin, Vue"),
+                MemoryOp.Save("2026-12 决定改用 Vue", global = true, kind = "event"),
+                MemoryOp.Save("当前在调登录页"),
+                MemoryOp.Update("g1", "改期到 2027-01"),
+                MemoryOp.Delete("2"),
+            ),
+            extraction.ops,
+        )
+        assertEquals(0, extraction.dropped)
+    }
+
+    @Test
+    fun `a malformed ref shape is dropped per-op`() {
+        val raw = "<memory_ops>{\"ops\":[{\"op\":\"delete\",\"ref\":\"abc\"}," +
+            "{\"op\":\"update\",\"ref\":\"g\",\"content\":\"x\"},{\"op\":\"delete\",\"ref\":\"g2\"}]}</memory_ops>"
+
+        val extraction = MemoryMarkup.extractAndStrip(raw)
+
+        assertEquals(listOf(MemoryOp.Delete("g2")), extraction.ops)
+        assertEquals(2, extraction.dropped)
     }
 
     @Test
@@ -78,7 +116,7 @@ class MemoryMarkupTest {
 
         val extraction = MemoryMarkup.extractAndStrip(raw)
 
-        assertEquals(listOf(MemoryOp.Save("好的"), MemoryOp.Delete(3)), extraction.ops)
+        assertEquals(listOf(MemoryOp.Save("好的"), MemoryOp.Delete("3")), extraction.ops)
         assertEquals(2, extraction.dropped)
     }
 

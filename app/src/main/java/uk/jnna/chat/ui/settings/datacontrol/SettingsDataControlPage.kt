@@ -375,9 +375,9 @@ fun SettingsDataControlPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 showImportPreviewDialog = false
                 viewModel.importExport.clearImportState()
             },
-            onImport = { decisions ->
+            onImport = { decisions, memoryAppend ->
                 showImportPreviewDialog = false
-                importUri?.let { viewModel.importExport.importData(it, decisions) }
+                importUri?.let { viewModel.importExport.importData(it, decisions, memoryAppend) }
             }
         )
     }

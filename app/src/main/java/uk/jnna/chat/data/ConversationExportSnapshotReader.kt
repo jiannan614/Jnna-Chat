@@ -25,6 +25,12 @@ internal sealed interface SnapshotRecord {
 
     /** A memory row of one conversation; unlike messages it is never paged — 50 rows at most. */
     data class Memory(val entity: uk.jnna.chat.data.local.MemoryEntity) : SnapshotRecord
+
+    /** A global event row (`user:local`); belongs to no conversation (数据控制 v8). */
+    data class GlobalMemory(val entity: uk.jnna.chat.data.local.MemoryEntity) : SnapshotRecord
+
+    /** One user-profile field; at most four per archive (数据控制 v8). */
+    data class Profile(val entity: uk.jnna.chat.data.local.UserProfileEntity) : SnapshotRecord
 }
 
 /**
@@ -110,6 +116,16 @@ internal class ConversationExportSnapshotReader(
                     for (task in snapshotDao.getAllTasksList()) {
                         currentCoroutineContext().ensureActive()
                         onRecord(SnapshotRecord.Task(task))
+                    }
+                    // 数据控制 v8: the export carries the *whole* memory layer — global events
+                    // and the profile ride outside every conversation slice, after the tasks.
+                    memoryDao.allByScope(uk.jnna.chat.data.local.MemoryScope.USER).forEach { row ->
+                        currentCoroutineContext().ensureActive()
+                        onRecord(SnapshotRecord.GlobalMemory(row))
+                    }
+                    snapshotDatabase.userProfileDao().allRows().forEach { field ->
+                        currentCoroutineContext().ensureActive()
+                        onRecord(SnapshotRecord.Profile(field))
                     }
                 }
             }

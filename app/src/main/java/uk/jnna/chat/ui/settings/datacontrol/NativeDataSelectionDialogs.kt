@@ -102,12 +102,14 @@ internal fun ImportPreviewDialog(
     manifest: DataImporter.ImportManifest,
     preview: DataImporter.ImportPreview,
     onDismiss: () -> Unit,
-    onImport: (Map<DataExporter.ExportCategory, DataImporter.ImportStrategy>) -> Unit
+    onImport: (Map<DataExporter.ExportCategory, DataImporter.ImportStrategy>, Boolean) -> Unit
 ) {
     var convStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.MERGE) }
     var promptStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.MERGE) }
     var settingsStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.MERGE) }
     var keysStrategy by remember { mutableStateOf(DataImporter.ImportStrategy.SKIP) }
+    // 记忆默认追加：绝不静默覆盖现有画像；冲突保留两版，由模型在对话里询问用户取舍。
+    var memoryAppend by remember { mutableStateOf(true) }
 
     AgoraDialog(
         containerColor = Color.Transparent,
@@ -149,6 +151,32 @@ internal fun ImportPreviewDialog(
                             "${stringResource(R.string.export_category_system_prompts)} (${preview.systemPromptCount})",
                             promptStrategy, { promptStrategy = it })
                     }
+                    if (preview.memoryCount > 0) {
+                        Column {
+                            Text(
+                                "${stringResource(R.string.import_memory_mode)} (${preview.memoryCount})",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            PillTabSwitcher(
+                                tabs = listOf(
+                                    stringResource(R.string.import_memory_append),
+                                    stringResource(R.string.import_memory_overwrite),
+                                ),
+                                selectedIndex = if (memoryAppend) 0 else 1,
+                                onSelect = { memoryAppend = it == 0 },
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                stringResource(
+                                    if (memoryAppend) R.string.import_memory_append_hint
+                                    else R.string.import_memory_overwrite_hint
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     if (preview.settingsPresent) {
                         StrategyRow(
                             stringResource(R.string.export_category_settings),
@@ -185,7 +213,7 @@ internal fun ImportPreviewDialog(
                 if (preview.systemPromptCount > 0) decisions[DataExporter.ExportCategory.SYSTEM_PROMPTS] = promptStrategy
                 if (preview.settingsPresent) decisions[DataExporter.ExportCategory.SETTINGS] = settingsStrategy
                 if (preview.apiKeysPresent) decisions[DataExporter.ExportCategory.API_KEYS] = keysStrategy
-                onImport(decisions)
+                onImport(decisions, memoryAppend)
                 },
                 enabled = preview.isSupportedVersion,
             ) { Text(stringResource(R.string.import_button)) }

@@ -126,6 +126,20 @@ internal class GenerationApiPathBuilder(
                         text = MemoryMarkup.stripForDisplay(text)
                     }
                     if (text == message.text) message else message.copy(text = text)
+                }.let { replayed ->
+                    // 群聊去污染 §3.1: a member request reads the history as one labeled
+                    // transcript in a single USER turn — nobody else's reply occupies the
+                    // assistant slot, and the member's own userPrompt rides separately as the
+                    // API-only trailing turn appended by projectGenerationInputMessages.
+                    if (config.senderMemberId != null) {
+                        uk.jnna.chat.group.GroupTranscript.project(
+                            messages = replayed,
+                            tokenBudget = providerTokenBudget,
+                            prefixedModelId = config.modelId,
+                        )
+                    } else {
+                        replayed
+                    }
                 },
                 providerConfig = ProviderConfig(
                     apiKey = config.apiKey,

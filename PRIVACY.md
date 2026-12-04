@@ -1,7 +1,7 @@
 # 隐私说明
 
-**适用版本：Jnna 1.1.0（`uk.jnna.chat`）**
-**最后更新：2026-11-19**
+**适用版本：Jnna 1.2.0-BETA（`uk.jnna.chat`）**
+**最后更新：2026-12-04**
 
 Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**、不运营账号系统或分析后端：
 你的 API Key 与对话数据仅保存在本地设备，并直接发送至你选择的模型厂商；应用不会把你的对话发送给本项目，也没有任何自动上报通道。
@@ -16,6 +16,8 @@ Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**
 - 附件（图片、文件、相机拍摄）及其缩略图
 - 系统提示词、自定义提供商配置、模型参数
 - 设置项、界面偏好、聊天背景图、自定义字体
+- 长期记忆（可选，默认关闭）：对话记忆、全局事件与用户画像
+- 群聊（BETA）：成员配置、群事实卡与群记忆
 
 **API Key 与密钥类设置**使用 AES-256-GCM 信封加密，密钥由 Android Keystore 持有。若设备不支持或加解密失败，
 应用会退回明文保存以保证功能可用——此时数据保护依赖设备自身的存储加密与锁屏，请自行评估。
@@ -26,8 +28,8 @@ Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**
 
 | 场景 | 目的地 | 内容 |
 |---|---|---|
-| 发送消息 | 你选择的云提供商（默认 DeepSeek、国产预设厂商），或你自己添加的 OpenAI 兼容端点、Ollama 服务（本机或局域网） | 对话上下文、附件、系统提示词、模型参数 |
-| 开启联网搜索 | 同上（DeepSeek），搜索由**服务端**执行 | 由模型生成的搜索词；返回结果与引用一并回到对话 |
+| 发送消息 | 你选择的云提供商（默认 DeepSeek、国产预设厂商），或你自己添加的 OpenAI 兼容端点、Ollama 服务（本机或局域网） | 对话上下文、附件、系统提示词、模型参数；开启长期记忆时，注入的记忆内容随系统提示一并发送 |
+| 开启联网搜索 | 同上（支持服务端搜索的厂商），搜索由**服务端**执行 | 由模型生成的搜索词；返回结果与引用一并回到对话 |
 | 语音转写 | 你配置的转写端点 | 你选择的音频 |
 | 标题生成 | 你配置的提供商 | 首条消息内容 |
 
@@ -51,7 +53,8 @@ Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**
 
 ## 4. 备份与导出
 
-`.agora` 归档是一个 ZIP。若你在导出时勾选「包含密钥」，这些值在归档内是**明文**；请像对待密码一样保管导出的文件。
+`.jnna` 归档是一个 ZIP（兼容读取旧的 `.agora`），含会话、设置与**全部记忆层**。若你在导出时勾选「包含密钥」，
+这些值在归档内是**明文**；请像对待密码一样保管导出的文件。
 自动备份写入你选择的目录（通常是应用外部文件目录），保留份数由设置决定。
 
 导入 ChatGPT / Claude 的对话记录只读取你选择的文件，不联网校验。
@@ -82,12 +85,14 @@ Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**
 ## English summary
 
 Jnna is a BYOK client. The maintainers run no relay, no accounts and no analytics backend.
-Conversations, attachments, prompts, settings, models and backups stay in app-private storage;
-API keys use AES-256-GCM with an Android Keystore-held key (plaintext fallback if the keystore
-fails). Data leaves the device only through features you invoke, and only to the endpoints you
-configure: the selected model provider, the transcription endpoint, the title-generation provider,
-and model download URLs. DeepSeek web search is executed server-side by DeepSeek. There is no crash
-reporting, telemetry, rating submission, update check or ad SDK. Local diagnostics are stored on
-device, redacted, and leave only if you export them. `.agora` archives may contain plaintext keys
-if you opt in. Permissions: internet, foreground service, notifications, vibrate, wake lock,
-camera, and legacy external storage for exports on Android 9 and below.
+Conversations, attachments, prompts, settings, models, long-term memory (optional, off by default)
+and backups stay in app-private storage; API keys use AES-256-GCM with an Android Keystore-held key
+(plaintext fallback if the keystore fails). Data leaves the device only through features you invoke,
+and only to the endpoints you configure: the selected model provider, the transcription endpoint and
+the title-generation provider. When long-term memory is enabled, injected memory content travels with
+the system prompt to that provider. Web search is executed server-side by the supporting vendor.
+There is no crash reporting, telemetry, rating submission, update check or ad SDK. Local diagnostics
+are stored on device, redacted, and leave only if you export them. `.jnna` archives (reading old
+`.agora` too) contain all memory layers and may contain plaintext keys if you opt in. Permissions:
+internet, foreground service, notifications, vibrate, wake lock, camera, and legacy external storage
+for exports on Android 9 and below.

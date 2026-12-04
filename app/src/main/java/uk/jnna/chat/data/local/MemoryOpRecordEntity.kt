@@ -29,17 +29,24 @@ data class MemoryOpRecordEntity(
     @PrimaryKey val id: String,
     val messageId: String,
     val conversationId: String,
-    /** [OP_SAVE] / [OP_UPDATE] / [OP_DELETE]; refused operations produce no record. */
+    /** [OP_SAVE] / [OP_UPDATE] / [OP_DELETE] / [OP_SET]; refused operations produce no record. */
     val op: String,
-    /** Row id in `memories`; the delete and disable actions target it. */
+    /** Row id in `memories`, or the profile key for [OP_SET]; delete/disable target it. */
     val rowId: String,
     val content: String,
     val createdAt: Long,
+    /** Which layer this write landed in: conversation / profile / global_event. */
+    val layer: String = LAYER_CONVERSATION,
 ) {
     companion object {
         const val OP_SAVE = "save"
         const val OP_UPDATE = "update"
         const val OP_DELETE = "delete"
+        const val OP_SET = "set"
+
+        const val LAYER_CONVERSATION = "conversation"
+        const val LAYER_PROFILE = "profile"
+        const val LAYER_GLOBAL_EVENT = "global_event"
 
         /**
          * Stored verbatim when a deleted row's content could not be read back. Deliberately not a
@@ -66,4 +73,5 @@ data class MemoryOpRecordView(
     val content: String,
     val createdAt: Long,
     val enabled: Boolean,
+    val layer: String = MemoryOpRecordEntity.LAYER_CONVERSATION,
 )
