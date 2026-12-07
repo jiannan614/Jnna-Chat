@@ -1,175 +1,238 @@
+English | [简体中文](README.zh-CN.md)
+
 # Jnna
 
-**一个只接云端大模型的 BYOK 安卓聊天客户端，衍生自 [newo-ether/Agora](https://github.com/newo-ether/Agora)。**
+**A cloud-only, BYOK Android chat client, derived from [newo-ether/Agora](https://github.com/newo-ether/Agora).**
 
-- 包名 `uk.jnna.chat` · 版本 1.2.0-BETA · Android 8.0+（API 26）· 目标 API 36
-- 许可证 **GNU GPL-3.0**（[LICENSE](LICENSE)）· 修改声明见 [NOTICE.md](NOTICE.md)
+- `uk.jnna.chat` · 1.2.0-BETA · Android 8.0+ (API 26) · target API 36
+- Licensed **GNU GPL-3.0** ([LICENSE](LICENSE)) · modification notice in [NOTICE.md](NOTICE.md)
 
-> 本项目是 Agora 的独立衍生作品，**不是** Agora 官方版本，与上游项目及其作者无隶属关系，也未获其背书。上游名称、图标与截图不随代码许可证授权；本应用使用自有名称、图标、包名与签名密钥，可与上游版本并存安装。
+> This is an independent derivative of Agora. It is **not** an official Agora build and is not
+> affiliated with or endorsed by the upstream project or its author. Upstream's name, logo and
+> screenshots are not covered by the code licence. This app ships its own name, icon, application
+> id and signing key, and installs alongside upstream.
 
 ---
 
-## 这是什么
+## What this is
 
-上游 Agora 是一个 BYOK **智能体平台**：MCP、工具调用、定时任务、语义检索、内嵌 WebUI、远程设备控制、PRoot 沙箱。本分支把这一整套全部剥离，只保留并重做了一件事：
+Upstream Agora is a BYOK *agent platform*: MCP, tool calling, scheduled automation, a semantic
+index, an embedded WebUI, remote device control and a PRoot sandbox. This fork removes all of it
+and keeps one thing:
 
-> **一个私有、云端优先的聊天客户端。** 不设云端中转：所有对话都走你自己的云端 API Key，直连你选择的模型厂商，输出内容由云服务方审核监管；对话、附件、密钥只存在这台设备上。
+> **A private, cloud-first chat client.** No cloud relay: every conversation goes through your own
+> cloud API keys, sent directly to the vendor you choose, and model output is moderated by the cloud
+> providers; conversations, attachments and keys stay on the device.
 
-与上游相比的主要差异（完整清单见 [NOTICE.md](NOTICE.md)）：
+Key differences from upstream (full list in [NOTICE.md](NOTICE.md)):
 
-| | 上游 Agora | Jnna |
+| | Agora | Jnna |
 |---|---|---|
-| 定位 | 智能体平台 | 纯聊天客户端 |
-| 工具层 | 工具调用、MCP、多轮工具循环 | 无。请求不带任何客户端工具声明 |
-| 云提供商 | 8 家内置 | 内置列表：DeepSeek + 3 家精选国产预设（千问/豆包/混元）+ Ollama；其余厂商用自定义端点接入（兼容模式） |
-| 国产模型 | 无专门适配 | 3 家精选预设深度适配：思考挡位与联网开关按各厂商私有字段注入；其余走兼容模式 |
-| 本地推理 | — | 无。不含 llama.cpp / JNI / GGUF；0.6.0 起 Ollama 仅以 OpenAI 兼容端点接入（兼容模式），模型输出仍经模型服务方监管 |
-| 联网搜索 | 自建搜索服务商 + 抓取工具 | 服务端联网按厂商协议分流：DeepSeek flash 托管工具（附引用）、GLM/星火嵌套工具、千问/混元/文心请求体开关、MiniMax Responses |
-| 自动化 / 沙箱 / WebUI / 远程 | 有 | 全部移除 |
-| 记忆 / 语义检索 | 智能体记忆 + RAG | 上游系统移除；自研轻量长期记忆（本地、默认关，见「功能」），无语义检索 |
-| 包名 | `com.newoether.agora` | `uk.jnna.chat` |
+| Scope | agent platform | chat client |
+| Tool layer | tool calling, MCP, multi-round loop | none; requests declare no client tools |
+| Cloud providers | 8 built in | one built-in list: DeepSeek + 3 curated Chinese presets (Qwen, Doubao, Hunyuan) + Ollama; every other vendor is added as an OpenAI-compatible endpoint |
+| Chinese vendors | — | 3 curated presets with deep adaptation: thinking levels and search switches map onto each vendor's private fields; the rest run in compatibility mode |
+| On-device inference | — | none. No llama.cpp, JNI or GGUF; as of 0.6.0 Ollama is reached only as an OpenAI-compatible endpoint, and model output is still moderated by the provider |
+| Web search | pluggable search providers + fetch tools | server-side search routed by vendor protocol: DeepSeek flash hosted tool (with citations), GLM/Spark nested tools, Qwen/Hunyuan/ERNIE body switches, MiniMax Responses |
+| Automation / sandbox / WebUI / remote | yes | removed |
+| Memory / semantic index | agent memory + RAG | upstream systems removed; a lightweight long-term memory of our own (local, off by default — see Features), no semantic index |
+| Application id | `com.newoether.agora` | `uk.jnna.chat` |
 
-因为从不声明客户端工具（仅 DeepSeek/GLM/星火等服务端联网工具除外），模型把客户端工具语法写进正文的路径在显示层与请求层都会被剥离（见 `api/ServerToolMarkup.kt`）。
-
----
-
-## 功能
-
-**对话**
-
-- 树状消息模型：编辑、重生成、分支、分支切换，任意节点都能长出新的对话路径
-- 流式 Markdown + LaTeX 渲染，代码块高亮与复制
-- Compact：超长对话压缩成摘要胶囊，保留上下文但不占满窗口
-- 消息操作：复制、重新生成、分支、分享；每 4 条模型回复附带一次「由AI生成 注意甄别」提示
-- 会话按今日 / 昨日 / 近七天 / 近一月 / 更早分组，可置顶
-- 长期记忆（可选，**本地存储、默认关闭**）：分两层——对话层按会话严格隔离；全局层含 4 字段用户画像
-  （身份/偏好/常用技术/长期项目）与带时间点的全局事件，跨对话共享，写入由独立开关门禁（默认关）。
-  模型在对话中按正文输出协议自行记下/更新/删除记忆，**请求不携带任何客户端工具声明**；
-  每对话注入上限 50 条 / 4000 字符（超出丢最旧，pinned 不丢），全局事件 20 条 / 2000 字符。
-  回复下方有记忆操作卡片（层级徽章、当场停用/恢复、提升为全局）；设置 → 记忆与数据 → 记忆
-  提供开关与按会话管理。「记忆内容」页把画像与全局记忆合并为名称-内容列表，行内编辑保存，
-  并支持独立 JSON 导出 / 导入（含全部层，追加/覆盖两种方式，追加冲突由助手询问用户收敛）
-
-**群聊（BETA，实验性）**
-
-- 侧边栏「新建群聊」：多个 AI 成员同处一个会话，各用各的人设（从系统指令模板选）、模型、温度、
-  最大输出、思考档位与联网开关；群设置在侧边栏群会话长按菜单里
-- 路由：`@名称`（含全角＠）或开头点名优先，不设上限；没人被点名时按监听模式回落——
-  全听（全员回复）或程序判断（正文命中成员名/触发词，最多 5 人）
-- 被路由到的成员**串行依次发言**，后发言者能看到前面的回复；单成员失败不中断整轮，Stop 停止后续
-- 上下文去污染：历史以带说话人标签的转录进入每个成员的请求，附「当前情境」卡声明身份与触发方式；
-  共享的群事实卡与群记忆标注记录者，成员不会把别人的发言当成自己的身份或记忆
-- 记忆整群共享并标注「由 ×× 记下」；@成员追问含指代词（它/这个等）时自动继承上一成员回复的实体
-- BETA 功能不保证完善，交互与行为可能调整
-
-**输入区与「+」抽屉**
-
-- 底部控制行从左到右是：模型、思考、联网、上下文环，最右是「+」与发送；思考、联网、上下文环紧贴模型，
-  联网仅在模型支持时可用。上下文环显示占用比例，点击打开抽屉查看精确 token 看板。
-  群模式下模型、思考、联网隐藏——它们各由成员自己的配置决定。
-- 「+」打开一个全宽半透明磨砂抽屉：第一页是上下文用量与相机 / 照片 / 视频 / 文件四格，第二页是
-  上下文压缩、高级，以及按可用性出现的服务层级、代码执行、Shell、低上下文模式；可左右滑动或点页码切换。
-- 打开抽屉会收起键盘并清焦点，抽屉高度固定；再点「+」、点抽屉外、按系统返回、点顶部把手或点输入框都能关闭。
-  键盘弹出时消息列表自动收缩，旧消息不会被盖住。
-
-**模型接入**
-
-- **DeepSeek**（内置）：含 `deepseek_web_search` 服务端联网搜索与引用来源
-- **内置提供商一份清单**：DeepSeek、通义千问、豆包、腾讯混元、Ollama，每家一个图标；其余厂商（智谱 GLM、Kimi、MiniMax、文心、星火、阶跃、硅基流动等）用自定义端点接入
-- **3 家国产预设**（深度适配）：千问、豆包、腾讯混元的思考挡位与联网开关按厂商私有字段注入（Chat 内联网：DeepSeek/混元/千问；豆包的联网需 Responses，应用内暂不提供）
-- **自定义供应商（兼容模式）**：填名称、Base URL 与 API Key 即可接入任意 OpenAI 兼容端点（只填 URL 会显示未配置）；只发送标准 OpenAI 请求体（思考→`reasoning_effort`，联网→`web_search_options`），不推测厂商私有字段，因此不保证思考/联网生效——报错时先关掉对应开关再试
-- **Ollama（兼容模式）**：默认 `http://127.0.0.1:11434/v1`，无需 API Key，模型以 `/models` 同步结果为准
-- 思考挡位（关 / 低 / 中 / 高 / 极高）按厂商文档的挡位枚举钳制与映射，请求时生成各厂商认的字段（`thinking.type`、`enable_thinking`、`reasoning_effort`、`output_config.effort` 等）
-
-**数据**
-
-- 附件：图片、文件、相机；图片可被视觉模型读取
-- `.jnna` 归档导入导出（含设置、**全部记忆层**与可选密钥；仍可读取旧的 `.agora` 归档），兼容上游格式；
-  记忆导入可选追加（默认，冲突两版并存由助手询问收敛）或覆盖（按条目替换，不清空其余）
-- 从第三方 Chat App（ChatGPT、Claude）导出的 .zip 导入对话
-- 自动备份（可选周期与保留份数）
-- API Key 走 Android Keystore 的 AES-256-GCM 信封加密
-- 系统提示词、标题自动生成、语音转写（OpenAI 兼容 `/audio/transcriptions` 端点）
-
-**外观**
-
-- 亚克力玻璃质感：输入框、侧边栏、设置页、消息气泡共用一套 `glassSurface`
-- 可选动态色彩背景：主色光晕在设置页与聊天页底层缓慢漂移，与配色联动（默认关）
-- 可选液态玻璃：静态的 46–78% 着色、壁纸切片折射与镜面边缘高光，全局作用于所有玻璃面板
-  （默认关，需开启亚克力玻璃）；对话框、底部弹层、菜单与设置卡片统一半透明磨砂，页面背景保持原有透明
-- 自定义聊天背景（相册选图 + 压暗可调）；选图入口会提示建议使用手机竖屏比例的照片，避免背景裁切错乱
-- 可选消息气泡、自定义字体、深色/浅色/跟随系统
-- 思考档位粒子滑块：雪粒随档位加速，帧时钟驱动，只重绘不重组
-- 120Hz：启动时请求设备同分辨率下的最高刷新率
-- 12 种界面语言（含简繁中文）
+No client-side tool schema is ever advertised (provider-hosted search tools aside); tool-call syntax
+written into prose is stripped in both the display layer and the request replay path (see
+`api/ServerToolMarkup.kt`).
 
 ---
 
-## 构建
+## Features
 
-需要 **JDK 17+** 与 Android SDK 36。无子模块、无 NDK/CMake 依赖（0.5.0 起不含任何原生代码）。
+**Conversations**
+
+- Tree-structured messages: edit, regenerate, branch and switch branches — any node can grow a new
+  conversation path.
+- Streaming Markdown + LaTeX, highlighted code blocks with copy.
+- Compact: long conversations collapse into a summary capsule instead of evicting the window.
+- Message actions: copy, regenerate, branch, share; an "AI-generated, verify carefully" notice
+  accompanies every fourth model reply.
+- Conversations grouped by today / yesterday / last 7 days / last month / earlier, with pinning.
+- Long-term memory (optional, **local, off by default**): two layers — a conversation layer strictly
+  isolated per chat, and a global layer with a 4-field user profile (identity / preferences / tech
+  stack / ongoing projects) plus timestamped events shared across chats, gated by its own write
+  switch (off by default). The model records/updates/deletes entries through an in-prose output
+  protocol; **requests declare no client tools**. Injection caps: 50 rows / 4000 characters per
+  conversation, 20 rows / 2000 global characters (oldest dropped, pinned kept). Memory action cards
+  under replies (layer badge, undo/restore, promote to global); Settings → Memory & data manages
+  them per conversation. The Memory content page merges profile and global entries into one
+  editable name-content list with standalone JSON export/import covering all layers (append or
+  overwrite; append conflicts are resolved by the assistant asking you which version to keep).
+
+**Group chat (BETA, experimental)**
+
+- "New group chat" in the sidebar: several AI members share one conversation, each with its own
+  persona (from system-prompt templates), model, temperature, output cap, thinking level and search
+  switch; group settings live in the sidebar's group long-press menu.
+- Routing: `@name` (full-width ＠ included) or leading names first, uncapped; otherwise the listen
+  mode falls back to everyone, or programmatic matching (member names / trigger words, up to 5).
+- Routed members speak **serially**, each seeing the earlier replies; one member's failure does not
+  break the chain, and Stop halts the rest.
+- Context decontamination: history enters each member's request as a speaker-tagged transcript with
+  a situation card stating identity and trigger; shared fact cards and group memories are attributed
+  to their recorder, so no member mistakes another's words for its own identity or memories.
+- Memory is shared group-wide and tagged "recorded by ××"; anaphoric follow-ups ("it", "this one")
+  inherit entities from the previous member's reply.
+- BETA: rough edges expected, interaction and behaviour may change.
+
+**Composer and the "+" drawer**
+
+- The bottom control row reads model, thinking, web search, context ring, then "+" and send;
+  thinking, search and the ring sit next to the model, and search is only available when the model
+  supports it. The ring shows context usage and opens a drawer with exact token counts. In group
+  mode model, thinking and search are hidden — each member uses its own settings.
+- "+" opens a full-width frosted drawer: page one holds the context board and camera / photo /
+  video / file tiles; page two holds compact, advanced, and — where available — service tier, code
+  execution, Shell and low-context mode. Swipe or tap the page dots to switch.
+- Opening the drawer dismisses the keyboard and clears focus; its height is fixed. Close it by
+  tapping "+" again, tapping outside, pressing Back, tapping the handle or refocusing the input.
+  The message list shrinks with the keyboard so earlier messages stay visible.
+
+**Model access**
+
+- **DeepSeek** (built in): server-side `deepseek_web_search` with citation sources.
+- **One built-in provider list**: DeepSeek, Qwen, Doubao, Hunyuan, Ollama, each with its own icon;
+  other vendors (GLM, Kimi, MiniMax, ERNIE, Spark, StepFun, SiliconFlow, …) are added as custom
+  endpoints.
+- **3 curated Chinese presets** (deep adaptation): Qwen, Doubao and Hunyuan thinking levels and
+  search switches map onto vendor-private fields (in-chat search: DeepSeek / Hunyuan / Qwen;
+  Doubao search requires the Responses API and is not offered in-app yet).
+- **Custom providers (compatibility mode)**: name, base URL and API key connect any OpenAI-compatible
+  endpoint (a URL alone reads as not configured). Standard OpenAI body only (`reasoning_effort`,
+  `web_search_options`); no vendor-private field is guessed, so thinking and search are best-effort —
+  switch them off if the endpoint rejects the request.
+- **Ollama (compatibility mode)** at `http://127.0.0.1:11434/v1`, no API key, model list from `/models`.
+- Thinking levels (off / low / medium / high / extra-high) are clamped to each model's supported
+  enum and mapped to the fields the vendor accepts (`thinking.type`, `enable_thinking`,
+  `reasoning_effort`, `output_config.effort`, …).
+
+**Data**
+
+- Attachments: image / file / camera; images are readable by vision models.
+- `.jnna` archive import-export (settings, **all memory layers** and optional keys; still reads old
+  `.agora` archives), compatible with the upstream format. Memory import offers append (default;
+  conflicting versions coexist until the assistant asks you which to keep) or overwrite (replace by
+  entry identity, never wipe the rest).
+- Import conversations from third-party chat app exports (ChatGPT, Claude `.zip`).
+- Automatic backup (optional interval and retention count).
+- API keys use AES-256-GCM envelope encryption via the Android Keystore.
+- System prompts, automatic title generation, voice transcription (OpenAI-compatible
+  `/audio/transcriptions` endpoint).
+
+**Appearance**
+
+- Acrylic glass surfaces: composer, sidebar, settings and message bubbles share one `glassSurface`.
+- Optional animated colour backdrop: the primary glow drifts slowly beneath settings and chat,
+  linked to the colour scheme (off by default).
+- Optional liquid glass: a static 46–78% tint over a refracted wallpaper slice with a specular rim,
+  applied to every glass pane (off by default, requires acrylic glass). Dialogs, bottom sheets,
+  menus and settings cards use a frosted fill; page backgrounds stay transparent.
+- Custom chat wallpaper (gallery pick + adjustable dimming); the pick entry recommends a portrait
+  phone-ratio photo to avoid cropped or misaligned backgrounds.
+- Optional message bubbles, custom font, dark / light / follow-system.
+- Thinking-level particle slider: snow particles accelerate with the level, frame-clock driven,
+  redraw without recomposition.
+- 120 Hz: requests the display's highest refresh rate at its native resolution on startup.
+- 12 UI languages, including Simplified and Traditional Chinese.
+
+---
+
+## Build
+
+JDK 17+ and Android SDK 36 only. No submodules, no NDK/CMake — the project contains no native code
+since 0.5.0.
 
 ```bash
 git clone https://github.com/jiannan614/Jnna-Chat.git
 cd Jnna-Chat
-export JAVA_HOME=/path/to/jdk17        # Android Studio 自带 JBR 也可以
+export JAVA_HOME=/path/to/jdk17        # Android Studio's bundled JBR works too
 ./gradlew :app:assembleFdroidRelease
 ```
 
-Gitee 镜像（最新代码优先推送）：<https://gitee.com/jiannan614/Jnna-Chat>
+Gitee mirror (latest code lands there first): <https://gitee.com/jiannan614/Jnna-Chat>
 
-产物：`app/release/jnna.apk`。`copyFdroidApk` 会把 `app/build/outputs/apk/fdroid/release/` 下的 APK 复制并改名为 `jnna.apk`，版本号写在 APK 内部，不写进文件名。
+Output: `app/release/jnna.apk` — the `copyFdroidApk` task copies the APK from
+`app/build/outputs/apk/fdroid/release/` and renames it; the version lives inside the APK, not in the
+file name.
 
-签名：若 `local.properties` 里提供 `storeFile` / `storePassword` / `keyAlias` / `keyPassword` 则用该密钥签名；缺省时**回退 debug 签名并打印警告**。debug 签名的包只适合自己安装：换机器就换签名，老用户无法覆盖升级，因此不要对外发布。CI 用的仓库密钥变量为 `KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`。
+Signing: with `storeFile` / `storePassword` / `keyAlias` / `keyPassword` in `local.properties` the
+release uses that keystore; otherwise it **falls back to debug signing and logs a warning**. A
+debug-signed build is fine for local testing but must not be published — the debug key differs per
+machine and existing installs cannot be upgraded over it. CI uses the repository secrets
+`KEYSTORE_BASE64` / `KEYSTORE_PASSWORD` / `KEY_ALIAS` / `KEY_PASSWORD`.
 
-本仓库**只放源码，不提交 APK**；发布产物在官网下载页与 Releases 中提供，并附 SHA-256。
+This repository carries source only; APKs are published on the project site and in Releases with a
+SHA-256 next to each download.
 
-**Windows 构建注意**
+**Windows build note**
 
-- 偶发 Gradle daemon 卡死可先杀掉 `java.exe` 重跑；不需要任何 NDK 相关环境。
+- If the Gradle daemon occasionally hangs, kill `java.exe` and rerun; no NDK environment is needed.
 
-源代码单文件硬上限 800 行，由 `verifyKotlinFileSize` 在构建时校验；超限需按职责拆分，不允许压缩语句规避。
+Handwritten Kotlin is capped at 800 lines per file, enforced at build time by `verifyKotlinFileSize`;
+oversized files must be split by responsibility, not compressed into fewer lines.
 
 ---
 
-## 项目结构
+## Project structure
 
 ```
 app/src/main/java/uk/jnna/chat/
-├── api/           提供商适配（openai/）、HTTP、流式解析
-├── data/          Room 数据库、设置、导入导出、备份、默认提示词、国产预设
-├── viewmodel/     会话运行时：命令邮箱、生成管线、上下文装配、Compact、分支
-├── ui/            chat/（列表、输入框、侧边栏）、settings/、onboarding/、theme/、common/
-├── diagnostics/   本地诊断事件缓冲（开发者模式）
-└── service/       前台生成服务、自动备份 Worker
+├── api/           provider adapters (openai/), HTTP, stream parsing
+├── data/          Room database, settings, import-export, backup, default prompts, CN presets
+├── viewmodel/     conversation runtime: command mailbox, generation pipeline, context, compact, branches
+├── ui/            chat/ (list, composer, sidebar), settings/, onboarding/, theme/, common/
+├── diagnostics/   local diagnostic event buffer (developer mode)
+└── service/       foreground generation service, auto-backup worker
 ```
 
-详细架构见 [ARCHITECTURE.md](ARCHITECTURE.md)，版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+See [ARCHITECTURE.md](ARCHITECTURE.md) for the full structure and [CHANGELOG.md](CHANGELOG.md) for
+release history.
 
 ---
 
-## 已知限制
+## Known limitations
 
-- **联网搜索**：DeepSeek 仅 flash 系模型；混元（TokenHub 需先在控制台开通联网插件）、千问按各自私有开关注入。MiniMax 开启联网时自动切到官方 Responses API（`tools:[{"type":"web_search"}]`），关闭即回 Chat Completions。豆包/Kimi/阶跃的联网走 Responses API 或独立搜索协议，应用内暂不支持。
-- 不提供客户端工具调用。模型若把工具语法当正文输出，显示层与请求层都会剥离（见 `api/ServerToolMarkup.kt`）。
-- **明文 HTTP 只在回环地址放行**：`localhost` / `127.0.0.1` / `10.0.2.2`（Ollama 与本机开发用）。自定义供应商若填的是局域网 `http://192.168.x.x`，会被系统拒绝——请改用 `https`，或通过 `adb reverse` 把它映射到本机端口。
-- 不含任何本地推理：所有模型输出都经云端服务方处理与审核监管，应用离线时无法对话。
-- 数据库版本 45（记忆与群聊表为自研增量迁移，schema 逐版本导出在 `app/schemas/`）；上游
-  `tasks` / `loops` / `embeddings` 表结构保留但不再写入。
-- 群聊为 BETA 实验性功能：不保证完善，不进主卖点。
+- **Web search**: DeepSeek only on flash-series models; Hunyuan (TokenHub requires enabling the
+  search plugin in its console first) and Qwen use their private switches. MiniMax switches to the
+  official Responses API when search is on (`tools:[{"type":"web_search"}]`) and back to Chat
+  Completions when off. Doubao / Kimi / StepFun search goes through the Responses API or separate
+  search protocols and is not supported in-app yet.
+- No client-side tool calling. Tool syntax written into prose is stripped in both the display layer
+  and the request replay path (see `api/ServerToolMarkup.kt`).
+- **Plaintext HTTP is allowed only on loopback**: `localhost` / `127.0.0.1` / `10.0.2.2` (for Ollama
+  and local development). A LAN `http://192.168.x.x` custom endpoint is rejected by the system — use
+  `https`, or map it to a local port via `adb reverse`.
+- No on-device inference: all model output is processed and moderated by the cloud provider; the
+  app cannot chat offline.
+- Database version 45 (memory and group tables are our own incremental migrations; schemas exported
+  per version under `app/schemas/`). Upstream `tasks` / `loops` / `embeddings` table structures are
+  kept for the migration chain but no longer written.
+- Group chat is BETA and experimental: not guaranteed complete, not a headline feature.
 
 ---
 
-## 许可证与致谢
+## Licence and acknowledgements
 
-本项目以 **GNU General Public License v3.0** 发布，全文见 [LICENSE](LICENSE)。
+Released under the **GNU General Public License v3.0**, full text in [LICENSE](LICENSE).
 
-- 上游：**Agora**，作者 newo-ether，<https://github.com/newo-ether/Agora>。上游自 v2.2.0 起重授权为 GPL-3.0，本分支沿用同一许可证。
-- 本分支对源码的修改、删除与行为变化，按 GPL-3.0 §5(a) 逐项列在 [NOTICE.md](NOTICE.md)。
-- 上游版权声明与许可证全文完整保留；本仓库即对应的完整源代码。
-- AndroidX、Compose、Room、OkHttp 等依赖各自保留其 Apache-2.0 / MIT 许可，全文见应用内「关于 → 开源许可」。
+- Upstream: **Agora** by newo-ether, <https://github.com/newo-ether/Agora>. Upstream relicensed to
+  GPL-3.0 from v2.2.0 onward; this fork stays on the same licence.
+- Modifications, deletions and behaviour changes are enumerated per GPL-3.0 §5(a) in
+  [NOTICE.md](NOTICE.md).
+- The upstream copyright and licence text are kept intact; this repository is the complete
+  corresponding source.
+- AndroidX, Compose, Room, OkHttp and other dependencies keep their own Apache-2.0 / MIT terms,
+  listed in-app under About → open-source licences.
 
-如果你再分发本应用或其修改版，请同样保留上述声明、注明修改，并以 GPL-3.0 提供完整源码。
+If you redistribute this app or a modified version, keep these notices, state your changes, and
+provide the complete source under GPL-3.0.
 
 ```
 Copyright (C) 2026 Jn
