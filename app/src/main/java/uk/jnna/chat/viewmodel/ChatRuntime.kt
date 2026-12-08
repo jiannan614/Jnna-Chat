@@ -36,6 +36,7 @@ class ChatRuntime(
     scope: CoroutineScope,
     private val memoryDao: uk.jnna.chat.data.local.MemoryDao? = null,
     private val userProfileDao: uk.jnna.chat.data.local.UserProfileDao? = null,
+    private val chatDao: uk.jnna.chat.data.local.ChatDao? = null,
 ) {
     // replay=0: events raised while no client is collecting are dropped rather than replayed
     // stale to the next client. The 1-slot buffer keeps tryEmit lossless for slow collectors.
@@ -51,6 +52,26 @@ class ChatRuntime(
     /** Runtime-wide messages every connected client may show. */
     val snackbarEvents: SharedFlow<SnackbarEvent> = _snackbarEvents.asSharedFlow()
 
+    /** §10 bridge; null when no DAO is available, which disables markup-driven image jobs. */
+    internal val imageBridge: ImageBridgeDispatcher? by lazy {
+        val dao = chatDao ?: return@lazy null
+        ImageBridgeDispatcher(
+            appContext = appContext,
+            settings = settings,
+            providerRegistry = providerRegistry,
+            patchChannel = ImageMessagePatchChannel(
+                chatDao = dao,
+                onPatched = clients::invalidateMessagePayload,
+            ),
+            scope = scope,
+        ).also {
+            ImageBridgeHolder.dispatcher = it
+            // §16: a fresh dispatcher owns no jobs, so a stale lock from a previous runtime must
+            // not keep the composer's send button disabled.
+            ImageBridgeHolder.setBusyConversations(emptySet())
+        }
+    }
+
     internal val generationManager: GenerationManager by lazy {
         GenerationManager(
             app = application,
@@ -60,6 +81,7 @@ class ChatRuntime(
             memoryDao = memoryDao,
             userProfileDao = userProfileDao,
             globalWriteEnabled = { settings.memoryGlobalWrite.value },
+            imageBridge = imageBridge,
         )
     }
 
@@ -88,6 +110,7 @@ class ChatRuntime(
             executionCoordinator = executionCoordinator,
             clients = clients,
             onSnackbar = { message -> _snackbarEvents.tryEmit(SnackbarEvent(message)) },
+            imageBridge = imageBridge,
         )
     }
 
@@ -109,7 +132,12 @@ class ChatRuntime(
         tryWithConversationLock = { conversationId, block ->
             executionCoordinator.tryWithConversationLock(conversationId) { block() }
         },
-        removeRuntime = registry::remove,
+        // §13.5: image jobs belong to the session, so removing a conversation's runtime state must
+        // stop them — a late patch into a deleted row would only leave an orphan file behind.
+        removeRuntime = { conversationId ->
+            imageBridge?.registry?.cancelConversation(conversationId)
+            registry.remove(conversationId)
+        },
         stopGeneration = { conversationId, origin -> generationStop.stop(conversationId, origin) },
         deletedElsewhereText = { appContext.getString(R.string.conversation_deleted_elsewhere) },
     )

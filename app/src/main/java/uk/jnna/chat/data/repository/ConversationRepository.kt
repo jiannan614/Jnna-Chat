@@ -139,6 +139,9 @@ class ConversationRepository(
     suspend fun setConversationPinned(id: String, pinned: Boolean): Boolean =
         chatDao.setConversationPinned(id, pinned, System.currentTimeMillis()) == 1
 
+    suspend fun setConversationArchived(id: String, archived: Boolean): Boolean =
+        chatDao.setConversationArchived(id, archived, System.currentTimeMillis()) == 1
+
     suspend fun setConversationUnreadGeneration(
         id: String,
         unread: Boolean,

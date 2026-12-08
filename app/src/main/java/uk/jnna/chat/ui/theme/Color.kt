@@ -11,8 +11,22 @@ import com.materialkolor.hct.Hct
 
 enum class SchemeStyle { TONAL_SPOT, EXPRESSIVE, VIBRANT, NEUTRAL }
 
-enum class ColorSchemePreset { MIDNIGHT, NORDIC, FOREST, SUNSET, ROSE, LAVENDER, SLATE, OCEAN }
+enum class ColorSchemePreset {
+    MIDNIGHT, NORDIC, FOREST, SUNSET, ROSE, LAVENDER, SLATE, OCEAN,
+    AMBER, MINT, COPPER, PLUM,
+}
 
+/**
+ * Seed colours for the curated presets. Each scheme's tonal palette is derived from its seed by
+ * [colorSchemeForPreset], so the full Material 3 set (containers, surface tints, tertiary accents)
+ * changes with it.
+ *
+ * Every seed must keep the contrast contract in `ColorSchemeTest`: all 13 text-on-surface pairs at
+ * or above 4.5:1 in both themes. If a new seed fails it, change the seed's lightness — never the
+ * assertion. The seeds below sit in the same tone band as the original eight (roughly tone 30–45)
+ * for exactly that reason; a bright seed such as pure amber produces a very light primary container,
+ * which is where the container-vs-error pair gets tight.
+ */
 private val seedColors = mapOf(
     ColorSchemePreset.MIDNIGHT to 0xFF1A237E,
     ColorSchemePreset.NORDIC   to 0xFF546E7A,
@@ -22,6 +36,10 @@ private val seedColors = mapOf(
     ColorSchemePreset.LAVENDER to 0xFF7B1FA2,
     ColorSchemePreset.SLATE    to 0xFF455A64,
     ColorSchemePreset.OCEAN    to 0xFF0277BD,
+    ColorSchemePreset.AMBER    to 0xFFB26B00,
+    ColorSchemePreset.MINT     to 0xFF00796B,
+    ColorSchemePreset.COPPER   to 0xFF8D4E2A,
+    ColorSchemePreset.PLUM     to 0xFF8D2A6B,
 )
 
 fun colorSchemeForPreset(

@@ -7,6 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import uk.jnna.chat.data.local.MemoryEntity
 import uk.jnna.chat.data.local.MemoryScope
+import uk.jnna.chat.data.local.UserProfileEntity
 
 class MemoryPromptSectionTest {
     private fun row(id: String, content: String, createdAt: Long, scope: String = "conversation:c1") =
@@ -204,5 +205,31 @@ class MemoryPromptSectionTest {
 
         assertTrue(injection.gRefToRowId.containsValue("pin"))
         assertEquals(2, injection.gRefToRowId.size)
+    }
+
+    @Test
+    fun `the settings preview carries only the profile and the global events`() {
+        val preview = MemoryPromptSection.buildPreview(
+            profile = listOf(
+                UserProfileEntity(key = "identity", content = "后端工程师", updatedAt = 1),
+            ),
+            globalRows = listOf(event("e-1", "2026-12 决定改用 Vue", 10)),
+        )
+
+        val text = requireNotNull(preview)
+        assertTrue(text.contains("<user_profile>"))
+        assertTrue(text.contains("后端工程师"))
+        assertTrue(text.contains("<key_events>"))
+        assertTrue(text.contains("2026-12 决定改用 Vue"))
+        // The page cannot edit conversation rows, conflict clauses or the write protocol, so the
+        // preview must not pretend they are part of what these five blocks produce.
+        assertFalse(text.contains("memory_protocol"))
+        assertFalse(text.contains("memory_ops"))
+        assertFalse(text.contains("<user_memory>"))
+    }
+
+    @Test
+    fun `the preview is null when nothing is remembered`() {
+        assertNull(MemoryPromptSection.buildPreview(emptyList(), emptyList()))
     }
 }

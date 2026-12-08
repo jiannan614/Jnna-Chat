@@ -3,7 +3,6 @@ package uk.jnna.chat.ui.theme
 import android.graphics.Bitmap
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.MaterialTheme
@@ -13,7 +12,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -27,7 +25,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawOutline
@@ -42,12 +39,8 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.dp
-import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
 
 /**
@@ -116,11 +109,29 @@ internal fun rememberBlurredWallpaper(image: ImageBitmap?): ImageBitmap? {
     // blur landed a moment later. The thumbnail is 320 px and the blur is two box passes; it costs
     // single-digit milliseconds, far less than the 1600 px decode that already happens here.
     return remember(image) {
-        if (image == null) null else runCatching { blurForGlass(image) }.getOrNull()
+        if (image == null) null else runCatching { blurForGlass(image, BLUR_RADIUS) }.getOrNull()
     }
 }
 
-private fun blurForGlass(image: ImageBitmap): ImageBitmap {
+/**
+ * A softer copy of the published slice, for materials whose recipe asks for a heavier blur
+ * ([GlassMaterialSpec.sliceBlurRadius]).
+ *
+ * Derived here, in the painter, and never published: the backdrop pipeline has exactly one publisher
+ * and one cache, and a material must not add a second one. Materials with a zero radius reuse the
+ * published slice untouched.
+ */
+@Composable
+private fun rememberSofterSlice(image: ImageBitmap?, radius: Int): ImageBitmap? =
+    remember(image, radius) {
+        if (image == null || radius <= 0) {
+            image
+        } else {
+            runCatching { blurForGlass(image, radius) }.getOrDefault(image)
+        }
+    }
+
+private fun blurForGlass(image: ImageBitmap, radius: Int): ImageBitmap {
     val source = image.asAndroidBitmap()
     if (source.width <= 0 || source.height <= 0) return image
 
@@ -131,7 +142,7 @@ private fun blurForGlass(image: ImageBitmap): ImageBitmap {
     val small = Bitmap.createScaledBitmap(source, width, height, true)
     val pixels = IntArray(width * height)
     small.getPixels(pixels, 0, width, 0, 0, width, height)
-    boxBlur(pixels, width, height, BLUR_RADIUS)
+    boxBlur(pixels, width, height, radius)
     val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     output.setPixels(pixels, 0, width, 0, 0, width, height)
     return output.asImageBitmap()
@@ -186,49 +197,21 @@ private fun blurPass(
 }
 
 /**
- * Liquid-glass material, modelled on iOS 26: a tinted film over a blurred, slightly magnified slice
- * of whatever sits behind it, with a bright specular shoulder, a soft inner bloom, a darker bottom
- * edge for thickness, and — for touchable panes — a small press give plus a highlight under the
- * finger.
+ * The refracting painter: a tinted film over a blurred, slightly magnified slice of whatever sits
+ * behind it, with a bright specular shoulder, a soft inner bloom, a darker bottom edge for
+ * thickness, and — for touchable panes — a small press give plus a highlight under the finger.
  *
- * Three grounds, one renderer (see [GlassGround]): a pane that can sample the wallpaper refracts it;
- * a pane over the ambient field stays translucent; a pane over live content goes dense. The last one
- * is what makes the same material usable in a dialog, a menu and a drawer without a per-call-site
- * opacity guess.
+ * Two grounds, one renderer (see [GlassGround]): a pane that can sample the wallpaper refracts it; a
+ * pane over the ambient field stays translucent.
+ *
+ * This function contains arithmetic and geometry only. Every number comes from [spec]; if a pane
+ * needs to look different, change the material's spec, not this file.
  *
  * Apple's material is still: the light sits on the rim and the bloom, it does not travel. Reduce
  * Motion only drops the press animation.
  */
 @Composable
-internal fun liquidGlassSurface(
-    shape: Shape,
-    weight: GlassWeight,
-    tint: Color?,
-    interactive: Boolean,
-    backdrop: Boolean,
-    fill: Boolean = true,
-    behindBlurred: Boolean = false,
-    /** How strongly [tint] is mixed into the pane; 0.06 is a whisper, 0.5 is a tinted button. */
-    accentStrength: Float = 0.06f,
-    /**
-     * Sample the wallpaper slice even though this pane does not sit over arbitrary content.
-     *
-     * Settings cards live on the wallpaper, not on live text: they must not turn into dense frost
-     * when the wallpaper is missing, but they should absolutely refract when it is there. Without
-     * this they painted a white film over the *sharp* photo, which is why light-theme settings read
-     * as frosted acrylic rather than glass.
-     */
-    refract: Boolean = false,
-    /** Magnification of the sampled slice: 1.025 is a lens, 1.10 is a visible push-in. */
-    magnify: Float = 1.025f,
-    /**
-     * Skip the rim strokes and the bottom shadow, for full-width bars (the settings top bar): on
-     * a pane that spans the whole screen, a visible outline reads as a raised plate sitting on
-     * the page, not as glass — the owner asked for an edge you cannot see. The bloom stays: light
-     * falling from the screen's own top edge reads as ambient, not as an outline.
-     */
-    edgeless: Boolean = false,
-): Modifier {
+internal fun liquidGlassSurface(intent: GlassIntent, spec: GlassMaterialSpec): Modifier {
     val scheme = MaterialTheme.colorScheme
     val backdropState = LocalLiquidBackdrop.current
     val reduceMotion = !LocalAgoraMotionPolicy.current.allowContinuousMotion
@@ -237,28 +220,39 @@ internal fun liquidGlassSurface(
     // to #000, and a 70% black film over a black photo is just black: the sidebar and the sheets
     // read as "no material at all". SurfaceContainer is the palette's elevation tone, so leaning
     // on it keeps a visible panel on pure-black themes and is a no-op on normal ones.
-    val rawBase = if (dark) lerp(scheme.surface, scheme.surfaceContainer, 0.65f) else Color.White
+    val rawBase = if (dark) lerp(scheme.surface, scheme.surfaceContainer, spec.baseMix) else Color.White
     // A whisper of the accent, not a coat of paint: the tint should colour the glass, not hide it.
-    val base = if (tint == null) rawBase else lerp(rawBase, tint, accentStrength)
-    // Two grounds only. A pane that needs to hide arbitrary content is acrylic, not liquid glass —
-    // that material lives in its own file, so this one never has to become a dense plate to cope.
-    val ground = if ((backdrop || refract) && backdropState?.image != null) {
+    val tint = intent.tint
+    val base = if (tint == null) {
+        rawBase
+    } else {
+        lerp(rawBase, tint, intent.accentStrength ?: spec.accentStrength)
+    }
+    // Two grounds only. A pane that needs to hide arbitrary content is a film material, not liquid
+    // glass — that family lives in its own file, so this one never has to become a dense plate.
+    val ground = if ((intent.backdrop || intent.refract) && backdropState?.image != null) {
         GlassGround.REFRACT
     } else {
         GlassGround.AMBIENT
     }
-    val paint = glassPaint(weight, dark, ground, behindBlurred)
+    val paint = glassPaint(spec, intent.weight, dark, ground, intent.behindBlurred)
     val backdropFilter = remember(paint.saturation) {
         ColorFilter.colorMatrix(
             ColorMatrix().apply { setToSaturation(paint.saturation) },
         )
     }
+    val zoom = intent.magnify ?: spec.sliceMagnify
+    val wallpaper = rememberSofterSlice(backdropState?.image, spec.sliceBlurRadius)
 
     var paneBox by remember { mutableStateOf(Rect.Zero) }
     var pressed by remember { mutableStateOf(false) }
     var touch by remember { mutableStateOf<Offset?>(null) }
 
-    val pressTarget = if (pressed && interactive && !reduceMotion) pressGive(weight) else 1f
+    val pressTarget = if (pressed && intent.interactive && !reduceMotion) {
+        spec.pressGive[intent.weight]
+    } else {
+        1f
+    }
     val pressScale by animateFloatAsState(
         targetValue = pressTarget,
         animationSpec = spring(dampingRatio = 0.55f, stiffness = 900f),
@@ -272,7 +266,7 @@ internal fun liquidGlassSurface(
     return Modifier
         .onGloballyPositioned { paneBox = it.boundsInWindow() }
         .then(
-            if (interactive) {
+            if (intent.interactive) {
                 Modifier.pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(
@@ -300,32 +294,31 @@ internal fun liquidGlassSurface(
             scaleX = pressScale
             scaleY = pressScale
         }
-        .clip(shape)
+        .clip(intent.shape)
         .drawBehind {
-            val outline = shape.createOutline(size, layoutDirection, this)
+            val outline = intent.shape.createOutline(size, layoutDirection, this)
             val state = backdropState
-            val wallpaper = state?.image
 
             if (paint.ground == GlassGround.REFRACT && wallpaper != null) {
                 // Slight magnification is the lens: the blurred scene behind the pane is a touch
                 // larger than the room it occupies, so the rim reads as curved glass.
                 drawWallpaperSlice(
                     image = wallpaper,
-                    backdrop = state.boxInWindow,
+                    backdrop = state?.boxInWindow ?: Rect.Zero,
                     pane = paneBox,
                     alpha = paint.sliceAlpha,
-                    zoom = magnify,
+                    zoom = zoom,
                     colorFilter = backdropFilter,
                 )
                 // Match the scrim ChatBackground draws over the real wallpaper, so the pane does
                 // not read as a bright patch punched through a dimmed photo.
                 drawRect(
-                    color = if (state.dark) Color.Black else Color.White,
-                    alpha = state.dim.coerceIn(0f, 0.9f),
+                    color = if (state?.dark != false) Color.Black else Color.White,
+                    alpha = (state?.dim ?: 0f).coerceIn(0f, 0.9f),
                 )
             }
 
-            if (fill) {
+            if (intent.fill) {
                 drawOutline(
                     outline,
                     Brush.verticalGradient(
@@ -341,15 +334,11 @@ internal fun liquidGlassSurface(
             // Anchored to an absolute height, not a fraction of the pane, or a full-height drawer
             // would turn into a white wash. A frosted pane leans on it harder because it has no
             // photo to give the surface life.
-            val bloom = GlassBloomHeight.toPx()
-            val bloomAlpha = when (paint.ground) {
-                GlassGround.REFRACT -> if (dark) 0.13f else 0.34f
-                GlassGround.AMBIENT -> if (dark) 0.15f else 0.36f
-            }
+            val bloom = spec.bloomHeight.toPx()
             drawOutline(
                 outline,
                 Brush.verticalGradient(
-                    0f to Color.White.copy(alpha = bloomAlpha),
+                    0f to Color.White.copy(alpha = spec.bloomAlpha(paint.ground).forTheme(dark)),
                     1f to Color.Transparent,
                     startY = 0f,
                     endY = bloom,
@@ -358,13 +347,13 @@ internal fun liquidGlassSurface(
             // Curvature: glass gathers a little shadow at the bottom of its bulge. Skipped on
             // edgeless panes — a dark band along a full-width bar's bottom edge is exactly the
             // "立体分明" outline the owner rejected.
-            if (!edgeless) {
-                val shade = 18.dp.toPx()
+            if (!intent.edgeless) {
+                val shade = spec.shadeHeight.toPx()
                 drawOutline(
                     outline,
                     Brush.verticalGradient(
                         0f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = if (dark) 0.12f else 0.045f),
+                        1f to Color.Black.copy(alpha = spec.shadeAlpha.forTheme(dark)),
                         startY = (size.height - shade).coerceAtLeast(0f),
                         endY = size.height,
                     ),
@@ -373,11 +362,11 @@ internal fun liquidGlassSurface(
 
             if (pressed) {
                 touch?.let { point ->
-                    val radius = 150.dp.toPx()
+                    val radius = spec.pressGlowRadius.toPx()
                     drawCircle(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color.White.copy(alpha = if (dark) 0.12f else 0.26f),
+                                Color.White.copy(alpha = spec.pressGlowAlpha.forTheme(dark)),
                                 Color.Transparent,
                             ),
                             center = point,
@@ -394,48 +383,40 @@ internal fun liquidGlassSurface(
             // THICK gets the brightest rim and CONTENT the softest (it carries body copy and a
             // hard white line around a paragraph reads as a border, not as glass). Edgeless
             // panes skip all three — see the parameter's doc.
-            if (!edgeless) {
-                val rim = rimStrength(weight, dark)
+            if (!intent.edgeless) {
+                val rim = spec.rimStrength[intent.weight] * if (dark) 1f else spec.rimLightBoost
                 drawOutline(
                     outline,
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = if (dark) 0.10f else 0.18f),
+                            Color.White.copy(alpha = spec.rimSoftAlpha.forTheme(dark)),
                             Color.Transparent,
                         ),
                     ),
-                    style = Stroke(width = 4.dp.toPx()),
+                    style = Stroke(width = spec.rimSoftWidth.toPx()),
                 )
                 drawOutline(
                     outline,
                     Brush.verticalGradient(
-                        0f to Color.White.copy(alpha = rim * if (dark) 0.86f else 0.98f),
-                        0.35f to Color.White.copy(alpha = rim * if (dark) 0.26f else 0.36f),
-                        1f to Color.White.copy(alpha = rim * if (dark) 0.34f else 0.44f),
+                        0f to Color.White.copy(alpha = rim * spec.rimShoulderTop.forTheme(dark)),
+                        spec.rimShoulderMidStop to
+                            Color.White.copy(alpha = rim * spec.rimShoulderMid.forTheme(dark)),
+                        1f to Color.White.copy(alpha = rim * spec.rimShoulderBottom.forTheme(dark)),
                     ),
-                    style = Stroke(width = 1.2.dp.toPx()),
+                    style = Stroke(width = spec.rimShoulderWidth.toPx()),
                 )
                 drawOutline(
                     outline,
                     Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = if (dark) 0.16f else 0.08f)),
+                        listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = spec.rimUnderAlpha.forTheme(dark)),
+                        ),
                     ),
-                    style = Stroke(width = 2.dp.toPx()),
+                    style = Stroke(width = spec.rimUnderWidth.toPx()),
                 )
             }
         }
-}
-
-/**
- * Press give for panes that are themselves touch targets (the composer, the top-bar capsules).
- * Deliberately shallow: scaling a text field is not an iOS affordance — buttons get the deeper
- * [iosPressScale] instead.
- */
-private fun pressGive(weight: GlassWeight): Float = when (weight) {
-    GlassWeight.THIN -> 0.992f
-    GlassWeight.PANEL -> 0.995f
-    GlassWeight.THICK -> 0.998f
-    GlassWeight.CONTENT -> 0.998f
 }
 
 /**

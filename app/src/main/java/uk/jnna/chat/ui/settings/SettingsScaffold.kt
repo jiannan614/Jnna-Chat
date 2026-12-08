@@ -1,6 +1,7 @@
 package uk.jnna.chat.ui.settings
 
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,8 +60,8 @@ import uk.jnna.chat.ui.components.clearFocusOnTap
 //    Settings home page and every settings sub-page so the morph is identical. ──
 internal val SettingsBarHeight = 64.dp          // fixed top bar height (below the status bar)
 internal val SettingsTitleDockTop = 18.dp       // docked title's top inside the bar
-internal val SettingsTitleBottomInset = 70.dp   // big title's top-left, measured up from the header bottom
-internal val SettingsTitleAreaHeight = 90.dp    // big-title header room; taller = longer rise
+internal val SettingsTitleBottomInset = 40.dp   // big title's top-left, measured up from the header bottom
+internal val SettingsTitleAreaHeight = 60.dp    // big-title header room; taller = longer rise
 internal val SettingsTitleExpandedFont = 33.sp
 internal val SettingsTitleCollapsedFont = 22.sp
 internal val SettingsContentMaxWidth = 840.dp
@@ -74,100 +75,58 @@ internal val settingsTitleTravel: Dp
     get() = SettingsBarHeight + SettingsTitleAreaHeight - SettingsTitleBottomInset - SettingsTitleDockTop
 
 /**
- * iOS-style collapsing title overlay. A single title [Text] whose **vertical** position is glued 1:1
- * to a scrolling header (so the list always tracks the finger and the title never floats over content
- * rows), while its **scale + horizontal** position are an eased, non-linear function of [fraction]
- * (0 = expanded, 1 = docked). Drawn above the list — one glyph, no cross-fade. [actions] sit at the
- * top-right, aligned with the back arrow.
+ * Settings top bar: back button, page title and [actions], with **no background of its own**.
+ *
+ * It used to be a collapsing large title with a docked bar that painted `colorScheme.background`
+ * at the scroll fraction, because rows scrolling underneath would otherwise show through the
+ * title. The owner asked for that slab gone. Instead of hiding it behind a scrim the bar area is
+ * now excluded from the scroll container (see the two scaffolds), so nothing ever passes under
+ * the title and no background is needed. The title therefore stays docked at its small size.
  */
 @Composable
 internal fun CollapsingSettingsTitleBar(
     title: String,
     backDescription: String,
-    fraction: Float,
     statusBarTop: Dp,
-    titleAreaHeight: Dp,
-    titleTravel: Dp,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val density = LocalDensity.current
-    val textMeasurer = rememberTextMeasurer()
-
-        Box(modifier = Modifier.fillMaxWidth()) {
+    Box(modifier = Modifier.fillMaxWidth()) {
         BoxWithConstraints(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .widthIn(max = SettingsContentMaxWidth)
                 .fillMaxWidth(),
         ) {
-            // Expanded titles align with the shared 24dp content inset.
-            val availableTitleWidth = (maxWidth - 24.dp - 16.dp).coerceAtLeast(0.dp)
-
-        // Auto-fit the expanded font: shrink from 33sp until even long translations
-        // (Spanish/French/Russian page names, etc.) fit on one line — down to a 20sp floor.
-        val expandedFont = remember(title, availableTitleWidth) {
-            val floor = 20f
-            val availablePx = with(density) { availableTitleWidth.toPx() }
-            var fontSize = SettingsTitleExpandedFont.value
-            while (fontSize > floor) {
-                val measured = textMeasurer.measure(
-                    title,
-                    style = TextStyle(fontWeight = FontWeight.Bold, fontSize = fontSize.sp)
-                ).size.width
-                if (measured <= availablePx) break
-                fontSize -= 1f
+            val titleX = if (LocalSettingsPaneBackButtonVisible.current) 70.dp else 24.dp
+            if (LocalSettingsPaneBackButtonVisible.current) {
+                CircularBackButton(
+                    onClick = onBack,
+                    contentDescription = backDescription,
+                    modifier = Modifier.padding(start = 16.dp, top = statusBarTop + 12.dp)
+                )
             }
-            fontSize.coerceAtLeast(floor).sp
-        }
-
-        val scaleEnd = SettingsTitleCollapsedFont.value / expandedFont.value
-        val eased = SettingsTitleEasing.transform(fraction)
-        val titleScale = 1f - (1f - scaleEnd) * eased
-
-        val expandedY = statusBarTop + SettingsBarHeight + titleAreaHeight - SettingsTitleBottomInset
-        val titleY = expandedY - titleTravel * fraction   // linear 1:1 with scroll → docks at expandedY − travel
-        val titleX = if (LocalSettingsPaneBackButtonVisible.current) {
-            24.dp + (70.dp - 24.dp) * eased
-        } else {
-            24.dp
-        }
-
-        if (LocalSettingsPaneBackButtonVisible.current) {
-            CircularBackButton(
-                onClick = onBack,
-                contentDescription = backDescription,
-                modifier = Modifier.padding(start = 16.dp, top = statusBarTop + 12.dp)
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 4.dp, top = statusBarTop + 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions
             )
-        }
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 4.dp, top = statusBarTop + 8.dp),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-            content = actions
-        )
-        // offset() and the default TopStart alignment both mirror for RTL, so the title docks
-        // beside the back arrow on the correct side. Only the scale anchor must be flipped:
-        // pin the start edge (top-left in LTR, top-right in RTL) so it grows out from the arrow.
-        Text(
-            text = title,
-            fontWeight = FontWeight.Bold,
-            fontSize = expandedFont,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier
-                .widthIn(max = availableTitleWidth)
-                .offset(x = titleX, y = titleY)
-                .graphicsLayer {
-                    scaleX = titleScale
-                    scaleY = titleScale
-                    transformOrigin = TransformOrigin(if (isRtl) 1f else 0f, 0f)
-                }
-        )
+            // offset() and the default TopStart alignment both mirror for RTL, so the title sits
+            // beside the back arrow on the correct side without extra work.
+            Text(
+                text = title,
+                fontWeight = FontWeight.Bold,
+                fontSize = SettingsTitleCollapsedFont,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier
+                    .widthIn(max = (maxWidth - titleX - 16.dp).coerceAtLeast(0.dp))
+                    .offset(x = titleX, y = statusBarTop + SettingsTitleDockTop),
+            )
         }
     }
 }
@@ -188,12 +147,6 @@ fun CollapsingSettingsScaffold(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val titleAreaHeight = SettingsTitleAreaHeight
-    val titleTravel = settingsTitleTravel
-    val titleTravelPx = with(LocalDensity.current) { titleTravel.toPx() }
-    val fraction by remember(titleTravelPx) {
-        derivedStateOf { (scrollState.value / titleTravelPx).coerceIn(0f, 1f) }
-    }
     Box(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -201,23 +154,22 @@ fun CollapsingSettingsScaffold(
                 .fillMaxHeight()
                 .widthIn(max = SettingsContentMaxWidth)
                 .fillMaxWidth()
+                // 顶栏区域不进滚动容器：内容永远不会滚到标题下面，所以标题栏不需要任何底色
+                // 去遮它（那条黑底就是之前用来遮这个的）。
+                .padding(top = statusBarTop + SettingsBarHeight)
                 .navigationBarsPadding()
                 .imePadding()
                 .verticalScroll(scrollState)
                 .clearFocusOnTap()
                 .padding(horizontal = 24.dp)
         ) {
-            Spacer(modifier = Modifier.height(statusBarTop + SettingsBarHeight + titleAreaHeight))
             content()
             Spacer(modifier = Modifier.height(32.dp))
         }
         CollapsingSettingsTitleBar(
             title = title,
             backDescription = stringResource(R.string.back),
-            fraction = fraction,
             statusBarTop = statusBarTop,
-            titleAreaHeight = titleAreaHeight,
-            titleTravel = titleTravel,
             onBack = onBack,
             actions = actions
         )
@@ -253,15 +205,6 @@ fun CollapsingSettingsLazyScaffold(
     content: LazyListScope.() -> Unit
 ) {
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val titleAreaHeight = SettingsTitleAreaHeight
-    val titleTravel = settingsTitleTravel
-    val titleTravelPx = with(LocalDensity.current) { titleTravel.toPx() }
-    val fraction by remember(titleTravelPx) {
-        derivedStateOf {
-            if (listState.firstVisibleItemIndex > 0) 1f
-            else (listState.firstVisibleItemScrollOffset / titleTravelPx).coerceIn(0f, 1f)
-        }
-    }
     Box(modifier = modifier.fillMaxSize()) {
         LazyColumn(
             state = listState,
@@ -270,13 +213,13 @@ fun CollapsingSettingsLazyScaffold(
                 .fillMaxHeight()
                 .widthIn(max = SettingsContentMaxWidth)
                 .fillMaxWidth()
+                // 顶栏区域不进滚动容器：内容永远不会滚到标题下面，所以标题栏不需要任何底色。
+                .padding(top = statusBarTop + SettingsBarHeight)
                 .navigationBarsPadding()
                 .imePadding()
                 .clearFocusOnTap()
                 .padding(horizontal = contentHorizontalPadding),
-            contentPadding = PaddingValues(top = statusBarTop + SettingsBarHeight)
         ) {
-            item { Spacer(modifier = Modifier.height(titleAreaHeight)) }
             content()
             if (aiDisclaimer) {
                 // The last thing on the page, where a footer belongs: everything above it is
@@ -298,10 +241,7 @@ fun CollapsingSettingsLazyScaffold(
         CollapsingSettingsTitleBar(
             title = title,
             backDescription = stringResource(R.string.back),
-            fraction = fraction,
             statusBarTop = statusBarTop,
-            titleAreaHeight = titleAreaHeight,
-            titleTravel = titleTravel,
             onBack = onBack,
             actions = actions
         )

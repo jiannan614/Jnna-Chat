@@ -149,4 +149,9 @@ internal fun StreamEvent.carriesModelOutput(): Boolean = when (this) {
     is StreamEvent.UsageUpdate -> false
     is StreamEvent.Retrying -> false
     is StreamEvent.Error -> false
+    // An announced image is already on disk and already billed: replaying the pass would spend
+    // the owner's money a second time for a picture the user can already see.
+    is StreamEvent.ImageGenerated -> true
+    // A heartbeat carries no visible output of its own.
+    is StreamEvent.ImageProgress -> false
 }

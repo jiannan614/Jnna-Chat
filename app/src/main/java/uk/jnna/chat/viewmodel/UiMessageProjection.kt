@@ -32,6 +32,28 @@ internal fun MessageContextTopology.toUiChatMessageStub(): ChatMessage =
         consumedAtPass = consumedAtPass,
     )
 
+/**
+ * The same row with every payload field dropped, so the renderer reads it from the per-message
+ * Room observation instead of the in-memory copy.
+ *
+ * A settled row deliberately keeps its committed payload, and the retired-overlay fence keeps that
+ * payload over Room's next projection. That is right for a finished Run and wrong for a **late
+ * patch** — an image card written after the row settled must show up at once, not on the next
+ * send — so the patch path calls this to hand rendering back to Room.
+ */
+internal fun ChatMessage.asPayloadStub(): ChatMessage = copy(
+    text = "",
+    images = emptyList(),
+    thoughts = null,
+    thoughtTitle = null,
+    tokenUsage = null,
+    thoughtTimeMs = null,
+    toolCall = null,
+    segments = null,
+    attachmentMeta = null,
+    retryText = null,
+)
+
 private fun String.isSyntheticMessageId(): Boolean =
     startsWith(Constants.TOOL_MSG_PREFIX) || startsWith(Constants.RESULT_MSG_PREFIX)
 

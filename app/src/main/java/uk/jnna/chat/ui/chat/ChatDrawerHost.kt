@@ -200,6 +200,12 @@ internal fun rememberChatDrawerState(): ChatDrawerState = remember {
 @Composable
 internal fun ChatDrawerHost(
     state: ChatDrawerState,
+    /**
+     * False also force-closes a drawer that is already open, so a caller can pass "the gesture is
+     * off right now" without a second close path. The chat screen uses it to keep the "+" panel and
+     * the side drawer from standing at once: both answer "more", and two of them stacked is what
+     * put a half-open conversation list on top of the panel.
+     */
     drawerEnabled: Boolean,
     motionPolicy: AgoraMotionPolicy,
     onDrawerProgress: (Float) -> Unit,

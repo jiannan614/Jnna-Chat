@@ -43,6 +43,7 @@ import uk.jnna.chat.service.AgoraForegroundService
 import uk.jnna.chat.service.AppForegroundTracker
 import uk.jnna.chat.ui.chat.ChatApp
 import uk.jnna.chat.ui.chat.FullScreenMediaPreviewDialog
+import uk.jnna.chat.ui.chat.ImageGenerationRequestHost
 import uk.jnna.chat.ui.chat.MediaPreviewTarget
 import uk.jnna.chat.ui.onboarding.WelcomeScreen
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
@@ -491,11 +492,26 @@ fun MainNavigation(
             )
 
             val groupSettingsConversationId by viewModel.groupSettingsTarget.collectAsState()
-            if (groupSettingsConversationId != null) {
-                // §10: the group settings page is a real settings screen over the chat, built from
-                // the same scaffold/theme as every other settings page (not a dialog).
+            // §10: the group settings page is a real settings screen over the chat, built from
+            // the same scaffold/theme as every other settings page (not a dialog). It slides in
+            // from the trailing edge like a pushed page instead of popping into existence.
+            val groupSettingsMotion = LocalAgoraMotionPolicy.current.allowSpatialTransitions
+            AnimatedVisibility(
+                visible = groupSettingsConversationId != null,
+                enter = if (groupSettingsMotion) {
+                    slideInHorizontally(tween(280)) { it } + fadeIn(tween(200))
+                } else {
+                    fadeIn(tween(160))
+                },
+                exit = if (groupSettingsMotion) {
+                    slideOutHorizontally(tween(240)) { it } + fadeOut(tween(180))
+                } else {
+                    fadeOut(tween(140))
+                },
+                modifier = Modifier.fillMaxSize().zIndex(2f),
+            ) {
                 Surface(
-                    modifier = Modifier.fillMaxSize().zIndex(2f),
+                    modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background,
                 ) {
                     uk.jnna.chat.ui.settings.group.GroupSettingsScreen(
@@ -538,6 +554,10 @@ fun MainNavigation(
                     )
                 }
             }
+            // §19: the image-generation permission ask. Hosted here rather than in ChatApp (which
+            // is at the 800-line cap) and rendered from a process-wide flow, so it appears the
+            // moment a request is published instead of waiting for a list rebuild.
+            ImageGenerationRequestHost()
             // A dedicated dialog gives the media viewer its own window above source sheets.
             FullScreenMediaPreviewDialog(
                 currentTarget = mediaPreviewTarget,

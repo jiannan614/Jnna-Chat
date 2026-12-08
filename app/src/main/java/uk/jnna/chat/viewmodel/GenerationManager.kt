@@ -6,7 +6,11 @@ import uk.jnna.chat.api.LlmProvider
 import uk.jnna.chat.api.ProviderConfig
 import uk.jnna.chat.api.StreamEvent
 import uk.jnna.chat.api.resolveRequest
+import uk.jnna.chat.api.openai.OpenAiImagesProvider
+import uk.jnna.chat.api.util.GeneratedImageStore
 import uk.jnna.chat.data.CustomProviderConfig
+import uk.jnna.chat.data.ImageGenerationUsage
+import uk.jnna.chat.data.ModelImageCapabilityResolver
 import uk.jnna.chat.data.replaceCustomProviderIdsForDisplay
 
 import uk.jnna.chat.data.local.MessageEntity
@@ -14,11 +18,13 @@ import uk.jnna.chat.model.ChatMessage
 import uk.jnna.chat.model.MessageStatus
 import uk.jnna.chat.model.Participant
 import uk.jnna.chat.model.RunEffectIdentity
+import uk.jnna.chat.model.ToolExecutionStates
 import uk.jnna.chat.R
 import uk.jnna.chat.service.AgoraForegroundService
 import uk.jnna.chat.service.AppForegroundTracker
 import uk.jnna.chat.api.util.ContextTokenEstimator
 import uk.jnna.chat.api.util.tokens.FixedContextComposition
+import uk.jnna.chat.util.AttachmentFiles
 import uk.jnna.chat.util.Constants
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +43,7 @@ internal suspend fun acquireGenerationForegroundLease(
     return acquire()
 }
 
-class GenerationManager(
+class GenerationManager internal constructor(
     private val app: Application,
     private val conversations: uk.jnna.chat.data.repository.ConversationRepository,
     private val context: android.content.Context,
@@ -45,6 +51,8 @@ class GenerationManager(
     memoryDao: uk.jnna.chat.data.local.MemoryDao? = null,
     userProfileDao: uk.jnna.chat.data.local.UserProfileDao? = null,
     globalWriteEnabled: () -> Boolean = { false },
+    /** §10 bridge; null disables markup-driven image jobs entirely. */
+    private val imageBridge: ImageBridgeDispatcher? = null,
 ) {
     private val providerPassEffects = ProviderPassEffectExecutor()
     private val runFinalizationExecutor = GenerationRunFinalizationExecutor(conversations)
@@ -169,6 +177,8 @@ class GenerationManager(
         // produces both halves, so the bubble, the database and the executed ops can never diverge.
         var terminalMemoryOps: List<uk.jnna.chat.api.MemoryOp> = emptyList()
         var terminalMemoryDropped = 0
+        /** Raw reply text kept only when it carried `<image_ops>`; the bridge re-parses it. */
+        var terminalImageMarkupText: String? = null
         // Captured while the request path is in scope; the terminal write lives in `finally` and
         // cannot see it. See the no-sources diagnostic below.
         var terminalSearchEffective = false
@@ -192,8 +202,12 @@ class GenerationManager(
             }
         }
 
+        // Generated images are claimed by this object until the terminal row owns them; the
+        // finally block releases the claim, so a path is never both unreferenced and undeletable.
+        val generatedImageOwner = Any()
+
         try {
-            val provider = requireRegisteredProvider(providerInstances, config.providerName)
+            val chatProvider = requireRegisteredProvider(providerInstances, config.providerName)
             onLoadingChange(true)
             // Slot ownership (generating flag / active set) is claimed synchronously by the
             // controller before this coroutine runs — GenerationManager no longer touches it.
@@ -246,6 +260,16 @@ class GenerationManager(
                 output.currentStatus = MessageStatus.ERROR
             }
 
+            if (output.currentStatus != MessageStatus.ERROR && ModelImageCapabilityResolver.isImageModel(config.modelId)) {
+                // §3.4 daily cap: this is the one place a direct image request is authorised to
+                // spend. Refusing here leaves the Run to settle as an error without any request.
+                val verdict = ImageGenerationUsage(context).tryConsume()
+                if (verdict is ImageGenerationQuota.Verdict.Rejected) {
+                    output.generationErrorMessage = imageQuotaMessage(context, verdict)
+                    output.currentStatus = MessageStatus.ERROR
+                }
+            }
+
             if (output.currentStatus != MessageStatus.ERROR) {
             val (currentPath, rawProviderConfig) = apiPathBuilder.build(
                 GenerationApiPathRequest(
@@ -260,6 +284,21 @@ class GenerationManager(
                 "messages=${currentPath.size} tools=${rawProviderConfig.tools.orEmpty().size}",
             )
             val providerConfig = rawProviderConfig
+            // A model that answers with images keeps the same mailbox, Run identity and terminal
+            // path; only the endpoint behind the provider slot changes. Text models never match,
+            // so their request path is byte-for-byte the one that shipped.
+            val provider = if (ModelImageCapabilityResolver.isImageModel(config.modelId)) {
+                OpenAiImagesProvider(
+                    name = chatProvider.name,
+                    defaultBaseUrl = chatProvider.defaultBaseUrl,
+                    apiKey = providerConfig.apiKey,
+                    store = GeneratedImageStore(app.filesDir),
+                    owner = generatedImageOwner,
+                    vendorFlavor = providerConfig.vendorFlavor,
+                )
+            } else {
+                chatProvider
+            }
             // `deepseekWebSearchEnabled` already holds the capability answer (the builder narrows
             // the raw switch to "this request really searches"), so the diagnostic reuses it
             // instead of deriving a second opinion.
@@ -421,10 +460,12 @@ val providerRequestIndex = providerRequestOrdinal
             }
 
             if (output.currentStatus != MessageStatus.ERROR) {
-                // A queue-steered interruption is a SUCCESSFUL turn even with no answer text.
+                // A queue-steered interruption is a SUCCESSFUL turn even with no answer text, and
+                // so is a turn whose whole output is images.
                 output.currentStatus = if (
                     output.totalText.isNotEmpty() ||
-                    output.totalThoughts.isNotEmpty()
+                    output.totalThoughts.isNotEmpty() ||
+                    output.generatedImages.isNotEmpty()
                 ) {
                     MessageStatus.SUCCESS
                 } else MessageStatus.ERROR
@@ -468,6 +509,15 @@ val providerRequestIndex = providerRequestOrdinal
                     val conversationExists = conversations.getConversation(conversationId) != null
                     if (conversationExists) {
                         output.thoughtTiming.finishCurrent()
+                        // A job that never delivered an image must not be persisted as still
+                        // running: the row would show a spinner nothing can ever resolve.
+                        output.toolOverlay.settleImagePlaceholders(
+                            if (output.currentStatus == MessageStatus.ERROR) {
+                                ToolExecutionStates.FAILED
+                            } else {
+                                ToolExecutionStates.STOPPED
+                            }
+                        )
                         // Bound the row's toolCallJson aggregate (#51) and the unbounded answer
                         // text column — together they can exceed the 2MB CursorWindow otherwise.
                         val generatedMessage = GenerationFinalSnapshot(
@@ -501,12 +551,21 @@ val providerRequestIndex = providerRequestOrdinal
                         terminalMemoryDropped = memoryParse.dropped
                         // The assistant turn is stored without the protocol block: replaying it
                         // would teach the model to copy its own markup back into the next reply.
-                        val finalMessage = if (memoryParse.text == projected.text) {
+                        val memoryStripped = if (memoryParse.text == projected.text) {
                             projected
                         } else {
                             projected.copy(text = memoryParse.text)
                         }
+                        // §10.1: same treatment for the image protocol — the row must not keep the
+                        // block, or a replay would teach the model to write it again.
+                        val imageParse = uk.jnna.chat.api.ImageMarkup.extractAndStrip(memoryStripped.text)
+                        val finalMessage = if (imageParse.text == memoryStripped.text) {
+                            memoryStripped
+                        } else {
+                            memoryStripped.copy(text = imageParse.text)
+                        }
                         terminalOutputText = finalMessage.text
+                        if (imageParse.ops.isNotEmpty()) terminalImageMarkupText = projected.text
                         // "Search is on" now means the request carried the switch. Whether the
                         // vendor actually searched is outside the client's control: Bailian in
                         // particular is documented as returning 200 with no source fields. Record
@@ -553,6 +612,21 @@ val providerRequestIndex = providerRequestOrdinal
                             // It remains non-authoritative, but gives a later explicit Stop the
                             // complete content to persist instead of an older SENDING checkpoint.
                             onStreamUpdate(finalMessage)
+                            // §10.4 phase 1: only after the row is durable may image jobs exist, and
+                            // never for a compaction row — a summary must not spend the user's key.
+                            val imageMarkupText = terminalImageMarkupText
+                            if (terminalPersisted && imageMarkupText != null &&
+                                !modelMessageId.startsWith(Constants.COMPACT_MSG_PREFIX)
+                            ) {
+                                imageBridge?.onMessageSettled(
+                                    conversationId,
+                                    modelMessageId,
+                                    imageMarkupText,
+                                    // §10.4 / §10.5: a group member reply carries the turn's budget;
+                                    // null is a 1:1 request, which may use the global default model.
+                                    config.groupImageQuota,
+                                )
+                            }
                             if (!terminalPersisted) {
                                 val failure =
                                     (outcome.durableResult as? RunFinalizationEffectCoordinator.Result.Failed)
@@ -570,6 +644,10 @@ val providerRequestIndex = providerRequestOrdinal
                     throw e
                 }
             }
+            // The terminal row (or its failure) now decides the fate of every generated path, so
+            // this generation's ownership claim has done its job. Holding it longer would make the
+            // files undeletable after the user removes the message.
+            AttachmentFiles.releaseLivePaths(generatedImageOwner)
             completionEffects.execute(
                 request = GenerationCompletionEffectsRequest(
                     terminalPersisted = terminalPersisted,

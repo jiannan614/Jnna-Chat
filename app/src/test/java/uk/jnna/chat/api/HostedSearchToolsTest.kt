@@ -48,6 +48,25 @@ class HostedSearchToolsTest {
     }
 
     @Test
+    fun sparkReasoningEndpointUsesSearchModeInsteadOfRefLabel() {
+        // xfyun.cn/doc/spark/X1http.html: X2 (/x2) and X1.5 (/v2) document
+        // {"type":"web_search","web_search":{"enable":true,"search_mode":"deep"}}.
+        val tools = resolveHostedSearchTools(
+            flavor = VendorFlavor.SPARK,
+            providerName = "讯飞星火",
+            modelId = "spark-x",
+            baseUrl = "https://spark-api-open.xf-yun.com/x2",
+        )
+        val tool = json.parseToJsonElement(
+            json.encodeToString(
+                kotlinx.serialization.builtins.ListSerializer(ToolDefinition.serializer()),
+                tools,
+            ),
+        ).jsonArray.single().jsonObject
+        assertEquals("{\"enable\":true,\"search_mode\":\"deep\"}", tool["web_search"]?.toString())
+    }
+
+    @Test
     fun deepSeekDeclaresABareToolOnFlashOnly() {
         val flash = json.parseToJsonElement(wire(VendorFlavor.DEEPSEEK, "deepseek-flash")).jsonArray
         assertEquals("{\"type\":\"deepseek_web_search\"}", flash.single().toString())

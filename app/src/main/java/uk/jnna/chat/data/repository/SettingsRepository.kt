@@ -28,6 +28,7 @@ import uk.jnna.chat.data.SettingsManager
 import uk.jnna.chat.data.ShellDeviceConfig
 import uk.jnna.chat.data.McpServerConfig
 import uk.jnna.chat.data.SystemPromptEntry
+import uk.jnna.chat.data.VendorFlavor
 import uk.jnna.chat.model.ModelId
 import uk.jnna.chat.model.OpenAiServiceTiers
 import uk.jnna.chat.model.ToolCallDisplayModes
@@ -461,24 +462,22 @@ class SettingsRepository(
         }
     }
 
-    fun setCustomProviderResponsesApiEnabled(name: String, enabled: Boolean) {
-        if (!CustomProviderNamePolicy.isAllowed(name)) return
-        scope.launch {
-            settingsManager.saveCustomProviders(customProviders.value.map { config ->
-                if (config.name == name) config.copy(responsesApiEnabled = enabled) else config
-            })
-        }
-    }
+    /** Rewrites one provider's config; every other field and every other provider stay untouched. */
+    private fun updateCustomProvider(name: String, edit: (CustomProviderConfig) -> CustomProviderConfig) =
+        customProviders.value.map { if (it.name == name) edit(it) else it }
 
     fun updateCustomProviderProtocol(name: String, protocol: CustomEndpointProtocol) {
         if (!CustomProviderNamePolicy.isAllowed(name)) return
         scope.launch {
-            val updated = customProviders.value.map { config ->
-                if (config.name == name) config.copy(protocol = protocol) else config
-            }
             settingsManager.saveCustomEndpointResolution(name, null)
-            settingsManager.saveCustomProviders(updated)
+            settingsManager.saveCustomProviders(updateCustomProvider(name) { it.copy(protocol = protocol) })
         }
+    }
+
+    /** Pins the request dialect; [VendorFlavor.AUTO] hands the choice back to the endpoint host. */
+    fun setCustomProviderVendorFlavor(name: String, flavor: VendorFlavor) {
+        if (!CustomProviderNamePolicy.isAllowed(name)) return
+        scope.launch { settingsManager.saveCustomProviders(updateCustomProvider(name) { it.copy(vendorFlavor = flavor) }) }
     }
 
     fun deleteCustomProvider(name: String) {

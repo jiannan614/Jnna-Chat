@@ -393,6 +393,10 @@
     <string name="color_scheme_lavender">薰衣草</string>
     <string name="color_scheme_slate">岩灰</string>
     <string name="color_scheme_ocean">海洋</string>
+    <string name="color_scheme_amber">琥珀</string>
+    <string name="color_scheme_mint">薄荷</string>
+    <string name="color_scheme_copper">銅棕</string>
+    <string name="color_scheme_plum">梅紫</string>
     <string name="scheme_style">方案風格</string>
     <string name="scheme_style_tonal_spot">色調聚焦</string>
     <string name="scheme_style_expressive">活潑</string>

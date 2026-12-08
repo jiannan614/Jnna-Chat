@@ -44,6 +44,8 @@ import uk.jnna.chat.ui.common.ThinkingEffortCard
 import uk.jnna.chat.ui.common.openAiServiceTierShortLabel
 import uk.jnna.chat.ui.common.thinkingControlShortLabel
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
+import uk.jnna.chat.ui.chat.rememberImageJobSendBlocked
+import androidx.compose.ui.text.style.TextOverflow
 import uk.jnna.chat.viewmodel.ConversationComposerController
 import uk.jnna.chat.viewmodel.ConversationComposerSnapshot
 import uk.jnna.chat.viewmodel.ConversationComposerSubmissionController
@@ -54,6 +56,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.jnna.chat.data.CustomProviderConfig
+import uk.jnna.chat.data.ModelImageCapabilityResolver
 import uk.jnna.chat.data.thinkingCapabilityForSelectedModel
 import uk.jnna.chat.model.ModelId
 import uk.jnna.chat.model.OpenAiServiceTiers
@@ -172,6 +175,10 @@ internal fun ChatBottomBar(
     val thinkingCapability = remember(selectedModel, customProviders) {
         thinkingCapabilityForSelectedModel(selectedModel, customProviders)
     }
+    // An image model answers with pixels: it has no reasoning switch and no web-search switch, so
+    // neither control is offered for it. Hiding beats disabling — a control that cannot do anything
+    // reads as a bug, and the request side would ignore both anyway.
+    val selectedModelIsImageModel = ModelImageCapabilityResolver.isImageModel(selectedModel)
     val displayedThinking = ThinkingResolution.resolve(
         thinkingCapability,
         thinkingEnabled,
@@ -574,7 +581,9 @@ internal fun ChatBottomBar(
             // so they belong to the "what will be sent" cluster on the left.
             // Group chats: thinking is per member (member settings own the level), so the
             // conversation-level toggle would edit a value no member request reads — hide it.
-            if (!groupMode && (thinkingCapability.canDisableThinking || displayedThinkingEnabled)) {
+            if (!groupMode && !selectedModelIsImageModel &&
+                (thinkingCapability.canDisableThinking || displayedThinkingEnabled)
+            ) {
                 ComposerCapabilityToggle(
                     iconRes = R.drawable.neurology_24,
                     active = displayedThinkingEnabled,
@@ -583,7 +592,15 @@ internal fun ChatBottomBar(
                     onClick = { showThinkingCard = !showThinkingCard },
                 )
             }
-            if (deepseekWebSearchAvailable && !groupMode) {
+            // Model-level support belongs in the render condition, not only in the enabled state: a
+            // visible icon that cannot be switched on is a dead control, and the user cannot tell it
+            // apart from a broken one. The two booleans answer different questions — availability
+            // asks whether this endpoint offers search at all (an unrecognised relay host answers
+            // no and never reaches here), model support asks whether this model accepts it
+            // (official DeepSeek Pro, Doubao, Kimi, Step: no).
+            if (deepseekWebSearchAvailable && deepseekWebSearchModelSupported &&
+                !groupMode && !selectedModelIsImageModel
+            ) {
                 ComposerCapabilityToggle(
                     icon = Icons.Default.TravelExplore,
                     active = deepseekWebSearchEnabled && deepseekWebSearchModelSupported,
@@ -605,6 +622,17 @@ internal fun ChatBottomBar(
                     composer.showContextBreakdown = true
                 },
                 onDismissRequest = {},
+            )
+        }
+        // §16: a blocked send button needs a visible reason, or it reads as a frozen app.
+        if (rememberImageJobSendBlocked(composerOwnerId)) {
+            Text(
+                text = stringResource(R.string.image_gen_waiting_hint),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
             )
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

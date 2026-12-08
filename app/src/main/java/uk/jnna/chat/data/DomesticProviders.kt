@@ -64,7 +64,7 @@ private object ThinkingDialectSerializer : KSerializer<ThinkingDialect> {
  *
  * [flavor] encodes the vendor's private request dialects (reasoning switch shape, effort enum,
  * web-search switch). [defaultModels] lists the vendor's current TEXT models per the vendor API
- * reference (2026-11 snapshot) — image and video generation models are deliberately excluded,
+ * reference (2026-12-08 snapshot) — image and video generation models are deliberately excluded,
  * this app is a chat client. They seed the provider's model list so the picker is usable before
  * a `/models` sync succeeds; a successful sync replaces them with the endpoint's live list.
  */
@@ -85,14 +85,16 @@ data class DomesticProviderPreset(
 object DomesticProviderPresets {
 
     /**
-     * The curated list is deliberately short: DeepSeek (real built-in adapter), 通义千问, 豆包 and
-     * 腾讯混元. Every other vendor — including 智谱 GLM — is added by the user as an
-     * OpenAI-compatible custom endpoint, which keeps the per-vendor dialect surface small enough
-     * to verify.
+     * Every vendor whose official API this build has a verified request dialect for.
      *
-     * Removed presets (Kimi, MiniMax, 文心一言, 讯飞星火, 阶跃星辰, 硅基流动) still have their
-     * [VendorFlavor] mappings in this file: records created before the cut keep their dialect, and
-     * a user who recreates one by hand simply gets compatibility mode instead.
+     * DeepSeek is not in this list on purpose: it is a real built-in adapter
+     * (`Constants.PROVIDER_DEEPSEEK`), not a preset-derived custom provider. The
+     * others are one-click custom providers with the vendor's base URL, dialect and flavor
+     * pre-filled — [VendorDialectTable] is what makes their requests correct, so a preset never has
+     * to teach the request builder anything.
+     *
+     * SiliconFlow is deliberately absent: it is an aggregator with no dialect entry of its own, so a
+     * preset for it could only ever send the compatibility-mode body.
      */
     val all: List<DomesticProviderPreset> = listOf(
         DomesticProviderPreset(
@@ -121,6 +123,60 @@ object DomesticProviderPresets {
             flavor = VendorFlavor.HUNYUAN,
             defaultModels = listOf("hy4", "hy3"),
             note = "联网走顶层 web_search_options；需先在厂商控制台开通联网插件（QPS 5）",
+        ),
+        DomesticProviderPreset(
+            id = "glm",
+            displayName = "智谱 GLM",
+            baseUrl = "https://open.bigmodel.cn/api/paas/v4",
+            thinkingDialect = ThinkingDialect.THINKING_OBJECT,
+            flavor = VendorFlavor.GLM,
+            defaultModels = listOf("glm-5.4", "glm-5.3", "glm-5.3-flash", "glm-5.2"),
+            note = "联网走 tools 内嵌 web_search；5.3/5.4 不支持关闭思考，5.2 起才有推理强度档位",
+        ),
+        DomesticProviderPreset(
+            id = "kimi",
+            displayName = "Kimi",
+            baseUrl = "https://api.moonshot.cn/v1",
+            thinkingDialect = ThinkingDialect.THINKING_OBJECT,
+            flavor = VendorFlavor.KIMI,
+            defaultModels = listOf("kimi-k3", "kimi-k3.1-pro", "kimi-k2.7-code", "kimi-k2.6"),
+            note = "K3 只认 reasoning_effort（low/high/max），K2.x 只认 thinking 开关；采样参数被厂商固定，不发送",
+        ),
+        DomesticProviderPreset(
+            id = "ernie",
+            displayName = "文心一言",
+            baseUrl = "https://qianfan.baidubce.com/v2",
+            thinkingDialect = ThinkingDialect.THINKING_OBJECT,
+            flavor = VendorFlavor.ERNIE,
+            defaultModels = listOf("ernie-5.1", "ernie-light-dt-1.0", "ernie-5.5-flash-preview"),
+            note = "ernie-5.1 走 enable_thinking + thinking_budget，其余走 thinking 开关 + reasoning_effort；联网走顶层 web_search",
+        ),
+        DomesticProviderPreset(
+            id = "spark",
+            displayName = "讯飞星火",
+            baseUrl = "https://spark-api-open.xf-yun.com/x2",
+            thinkingDialect = ThinkingDialect.NONE,
+            flavor = VendorFlavor.SPARK,
+            defaultModels = listOf("spark-x"),
+            note = "X2 走 /x2、X1.5 走 /v2，model 都是 spark-x；鉴权填 APIpassword；思考走 thinking 字段，联网走 tools 内嵌 web_search",
+        ),
+        DomesticProviderPreset(
+            id = "minimax",
+            displayName = "MiniMax",
+            baseUrl = "https://api.minimax.cn/v1",
+            thinkingDialect = ThinkingDialect.REASONING_EFFORT,
+            flavor = VendorFlavor.MINIMAX,
+            defaultModels = listOf("MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.5"),
+            note = "M3 可用 thinking 开关（disabled/adaptive），M2.x 无法关闭；联网仅 Responses API，应用内不提供",
+        ),
+        DomesticProviderPreset(
+            id = "step",
+            displayName = "阶跃星辰",
+            baseUrl = "https://api.stepfun.com/v1",
+            thinkingDialect = ThinkingDialect.REASONING_EFFORT,
+            flavor = VendorFlavor.STEP,
+            defaultModels = listOf("step-5", "step-3.7-flash", "step-3.5-flash"),
+            note = "推理强度走 output_config.effort（low/medium/high），没有关闭开关；无 Chat 侧联网",
         ),
     )
 

@@ -38,8 +38,9 @@ class DrawerSearchLoadingSourceContractTest {
         val searchBar = source("ui/chat/search/DrawerSearchBar.kt")
         val searchResultItem = source("ui/chat/search/ChatSearchResultItem.kt")
 
-        // The projection carries lastUpdated so the drawer can bucket conversations by date.
-        assertTrue(dao.contains("SELECT id, title, systemPromptId, modelId, taskId, origin, graduated, hasUnreadGeneration, isPinned, selectedBranchesJson, lastUpdated FROM conversations WHERE taskId IS NULL ORDER BY lastUpdated DESC"))
+        // The projection carries lastUpdated so the drawer can bucket conversations by date, and
+        // isArchived (§15) so the 归档 section can be split out of the same bounded query.
+        assertTrue(dao.contains("SELECT id, title, systemPromptId, modelId, taskId, origin, graduated, hasUnreadGeneration, isPinned, isArchived, selectedBranchesJson, lastUpdated FROM conversations WHERE taskId IS NULL ORDER BY lastUpdated DESC"))
         assertTrue(dao.contains("fun getAllConversations(): Flow<List<ChatConversation>>"))
         assertFalse(dao.contains("SELECT * FROM conversations WHERE taskId IS NULL"))
         assertTrue(repository.contains("fun getAllConversations(): Flow<List<ChatConversation>> = chatDao.getAllConversations()"))

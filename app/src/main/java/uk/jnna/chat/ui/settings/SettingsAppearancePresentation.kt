@@ -20,6 +20,10 @@ internal fun presetDisplayName(preset: ColorSchemePreset): String = when (preset
     ColorSchemePreset.LAVENDER -> stringResource(R.string.color_scheme_lavender)
     ColorSchemePreset.SLATE -> stringResource(R.string.color_scheme_slate)
     ColorSchemePreset.OCEAN -> stringResource(R.string.color_scheme_ocean)
+    ColorSchemePreset.AMBER -> stringResource(R.string.color_scheme_amber)
+    ColorSchemePreset.MINT -> stringResource(R.string.color_scheme_mint)
+    ColorSchemePreset.COPPER -> stringResource(R.string.color_scheme_copper)
+    ColorSchemePreset.PLUM -> stringResource(R.string.color_scheme_plum)
 }
 
 @Composable

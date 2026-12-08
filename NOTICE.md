@@ -26,7 +26,7 @@
 |---|---|
 | 名称 | **Jnna** |
 | 应用 ID / 命名空间 | `uk.jnna.chat`（上游为 `com.newoether.agora`） |
-| 版本 | 1.2.0-BETA（versionCode 33） |
+| 版本 | 1.3.0（versionCode 34） |
 | 修改起始 | 2026-11 |
 | 修改方 | Jnna 分支维护者 |
 
@@ -74,14 +74,35 @@
   说话人标签的单条用户消息，L2 最前注入「当前情境」卡，群事实卡/群记忆带记录者溯源与归属声明，
   @成员追问的指代词按程序抽取继承上一成员回复的实体。功能仍在迭代，不保证完善。
 - **DeepSeek 提供商**（`api/openai/DeepSeekProvider.kt`）：内置默认端点 `https://api.deepseek.com`。
-- **服务端联网搜索**：按条件声明 `{"type":"deepseek_web_search"}`（提供商为 DeepSeek 且模型名含 `flash`），
-  解析 `delta.annotations` 中的 `url_citation` 生成本地引用事件（`api/openai/ChatCitationEvents.kt`）。
+- **服务端联网搜索**：按厂商传输协议分流声明托管搜索工具/请求体开关（DeepSeek flash、GLM/星火、
+  千问/混元/文心、MiniMax Responses），解析 `delta.annotations` 中的 `url_citation` 生成本地引用
+  事件（`api/openai/ChatCitationEvents.kt`）；1.3.0 起兼容模式（非官方域名端点）不提供联网。
 - **工具语法清洗**（`api/ServerToolMarkup.kt`）：当模型把工具调用写成正文（DSML 方言）时，请求重放与界面渲染都会剥离，
   并在声明服务端工具时追加一段系统提示，说明搜索由服务端执行、没有客户端函数可调。
-- **国产模型预设**（`data/DomesticProviders.kt`）：预设收敛为 3 家（千问/豆包/混元）的 baseUrl 与思考方言；
-  其余厂商的方言映射保留，仅用于历史记录与手动接入；
-  `ThinkingDialectResolver` 按 `thinking_object` / `enable_thinking` / `reasoning_effort` / `none` 生成请求参数。
-- **品牌与标识**：应用名、启动图标（含自适应图标）、主题名 `Theme.JnnaChat`、相册目录
+- **厂商方言表与国产预设（1.3.0 重做）**（`data/VendorDialect.kt`、`data/VendorDialectTable.kt`、
+  `data/DomesticProviders.kt`）：思考开关形状、推理强度枚举、联网字段、长度字段与采样剥离策略
+  收进一张按官方文档逐条注明来源的方言表，覆盖 10 家国产厂商，档位按模型级能力表裁剪；
+  `DomesticRequestAdapter` 改为读表投影。内置预设由 3 家扩充到 **9 家**（千问/豆包/混元 +
+  智谱 GLM/Kimi/文心/星火/MiniMax/阶跃），手建端点默认按接口地址域名判定方言、可手动指定。
+  接口地址非厂商官方域名时一律走标准 OpenAI 兼容请求体，不发联网字段、不按模型名猜方言。
+- **生图桥与媒体查看（1.3.0）**（`viewmodel/ImageBridgeDispatcher.kt`、`ImageJobRegistry.kt`、
+  `ui/chat/message/GeneratedImageCard.kt`、`ui/chat/FullScreenMediaViewer.kt`）：文本模型经正文
+  标记申请生图，申请改为进程级状态流驱动的即时确认弹窗（不写消息卡片，确认才发起请求、忽略
+  不扣额度）；出图落进消息图片列，视觉模型下一轮自动带图、图转文模型转写缓存。全屏看图器
+  新增下载按钮，图片存 `Pictures/Jnna`、视频存 `Movies/Jnna`，按真实类型落盘并在窗口内提示。
+- **会话归档（1.3.0）**：侧边栏归档区置顶，`conversations.isArchived` 纯增量列。
+- **群聊增强（1.3.0）**：群头像、成员排序、成员级生图开关（默认关）、群级生图模型与每回合
+  出图上限（未配置则整群不出图、不回落 1:1 默认）；成员请求配置完全隔离；群设置改为独立两屏
+  界面；每回合生图名额按排序注入前 K 个成员。
+- **玻璃材质配方表与配色（1.3.0）**（`ui/theme/GlassMaterialSpec.kt`）：六种材质
+  （液体/亚克力/磨砂/透明/纸/黑色碳纤维）全部参数收进一张表；「拉丝金属」改为黑色碳纤维，
+  存储值不变。配色 8 → 12 套（琥珀/薄荷/赤铜/梅紫），对比度均 ≥ 4.5:1。消息气泡新增
+  「仅用户气泡」样式，操作条收进「复制/分享/更多」并新增耗时。
+- **记忆拼图页与 type 协议（1.3.0）**：记忆内容页改为五块固定卡片，整行可点编辑，新增记忆数据
+  组与注入预览卡；记忆操作改由 `type` 字段决定进画像还是全局记忆（旧 `key`/`scope` 格式完全
+  兼容）；消息记忆卡片显示类型，不加数据库列。
+- **品牌与标识**：应用名、启动图标（含自适应图标，1.3.0 换新 Logo：标按画布 50% 居中落在
+  66/108 安全区，背景纯黑）、主题名 `Theme.JnnaChat`、相册目录
   `Pictures/JnnaChat`、引导页动画（由内置 MP4 改为 Compose 绘制）、关于页（0.6.0 起为
   「缘起 / 定位 / 重构 / 合规与边界 / 声明」五块叙事 + 许可证全文入口）。
 - **提供商图标**：`res/drawable/provider_*.xml` 取自社区图标库 **lobe-icons**
@@ -106,11 +127,13 @@
 ### 3.3 行为变化
 
 - 请求**不再携带任何客户端工具声明**；`GenerationApiPathBuilder` 只在上述 DeepSeek 联网条件下声明一个服务端工具。
-- Room 数据库版本 45：上游 `MIGRATION_36_37` 清空语义索引与自动化表；`tasks` / `loops` / `embeddings`
+- Room 数据库版本 47：上游 `MIGRATION_36_37` 清空语义索引与自动化表；`tasks` / `loops` / `embeddings`
   表结构保留以维持迁移链，但本分支不再写入或读取其内容。后续迁移新增记忆
   （`memories`、`memory_op_records`、`user_profile`）与群聊（`groups`、`group_members`、`group_fact_cards`）表，
   为 `memories` 增加展示用 `title` 列（43 → 44），再为 `memories` 增加 `conflictOf`、
-  `user_profile` 增加 `altContent`/`altUpdatedAt`（44 → 45，均纯增量）。
+  `user_profile` 增加 `altContent`/`altUpdatedAt`（44 → 45）；1.3.0 为群表增加
+  `avatarUri`/`imageGenModel`/`maxImagesPerTurn`、成员表增加 `sortOrder`/`imageGeneration`
+  （45 → 46），为 `conversations` 增加 `isArchived`（46 → 47），均纯增量。
 - 设置导航仅保留：服务（提供商、模型）、回复（系统指令、生成、上下文、标题生成）、多模态（图像转述）、
   记忆与数据（记忆、数据控制）、外观与语言、开发者（隐藏）、关于。
 - `AndroidManifest.xml` 不再声明 WebUI 服务、自动化/开机/Shell/询问用户等接收器、沙箱文档提供者及相关权限。
@@ -138,6 +161,10 @@
 - 0.7.0 起**内置预设收敛为 4 家**（千问/智谱/豆包/混元），Kimi、MiniMax、文心、星火、阶跃、
   硅基流动的预设条目移除，改由用户以自定义端点（兼容模式）接入；已创建的记录与其
   `VendorFlavor` 保留。`data/VendorFlavor.kt` 中的方言映射不删除，仅不再暴露预设入口。
+- 1.3.0 起**内置预设扩充到 9 家**（新增智谱 GLM/Kimi/文心/星火/MiniMax/阶跃），方言判定改为
+  只认接口地址域名；**兼容模式不再提供联网**（请求不发联网字段、界面不显示开关）。
+  MiniMax 不再提供推理档位（官方未文档化 `reasoning_effort`）；千问/豆包/MiniMax 长度字段
+  改用 `max_completion_tokens`；思考模式下按厂商剥离采样参数。
 
 ### 3.4 协议与署名
 
@@ -204,7 +231,15 @@ export/import with append-or-overwrite modes and model-mediated conflict resolut
 retrieval) and an experimental group-chat mode (BETA, with speaker-labelled transcripts, a
 per-member situation card and recorder provenance on shared facts/memories to keep members from
 absorbing each other's personas) were added; the upstream
-memory/RAG system remains removed. The full list is in section 3 above.
+memory/RAG system remains removed. As of 1.3.0, vendor request dialects are driven by a single
+table sourced from each vendor's official documentation (10 Chinese vendors, model-level thinking
+caps, 9 built-in presets; non-official endpoints run in compatibility mode without web search),
+image-generation requests became an instant confirmation dialog backed by a process-level state
+flow, the fullscreen media viewer gained one-tap save for images and videos, conversations can be
+archived, group chats gained avatars, member ordering and opt-in per-member image generation with a
+group-level model and per-turn cap, six glass materials live in one spec table with 12 colour
+schemes and a third bubble style, and the memory content page became a fixed-card puzzle layout
+with a type-driven write protocol (legacy format still accepted). The full list is in section 3 above.
 
 Upstream's name, logo and screenshots are not covered by the code licence and are not used as a
 claim of origin or endorsement. This build carries no native code and no bundled model runtime;

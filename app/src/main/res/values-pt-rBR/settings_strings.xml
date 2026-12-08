@@ -406,6 +406,10 @@
     <string name="color_scheme_lavender">Lavanda</string>
     <string name="color_scheme_slate">Ardósia</string>
     <string name="color_scheme_ocean">Oceano</string>
+    <string name="color_scheme_amber">Âmbar</string>
+    <string name="color_scheme_mint">Menta</string>
+    <string name="color_scheme_copper">Cobre</string>
+    <string name="color_scheme_plum">Ameixa</string>
     <string name="scheme_style">Estilo do esquema</string>
     <string name="scheme_style_tonal_spot">Ponto tonal</string>
     <string name="scheme_style_expressive">Expressivo</string>

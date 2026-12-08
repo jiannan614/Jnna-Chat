@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">Aún no hay ningún modelo de imagen activado: activa uno en Ajustes → Modelos</string>
+    <string name="group_info">Información del grupo</string>
+    <string name="group_group_generation">Generación del grupo</string>
+    <string name="group_image_model">Modelo de imagen</string>
+    <string name="group_image_model_desc">Los miembros solo pueden pedir imágenes si aquí hay un modelo. Déjalo sin configurar para ocultar la generación de imágenes en este grupo.</string>
+    <string name="group_image_model_clear">Sin generación de imágenes</string>
+    <string name="group_max_images_per_turn">Imágenes por turno</string>
+    <string name="group_max_images_per_turn_desc">Cuántos miembros pueden pedir una imagen en un turno. El resto responde igual; solo se omite su petición de imagen en silencio.</string>
+    <string name="group_max_images_per_turn_value">%1$d por turno</string>
+    <string name="group_member_allow_images">Permitir imágenes</string>
+    <string name="group_member_allow_images_desc">Este miembro puede pedir una imagen en su respuesta. Cada imagen cuesta una petición con tu clave.</string>
+    <string name="group_member_delete_confirm">Este miembro y su personaje se quitarán del grupo. No se puede deshacer.</string>
+    <string name="group_member_max_output_value">Salida máxima: %1$d tokens</string>
+</resources>

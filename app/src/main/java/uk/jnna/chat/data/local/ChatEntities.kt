@@ -127,6 +127,8 @@ data class ChatEntity(
     /** True after a completed model generation until this conversation becomes the open target. */
     val hasUnreadGeneration: Boolean = false,
     @ColumnInfo(defaultValue = "0") val isPinned: Boolean = false,
+    /** §15: moved out of the main list into the drawer's 归档 section; nothing is deleted. */
+    @ColumnInfo(defaultValue = "0") val isArchived: Boolean = false,
 )
 
 /** A saved automation: a prompt + schedule that fans out a fresh conversation on each run. */

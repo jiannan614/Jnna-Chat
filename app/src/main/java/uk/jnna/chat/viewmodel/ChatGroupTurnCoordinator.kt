@@ -85,6 +85,15 @@ internal class ChatGroupTurnCoordinator(
         }
         val trigger = ChatGroupTurnTrigger.of(triggerText)
         val peerNames = members.map { it.name }.filter { it.isNotBlank() }
+        // §10.5 / §10.6: the turn's image budget is created here and nowhere else — the dispatcher is
+        // a process singleton, so a token living there would leak into another conversation. A blank
+        // model id means the group has no image model: no protocol, no card, no 1:1 fallback.
+        val imageQuota = groupImageQuota(group.imageGenModel, group.maxImagesPerTurn)
+        val mayDraw = if (imageQuota.enabled) {
+            groupImageMembers(members, route.memberIds, group.maxImagesPerTurn)
+        } else {
+            emptySet()
+        }
         val admissions = route.memberIds.mapIndexedNotNull { index, memberId ->
             members.firstOrNull { it.id == memberId }?.let { member ->
                 admissionFor(
@@ -118,6 +127,12 @@ internal class ChatGroupTurnCoordinator(
                     ),
                     memory = memory,
                     factProvenanceNotice = factNotice,
+                    imageProtocol = if (member.id in mayDraw) {
+                        MemoryPromptSection.IMAGE_PROTOCOL_TEXT
+                    } else {
+                        null
+                    },
+                    imageQuota = imageQuota,
                 )
             }
         }
@@ -128,6 +143,17 @@ internal class ChatGroupTurnCoordinator(
             route = route,
         )
     }
+
+    /**
+     * §10.5 / §10.6: the turn budget for a group, or `null` for a 1:1 chat (which keeps using the
+     * global default model). A group **always** gets an object — a blank model id disables image
+     * generation for the whole group instead of falling back to the 1:1 default.
+     */
+    private fun groupImageQuota(imageGenModel: String?, maxImagesPerTurn: Int): GroupTurnImageQuota =
+        GroupTurnImageQuota(
+            modelId = imageGenModel?.trim().orEmpty(),
+            maxPerTurn = maxImagesPerTurn,
+        )
 
     private fun triggerWayOf(reason: uk.jnna.chat.group.GroupRouteReason?): String = when (reason) {
         uk.jnna.chat.group.GroupRouteReason.ADDRESSED -> "用户@你"
@@ -217,11 +243,14 @@ internal class ChatGroupTurnCoordinator(
         base: GenerationAdmissionSnapshot,
     ): GroupMemberAdmission? {
         val dao = groupDao() ?: return null
-        dao.group(conversationId) ?: return null
+        val group = dao.group(conversationId) ?: return null
         val members = dao.members(conversationId)
         val member = members.firstOrNull() ?: return null
         val memory = buildGroupMemory(conversationId, members)
         val facts = factCards(conversationId)
+        // §10.5: the fallback answers as a member of the same group, so it must carry the same
+        // "no group image model → nothing is generated" policy as a routed member.
+        val imageQuota = groupImageQuota(group.imageGenModel, group.maxImagesPerTurn)
         return admissionFor(
             base = base,
             member = member,
@@ -236,6 +265,12 @@ internal class ChatGroupTurnCoordinator(
             ),
             memory = memory,
             factProvenanceNotice = facts.isNotEmpty() && !memory.conversationBlockPresent,
+            imageProtocol = if (imageQuota.enabled && member.imageGeneration) {
+                MemoryPromptSection.IMAGE_PROTOCOL_TEXT
+            } else {
+                null
+            },
+            imageQuota = imageQuota,
         )
     }
 
@@ -292,6 +327,8 @@ internal class ChatGroupTurnCoordinator(
         situationCard: String? = null,
         memory: MemoryInjection? = null,
         factProvenanceNotice: Boolean = false,
+        imageProtocol: String? = null,
+        imageQuota: GroupTurnImageQuota? = null,
     ): GroupMemberAdmission? {
         val providerName = providers.providerForModel(member.model)
         val canonical = providers.canonicalModelId(member.model)
@@ -325,6 +362,15 @@ internal class ChatGroupTurnCoordinator(
             situationCard = situationCard,
             memory = memory,
             factProvenanceNotice = factProvenanceNotice,
+            // §2.1 S2: transcription must be decided against this member's model, not the
+            // conversation's. The settings are read here because this is the only place that holds
+            // the repository; the decision itself stays inside the pure admission function.
+            transcriptionEnabled = settings.imageTranscriptionEnabled.value,
+            transcriptionEnabledModels = settings.imageTranscriptionEnabledModels.value,
+            // §5.2 / §10.5: the group decides who may draw; the prompt and the UI entry read the
+            // same two values (`imageGenModel` + the member's own switch).
+            imageProtocol = imageProtocol,
+            imageQuota = imageQuota,
         )
     }
 }

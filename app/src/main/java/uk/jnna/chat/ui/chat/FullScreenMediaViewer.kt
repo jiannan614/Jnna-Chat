@@ -138,13 +138,19 @@ fun FullScreenMediaViewer(
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(24.dp)
             ) {
-                Surface(
-                    onClick = { closing = true },
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.shadow(8.dp, CircleShape)
-                ) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.provider_close), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp).padding(12.dp))
+                Row(verticalAlignment = Alignment.Top) {
+                    // §19: download sits left of the close button, icon only — the viewer already
+                    // has a top bar, and a second labelled capsule down there competed with it.
+                    MediaSaveButton(url = url, isVideo = true, onMessage = onMessage)
+                    Spacer(Modifier.width(12.dp))
+                    Surface(
+                        onClick = { closing = true },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        modifier = Modifier.shadow(8.dp, CircleShape)
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.provider_close), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp).padding(12.dp))
+                    }
                 }
             }
         }
@@ -332,7 +338,7 @@ private fun MediaPager(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
                 if (urls.size > 1) {
                     Surface(
@@ -349,6 +355,13 @@ private fun MediaPager(
                     }
                 }
                 Spacer(Modifier.weight(1f))
+                // §19: the current page's own source, icon only, left of the close button.
+                MediaSaveButton(
+                    url = urls[pagerState.currentPage],
+                    isVideo = currentPageIsVideo == true,
+                    onMessage = onMessage,
+                )
+                Spacer(Modifier.width(12.dp))
                 Surface(
                     onClick = { requestClose() },
                     shape = CircleShape,
@@ -388,13 +401,18 @@ private fun SingleImage(
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(24.dp)
         ) {
-            Surface(
-                onClick = onClose,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                modifier = Modifier.shadow(8.dp, CircleShape)
-            ) {
-                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.provider_close), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp).padding(12.dp))
+            Row(verticalAlignment = Alignment.Top) {
+                // §19: icon only, left of the close button.
+                MediaSaveButton(url = url, isVideo = false, onMessage = onMessage)
+                Spacer(Modifier.width(12.dp))
+                Surface(
+                    onClick = onClose,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.shadow(8.dp, CircleShape)
+                ) {
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.provider_close), tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(48.dp).padding(12.dp))
+                }
             }
         }
     }

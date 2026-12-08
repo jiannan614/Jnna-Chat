@@ -43,6 +43,8 @@ internal object PortableSettingsArchive {
     suspend fun toJsonObject(
         sm: SettingsManager,
         customFontIncluded: Boolean,
+        /** Read from [ImageGenerationSettings]; it has no SettingsManager accessor. */
+        imageGenAskBefore: Boolean = true,
     ): JsonObject = buildJsonObject {
         put("selectedModel", JsonPrimitive(sm.selectedModel.first()))
         putEncoded("customModels", sm.customModels.first())
@@ -102,6 +104,7 @@ internal object PortableSettingsArchive {
         put("imageGenEnabled", JsonPrimitive(sm.imageGenEnabled.first()))
         putNullableString("imageGenModel", sm.imageGenModel.first())
         put("imageGenSize", JsonPrimitive(sm.imageGenSize.first()))
+        put("imageGenAskBefore", JsonPrimitive(imageGenAskBefore))
         put("searchContextWindow", JsonPrimitive(sm.searchContextWindow.first()))
         put("searchMatchLimit", JsonPrimitive(sm.searchMatchLimit.first()))
         put("ragThreshold", JsonPrimitive(sm.ragThreshold.first()))
@@ -193,6 +196,12 @@ internal object PortableSettingsArchive {
         replace: Boolean,
         allowLegacySecrets: Boolean,
         restoredCustomFont: RestoredCustomFont?,
+        /**
+         * Writes the ask/allow switch, which has no SettingsManager accessor. It sits **before**
+         * [resolveSystemPromptId] on purpose: existing callers pass the prompt resolver as a trailing
+         * lambda, and a new trailing parameter would silently swallow it.
+         */
+        imageGenAskBeforeWriter: suspend (Boolean) -> Unit = {},
         resolveSystemPromptId: (String?) -> String?,
     ): List<String> {
         val warnings = mutableListOf<String>()
@@ -377,6 +386,7 @@ internal object PortableSettingsArchive {
             sm.saveImageGenModel(obj.nullableString("imageGenModel")?.let(::remapModel))
         }
         obj.string("imageGenSize")?.let { sm.saveImageGenSize(it) }
+        obj.boolean("imageGenAskBefore")?.let { imageGenAskBeforeWriter(it) }
         obj.int("searchContextWindow")?.let { sm.saveSearchContextWindow(it) }
         obj.int("searchMatchLimit")?.let { sm.saveSearchMatchLimit(it) }
         obj.float("ragThreshold")?.let { sm.saveRagThreshold(it) }

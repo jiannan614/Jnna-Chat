@@ -9,6 +9,7 @@ internal const val DRAWER_SECTION_YESTERDAY = "section:yesterday"
 internal const val DRAWER_SECTION_LAST_WEEK = "section:last_week"
 internal const val DRAWER_SECTION_LAST_MONTH = "section:last_month"
 internal const val DRAWER_SECTION_OLDER = "section:older"
+internal const val DRAWER_SECTION_ARCHIVED = "section:archived"
 
 private val DrawerDateBucketOrder = listOf(
     DRAWER_SECTION_TODAY,
@@ -47,21 +48,33 @@ internal fun drawerSectionLabelRes(key: String): Int = when (key) {
     DRAWER_SECTION_YESTERDAY -> R.string.drawer_yesterday
     DRAWER_SECTION_LAST_WEEK -> R.string.drawer_last_week
     DRAWER_SECTION_LAST_MONTH -> R.string.drawer_last_month
+    DRAWER_SECTION_ARCHIVED -> R.string.archived_conversations
     else -> R.string.drawer_older
 }
 
 /**
- * Flattened list keys: pinned first, then one heading per recency bucket that has conversations.
+ * Flattened list keys: the 归档 section first, then pinned, then one heading per recency bucket
+ * that has conversations.
  *
  * The drawer used to be one undifferentiated list under a single "Conversations" heading, which
- * made a conversation from three weeks ago sit pixel-adjacent to one from this morning.
+ * made a conversation from three weeks ago sit pixel-adjacent to one from this morning. Archived
+ * rows keep their list order (`lastUpdated` is never touched by archiving) and are deliberately
+ * not bucketed by date: the section is a drawer of its own, not part of the recency timeline.
+ *
+ * §18: it leads the list. An archive the user cannot find is an archive that does not exist, and
+ * the bottom of a long drawer is exactly where it used to disappear.
  */
 internal fun drawerConversationKeys(
     conversations: List<ChatConversation>,
     now: Long = System.currentTimeMillis(),
 ): List<String> {
-    val (pinned, ordinary) = conversations.partition { it.isPinned }
+    val (archived, visible) = conversations.partition { it.isArchived }
+    val (pinned, ordinary) = visible.partition { it.isPinned }
     return buildList {
+        if (archived.isNotEmpty()) {
+            add(DRAWER_SECTION_ARCHIVED)
+            archived.forEach { add("conversation:${it.id}") }
+        }
         if (pinned.isNotEmpty()) {
             add(DRAWER_SECTION_PINNED)
             pinned.forEach { add("conversation:${it.id}") }

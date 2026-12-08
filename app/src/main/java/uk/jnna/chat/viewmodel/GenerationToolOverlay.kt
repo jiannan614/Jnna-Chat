@@ -3,6 +3,9 @@ package uk.jnna.chat.viewmodel
 import uk.jnna.chat.model.CitationPolicy
 import uk.jnna.chat.model.CitationRecord
 import uk.jnna.chat.model.MessageSegment
+import uk.jnna.chat.model.MessageSegmentTypes
+import uk.jnna.chat.model.ToolExecutionStates
+import uk.jnna.chat.model.ToolImageAttachment
 import uk.jnna.chat.model.toCitationRecord
 import uk.jnna.chat.model.toMessageSegment
 
@@ -99,4 +102,62 @@ internal class GenerationToolOverlay(
         citations[index] = merged
         return changed
     }
+
+    /**
+     * Live placeholder for one in-flight image job, keyed by the event's stable [streamKey] so a
+     * heartbeat updates the same card instead of stacking a new one per tick. [elapsedMs] is the
+     * provider's real elapsed time; the UI formats it, never a synthetic percentage.
+     */
+    fun upsertImageProgress(streamKey: String, elapsedMs: Long) {
+        val index = segments.indexOfLast { segment -> segment.isRunningImageJob(streamKey) }
+        if (index >= 0) {
+            segments[index] = segments[index].copy(toolProgress = elapsedMs.toString())
+        } else {
+            segments += MessageSegment(
+                type = MessageSegmentTypes.GENERATED_IMAGE,
+                toolCallId = streamKey,
+                toolState = ToolExecutionStates.RUNNING,
+                toolProgress = elapsedMs.toString(),
+            )
+        }
+    }
+
+    /**
+     * Appends one durable image. The job's placeholder is dropped as soon as its first image
+     * lands, so a multi-image job leaves exactly its images behind in arrival order.
+     */
+    fun appendGeneratedImage(
+        streamKey: String,
+        attachment: ToolImageAttachment,
+        revisedPrompt: String?,
+    ) {
+        segments.removeAll { segment -> segment.isRunningImageJob(streamKey) }
+        segments += MessageSegment(
+            type = MessageSegmentTypes.GENERATED_IMAGE,
+            toolCallId = streamKey,
+            toolState = ToolExecutionStates.SUCCEEDED,
+            toolImages = listOf(attachment),
+            toolResultText = revisedPrompt?.takeIf(String::isNotBlank),
+        )
+    }
+
+    /**
+     * Settles placeholders for jobs that never produced an image (cancelled or failed pass), so a
+     * persisted row can never claim a card is still running.
+     */
+    fun settleImagePlaceholders(settledState: String) {
+        for (index in segments.indices) {
+            val segment = segments[index]
+            if (segment.type == MessageSegmentTypes.GENERATED_IMAGE &&
+                segment.toolState == ToolExecutionStates.RUNNING
+            ) {
+                segments[index] = segment.copy(toolState = settledState)
+            }
+        }
+    }
+
+    private fun MessageSegment.isRunningImageJob(streamKey: String): Boolean =
+        type == MessageSegmentTypes.GENERATED_IMAGE &&
+            toolCallId == streamKey &&
+            toolState == ToolExecutionStates.RUNNING
 }

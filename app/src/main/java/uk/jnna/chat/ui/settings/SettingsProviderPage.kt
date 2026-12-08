@@ -231,10 +231,11 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     baseUrl = baseUrl,
                     protocol = CustomEndpointProtocol.OPENAI,
                     thinkingDialect = ThinkingDialect.AUTO,
-                    // Compatibility mode is persisted, not inferred: the endpoint must keep
-                    // receiving a plain OpenAI body even when its host or model name looks like
-                    // one of the adapted vendors.
-                    vendorFlavor = VendorFlavor.GENERIC,
+                    // AUTO, not a pinned GENERIC: the resolver decides from the endpoint host alone, so
+                    // a hand-added endpoint that really is a vendor's own API gets that vendor's
+                    // private fields, while an unrecognised relay host falls back to the plain OpenAI
+                    // body. The detail page exposes the choice for when the user disagrees.
+                    vendorFlavor = VendorFlavor.AUTO,
                 )
                 showAddCustom = false
                 selectedProvider = name
@@ -329,7 +330,7 @@ private fun AddCustomProviderDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = stringResource(R.string.provider_custom_compat_note),
+                    text = stringResource(R.string.vendor_flavor_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

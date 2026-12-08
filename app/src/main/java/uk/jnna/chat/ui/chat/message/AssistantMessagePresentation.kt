@@ -2,6 +2,7 @@ package uk.jnna.chat.ui.chat.message
 
 import uk.jnna.chat.model.ChatMessage
 import uk.jnna.chat.model.MessageSegment
+import uk.jnna.chat.model.MessageSegmentTypes
 import uk.jnna.chat.model.MessageStatus
 import uk.jnna.chat.model.Participant
 import uk.jnna.chat.model.ThinkingSegmentDisplayModes
@@ -24,6 +25,8 @@ internal data class AssistantContentPresentation(
     val orderedSegments: List<MessageSegment>,
     /** Info segments shown by the compact block and the detail sheet. */
     val detailSegments: List<MessageSegment>,
+    /** True when [GeneratedImageCard] owns this message's images, so the legacy row stays hidden. */
+    val hasGeneratedImageSegments: Boolean,
     val normalizedToolCallDisplayMode: String,
     val useThinkingSheet: Boolean,
     val groupAdjacentTimelineTools: Boolean,
@@ -73,12 +76,18 @@ internal fun assistantContentPresentation(
     // Memory protocol blocks are stripped at the display boundary, covering both halves of the
     // answer: the flat text and every segment's content. The stored row keeps the raw text until
     // the terminal step, which is what lets that step extract the operations.
-    val renderedText = uk.jnna.chat.api.MemoryMarkup.stripForDisplay(message.text)
+    val renderedText = uk.jnna.chat.api.MemoryMarkup.stripForDisplay(
+        uk.jnna.chat.api.ImageMarkup.stripForDisplay(message.text),
+    )
     val mergedSegments = mergeAdjacentSegments(
         message.segments.orEmpty().map { segment ->
             if (segment.content.contains(uk.jnna.chat.api.MemoryMarkup.OPEN)) {
                 segment.copy(
                     content = uk.jnna.chat.api.MemoryMarkup.stripForDisplay(segment.content),
+                )
+            } else if (segment.content.contains(uk.jnna.chat.api.ImageMarkup.OPEN)) {
+                segment.copy(
+                    content = uk.jnna.chat.api.ImageMarkup.stripForDisplay(segment.content),
                 )
             } else {
                 segment
@@ -97,7 +106,9 @@ internal fun assistantContentPresentation(
         renderedText.isNotBlank() || mergedSegments.any { it.isVisibleAnswerSegment() }
     val isError = message.status == MessageStatus.ERROR || message.participant == Participant.ERROR
     val errorContent = assistantErrorContent(message, mergedSegments, failedToGenerateText)
-    val hasImageGenerationBoundary = mergedSegments.any { it.isImageGenerationSegment() }
+    val hasImageGenerationBoundary = mergedSegments.any {
+        it.isImageGenerationSegment() || it.isGeneratedImageSegment()
+    }
     val orderedFallbackAnswerText =
         if (hasImageGenerationBoundary && mergedSegments.none { it.isVisibleAnswerSegment() }) {
             errorContent?.answerText ?: renderedText.takeIf { !isError }
@@ -126,7 +137,9 @@ internal fun assistantContentPresentation(
                         (groupAdjacentTimelineTools && mergedSegments.any { it.isInfoSegment() })
                     )
             )
-    val detailSegments = mergedSegments.filter { it.type != "answer" && it.type != "error" }
+    val detailSegments = mergedSegments.filter {
+        it.type != "answer" && it.type != "error" && !it.isGeneratedImageSegment()
+    }
     return AssistantContentPresentation(
         mergedSegments = mergedSegments,
         generationActive = generationActive,
@@ -134,6 +147,7 @@ internal fun assistantContentPresentation(
         errorContent = errorContent,
         orderedSegments = orderedSegments,
         detailSegments = detailSegments,
+        hasGeneratedImageSegments = mergedSegments.any { it.isGeneratedImageSegment() },
         normalizedToolCallDisplayMode = normalizedToolCallDisplayMode,
         useThinkingSheet = useThinkingSheet,
         groupAdjacentTimelineTools = groupAdjacentTimelineTools,
@@ -178,6 +192,14 @@ internal sealed interface TimelineBlock {
         val precededByAnswer: Boolean,
         val groupPosition: SegmentGroupPosition,
     ) : TimelineBlock
+
+    /** One generated image (`type = "image"`), drawn by `GeneratedImageCard`. */
+    data class GeneratedImage(
+        val index: Int,
+        val segment: MessageSegment,
+        /** Position among the message's images, for the fullscreen viewer; -1 when none yet. */
+        val imageIndex: Int,
+    ) : TimelineBlock
 }
 
 /** The timeline arrangement of [segments]; detail indices count info segments in order. */
@@ -189,6 +211,7 @@ internal fun timelineBlocks(
     val blocks = mutableListOf<TimelineBlock>()
     var detailIndex = 0
     var answerOffset = 0
+    var imageIndex = 0
     var index = 0
     var previousVisibleWasAnswer = false
     val lastVisibleSegmentIndex = segments.indexOfLast { segment ->
@@ -208,6 +231,17 @@ internal fun timelineBlocks(
                     previousVisibleWasAnswer = true
                 }
                 answerOffset += seg.content.length
+                index++
+            }
+            MessageSegmentTypes.GENERATED_IMAGE -> {
+                val hasImage = seg.toolImages.isNotEmpty()
+                blocks += TimelineBlock.GeneratedImage(
+                    index = index,
+                    segment = seg,
+                    imageIndex = if (hasImage) imageIndex else -1,
+                )
+                if (hasImage) imageIndex++
+                previousVisibleWasAnswer = false
                 index++
             }
             "thought", "tool", "transcription" -> {

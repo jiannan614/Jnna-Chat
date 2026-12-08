@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import uk.jnna.chat.data.local.UserProfileKeys
 
 /** One memory operation the model wrote into its reply. */
 internal sealed interface MemoryOp {
@@ -113,36 +114,61 @@ internal object MemoryMarkup {
         return ParsedBlock(ops, dropped)
     }
 
-    private fun parseOp(obj: JsonObject): MemoryOp? = when (
-        obj["op"]?.jsonPrimitive?.content?.trim()?.lowercase()
-    ) {
-        "set" -> {
-            val key = obj["key"]?.jsonPrimitive?.content?.trim()
-            val content = obj["content"]?.jsonPrimitive?.content?.trim()
-            if (key.isNullOrEmpty() || content.isNullOrEmpty()) null else MemoryOp.Set(key, content)
+    private fun parseOp(obj: JsonObject): MemoryOp? {
+        val opName = obj["op"]?.jsonPrimitive?.content?.trim()?.lowercase()
+        // update / delete address a row the model already saw, so `type` means nothing for them.
+        if (opName == "update" || opName == "delete") return parseRefOp(obj, opName)
+        val content = obj["content"]?.jsonPrimitive?.content?.trim()
+        if (content.isNullOrEmpty()) return null
+        // `type` decides where the write lands: the model names a category, this parser routes it.
+        // That is the whole point of the new return shape — the model no longer has to know that
+        // "identity" is a profile column while "memory" is a row in the global bucket.
+        val type = obj["type"]?.jsonPrimitive?.content?.trim()?.lowercase()
+        if (type != null) {
+            profileKeyOf(type)?.let { return MemoryOp.Set(it, content) }
+            if (type in MORE_MEMORY_TYPES) return MemoryOp.Save(content, global = true)
         }
+        return when (opName) {
+            "set" -> obj["key"]?.jsonPrimitive?.content?.trim()?.lowercase()
+                ?.takeIf(String::isNotEmpty)
+                ?.let { MemoryOp.Set(it, content) }
 
-        "save" -> obj["content"]?.jsonPrimitive?.content?.trim()
-            ?.takeIf(String::isNotEmpty)
-            ?.let { content ->
-                MemoryOp.Save(
-                    content = content,
-                    global = obj["scope"]?.jsonPrimitive?.content?.trim()?.lowercase() == "user",
-                    kind = obj["kind"]?.jsonPrimitive?.content?.trim()?.lowercase()
-                        ?.takeIf(String::isNotEmpty),
-                )
-            }
+            "save" -> MemoryOp.Save(
+                content = content,
+                global = obj["scope"]?.jsonPrimitive?.content?.trim()?.lowercase() == "user",
+                kind = obj["kind"]?.jsonPrimitive?.content?.trim()?.lowercase()
+                    ?.takeIf(String::isNotEmpty),
+            )
 
-        "update" -> {
-            val ref = parseRef(obj)
-            val content = obj["content"]?.jsonPrimitive?.content?.trim()
-            if (ref == null || content.isNullOrEmpty()) null else MemoryOp.Update(ref, content)
+            else -> null
         }
+    }
 
-        "delete" -> parseRef(obj)?.let(MemoryOp::Delete)
+    private fun parseRefOp(obj: JsonObject, opName: String): MemoryOp? {
+        val ref = parseRef(obj) ?: return null
+        return if (opName == "delete") {
+            MemoryOp.Delete(ref)
+        } else {
+            val content = obj["content"]?.jsonPrimitive?.content?.trim()
+            if (content.isNullOrEmpty()) null else MemoryOp.Update(ref, content)
+        }
+    }
 
+    /**
+     * Category name → whitelist key. English values are what the protocol asks for; the Chinese
+     * labels are accepted because the protocol itself is written in Chinese and models copy them.
+     * An unrecognised category returns null so the caller falls back to the legacy fields.
+     */
+    private fun profileKeyOf(type: String): String? = when (type) {
+        UserProfileKeys.IDENTITY, "身份", "身份职业", "职业" -> UserProfileKeys.IDENTITY
+        UserProfileKeys.PREFERENCES, "偏好", "偏好禁忌", "禁忌" -> UserProfileKeys.PREFERENCES
+        UserProfileKeys.TECH_STACK, "techstack", "技术", "常用技术" -> UserProfileKeys.TECH_STACK
+        UserProfileKeys.ONGOING, "项目", "长期项目", "规划", "长期项目规划" -> UserProfileKeys.ONGOING
         else -> null
     }
+
+    /** The fifth category: everything that is not one of the four profile fields. */
+    private val MORE_MEMORY_TYPES = setOf("memory", "more", "event", "更多", "更多记忆")
 
     /**
      * `ref` is the current protocol (`"g2"` / `"2"`); the legacy integer `id` field is still

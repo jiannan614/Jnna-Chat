@@ -113,11 +113,12 @@ private fun DrawerActionPill(
                 shape = CircleShape,
                 weight = GlassWeight.THIN,
                 tint = MaterialTheme.colorScheme.primary,
-                // 0.62 is enough for the pill to read as the primary action while the wallpaper
-                // still comes through it.
-                accentStrength = 0.62f,
+                // Was 0.62 with a solid primary fallback: on a dark drawer the pill came out as a
+                // near-white slab with white text on it. Half the accent and a translucent fallback
+                // keep it the primary action without lighting up the whole sheet.
+                accentStrength = 0.30f,
                 interactive = true,
-                fallbackColor = MaterialTheme.colorScheme.primary,
+                fallbackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
             ),
         shape = CircleShape,
         color = Color.Transparent,

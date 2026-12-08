@@ -721,6 +721,7 @@ class DataExporter(
                 val settings = PortableSettingsArchive.toJsonObject(
                     sm = settingsManager,
                     customFontIncluded = fontFile != null,
+                    imageGenAskBefore = ImageGenerationSettings(context).askBeforeGeneratingNow(),
                 )
                 zip.putArchiveEntry(ZipArchiveEntry(NativeBackupFormat.SETTINGS_ENTRY))
                 Json.encodeToStream(settings, zip)

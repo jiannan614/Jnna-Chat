@@ -1,5 +1,6 @@
 package uk.jnna.chat.viewmodel
 
+import uk.jnna.chat.api.DomesticRequestAdapter
 import uk.jnna.chat.api.LlmProvider
 import uk.jnna.chat.data.ThinkingDialect
 import uk.jnna.chat.data.VendorFlavor
@@ -94,10 +95,25 @@ internal fun groupMemberAdmission(
     memory: MemoryInjection? = null,
     /** 去污染 §3.3: facts-only provenance notice (the memory section renders its own otherwise). */
     factProvenanceNotice: Boolean = false,
+    /**
+     * Group overhaul §2.1 S2: the two transcription settings the member's **own** model is checked
+     * against. Passed in rather than read here so this function stays pure and testable; the
+     * coordinator owns the settings repository.
+     */
+    transcriptionEnabled: Boolean = false,
+    transcriptionEnabledModels: Set<String> = emptySet(),
+    /**
+     * Group overhaul §5.2 / §10.5: the `<image_protocol>` block, or null when this member may not draw
+     * this turn. The coordinator decides (group model configured + the member's own switch + the
+     * turn budget), so the same switch gates the UI entry and the prompt.
+     */
+    imageProtocol: String? = null,
+    /** Group overhaul §10.6: this turn's group budget, shared by reference across every member. */
+    imageQuota: GroupTurnImageQuota? = null,
 ): GroupMemberAdmission? {
     if (endpoint.providerName !in base.providerInstances) return null
     val trailing = trailingUserPrompt?.trim()?.takeIf { it.isNotEmpty() }
-    val context = GroupContextAssembler.assemble(
+    val assembled = GroupContextAssembler.assemble(
         member = member,
         trigger = trigger,
         recentMessages = recentMessages,
@@ -107,45 +123,100 @@ internal fun groupMemberAdmission(
         situationCard = situationCard,
         factProvenanceNotice = factProvenanceNotice,
     )
-    val memberConfig = base.config.copy(
+    // §2.3 F3: concatenate, never `?:`. With `?:` a member that carried its own userPrompt silently
+    // dropped the trailing turn, which is what keeps a continuation member's history ending in user
+    // input — the request was then rejected before it was ever sent.
+    val combinedUserPrompt = listOfNotNull(
+        assembled.userPromptMessage?.text?.trim()?.takeIf { it.isNotEmpty() },
+        trailing,
+    ).joinToString("\n\n").takeIf { it.isNotEmpty() }
+    // §3.1: the same capability gate the 1:1 path uses, and it fails **closed** — a member whose
+    // model cannot search sends no search switch even if the UI toggle is on.
+    val searchSupported = DomesticRequestAdapter.webSearchModelSupported(
+        explicit = endpoint.vendorFlavor,
+        baseUrl = endpoint.baseUrl,
+        modelId = endpoint.apiModelId,
+    )
+    // §5.2: the protocol rides the memory injection so it lands **after** L4 (facts + memory), which
+    // keeps the prompt-cache prefix stable — the block never changes with the conversation.
+    val effectiveMemory = when {
+        memory != null -> if (imageProtocol == null) memory else memory.copy(imageProtocol = imageProtocol)
+        imageProtocol != null -> MemoryInjection.DISABLED.copy(imageProtocol = imageProtocol)
+        else -> null
+    }
+    // §2.1: every field is named on purpose. `GenerationConfig` gives almost everything a default,
+    // so a field left out here would *silently* take that default instead of inheriting the
+    // conversation — which is exactly how a session's thinking budget used to overwrite a Qwen
+    // member's `reasoning_effort` (F2). The behaviour tests pin the fields that matter.
+    val memberConfig = GenerationConfig(
+        // —— 身份 ——
         providerName = endpoint.providerName,
         modelId = endpoint.apiModelId,
         apiKey = endpoint.apiKey,
         baseUrl = endpoint.baseUrl,
-        effectiveSystemPrompt = MemoryPromptSection.applyTo(context.systemText, memory)
+        // —— 提示词 ——
+        effectiveSystemPrompt = MemoryPromptSection.applyTo(assembled.systemText, effectiveMemory)
             ?.takeIf { it.isNotBlank() },
-        // The group injection replaces the conversation snapshot's own: its numbering and ref
-        // maps are the ones this member actually saw (group-mode provenance included).
-        memoryInjection = memory ?: base.config.memoryInjection,
-        initialUserPrompt = context.userPromptMessage?.text ?: trailing,
-        temperature = member.temperature,
-        maxTokens = member.maxOutput,
-        // 思考档位可以关闭——"off" 就是这个成员的思考开关。
-        thinkingEnabled = !member.thinkingLevel.equals("off", ignoreCase = true),
-        thinkingLevel = member.thinkingLevel,
-        deepseekWebSearchEnabled = member.webSearch,
-        // The wire dialects follow the member's own endpoint, never the conversation's model:
-        // search tool declaration and thinking fields are both flavor-keyed downstream.
-        vendorFlavor = endpoint.vendorFlavor,
-        thinkingDialect = endpoint.thinkingDialect,
-        // §4: group memory records which role saved the fact.
-        senderMemberId = member.id,
+        initialUserPrompt = combinedUserPrompt,
         // Groups build the prompt from the member's role prompt, so the conversation's
         // prompt-template resolver must not run: with a resolver the request path skips
         // `projectGenerationInputMessages`, which (a) drops the assembled system prompt and
         // (b) drops the trailing USER turn — and a continuation member's history would then end
         // on an assistant reply and be rejected before sending ("history does not end in
         // user/tool input").
-        requestResolver = null,
         promptTemplate = null,
+        requestResolver = null,
         userPrepend = null,
         userPostpend = null,
         assistantPrepend = null,
         assistantPostpend = null,
+        // —— 生成参数 ——
+        temperature = member.temperature,
+        maxTokens = member.maxOutput,
+        // §1-J: the user's window, not a per-model one — the project has no model→window table, and
+        // leaving this out would hand the member `ContextBudget.DEFAULT_TOKENS` instead.
+        maxContextWindow = base.config.maxContextWindow,
+        topP = null,
+        frequencyPenalty = null,
+        presencePenalty = null,
+        // —— 思考 ——
+        // 思考档位可以关闭——"off" 就是这个成员的思考开关。
+        thinkingEnabled = !member.thinkingLevel.equals("off", ignoreCase = true),
+        thinkingLevel = member.thinkingLevel,
+        // F2: the conversation's budget must never reach a member. Domestic adapters treat
+        // `thinking_budget` and `reasoning_effort` as mutually exclusive.
+        thinkingBudgetEnabled = false,
+        thinkingBudgetTokens = 0,
+        // —— 联网 ——
+        deepseekWebSearchEnabled = member.webSearch && searchSupported,
+        // —— 方言 ——
+        // The wire dialects follow the member's own endpoint, never the conversation's model:
+        // search tool declaration and thinking fields are both flavor-keyed downstream.
+        vendorFlavor = endpoint.vendorFlavor,
+        thinkingDialect = endpoint.thinkingDialect,
+        // —— 群专属 ——
+        // §1-K: the conversation's low-context switch would make a member silently drop its
+        // structured prompt.
+        lowContextModeEnabled = false,
+        // The group injection is the only one this member saw; the conversation's ref maps address
+        // rows that are not in this request, so `update`/`delete` must not be able to reach them.
+        memoryInjection = effectiveMemory,
+        // §4: group memory records which role saved the fact.
+        senderMemberId = member.id,
+        // §10.6: the turn budget travels with every member's request, so the bridge can charge it
+        // when the reply settles — even for a member that was never told it may draw.
+        groupImageQuota = imageQuota,
     )
     val snapshot = base.copy(
         selectedModelId = endpoint.selectedModelId,
         config = memberConfig,
+        // §2.1 S2: transcription was decided for the *conversation's* model. Re-decide it for this
+        // member's model, or a member whose model is not on the allowlist silently drops its images
+        // (and one that is on it never gets transcription at all).
+        context = base.context.copy(
+            imageTranscriptionEnabled = transcriptionEnabled &&
+                transcriptionEnabledModels.contains(endpoint.selectedModelId),
+        ),
         // The registry snapshot is frozen at admission and already holds every live provider; a
         // rename mid-turn therefore cannot revoke a member that was routed before it.
         providerInstances = base.providerInstances,
@@ -154,6 +225,6 @@ internal fun groupMemberAdmission(
         snapshot = snapshot,
         senderName = member.name.trim(),
         senderAvatar = member.avatarUri?.takeIf { it.isNotBlank() },
-        userPrompt = context.userPromptMessage?.text ?: trailing,
+        userPrompt = combinedUserPrompt,
     )
 }

@@ -25,8 +25,10 @@ import org.robolectric.annotation.GraphicsMode
 import uk.jnna.chat.ui.theme.AgoraTheme
 import uk.jnna.chat.ui.theme.AppearanceEffects
 import uk.jnna.chat.ui.theme.ColorSchemePreset
+import uk.jnna.chat.ui.theme.GlassFamily
 import uk.jnna.chat.ui.theme.GlassStyle
 import uk.jnna.chat.ui.theme.ThemeMode
+import uk.jnna.chat.ui.theme.glassMaterialSpec
 
 /**
  * The drawer's edge work, verified per material × light/dark × colour scheme.
@@ -55,8 +57,10 @@ class DrawerEdgeMaterialMatrixTest(
     fun paneHasNoRightSeamAndNoBorderOnTheOtherEdges() {
         val screenWidth = 411.dp
         val feather = drawerFeather(style, screenWidth)
-        // Acrylic's denser plate needs the wider band; neither may blow past its cap.
-        val cap = if (style == GlassStyle.ACRYLIC) 44.dp else 32.dp
+        // The cap belongs to the family, not to a material name: a dense film needs the wider band,
+        // a refracting pane dissolves in the narrower one. Reading it from the spec keeps this
+        // assertion honest for every material added later.
+        val cap = if (glassMaterialSpec(style).family == GlassFamily.FILM) 44.dp else 32.dp
         assertTrue("$style: feather is degenerate ($feather)", feather > 0.dp)
         assertTrue("$style: feather exceeds its cap ($feather)", feather <= cap)
         // A backdrop the pane can never be mistaken for: mid green, far from both a white-ish
@@ -181,12 +185,13 @@ class DrawerEdgeMaterialMatrixTest(
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-{1}-{2}")
         fun cases(): List<Array<Any>> = buildList {
-            listOf(GlassStyle.LIQUID, GlassStyle.ACRYLIC).forEach { style ->
+            // Every material, both themes, two palettes that sit far apart in hue. A material added
+            // to the table without a case here ships with its drawer edge unverified.
+            GlassStyle.entries.forEach { style ->
                 listOf(false, true).forEach { dark ->
                     listOf(
                         ColorSchemePreset.FOREST,
                         ColorSchemePreset.MIDNIGHT,
-                        ColorSchemePreset.SUNSET,
                     ).forEach { preset ->
                         add(arrayOf(style, dark, preset))
                     }

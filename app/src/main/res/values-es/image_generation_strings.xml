@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Image generation: card states, picker, cost gates, settings -->
+    <string name="image_gen_running">Generating image…</string>
+    <string name="image_gen_running_elapsed">Generating image… %1$s</string>
+    <string name="image_gen_cancel">Cancel</string>
+    <string name="image_gen_confirm_title">Generate this image?</string>
+    <string name="image_gen_confirm_generate">Generate</string>
+    <string name="image_gen_confirm_ignore">Ignore</string>
+    <string name="image_gen_open_fullscreen">View generated image</string>
+    <string name="image_gen_load_failed">The image could not be loaded</string>
+    <string name="image_gen_retry">Retry</string>
+    <string name="image_gen_failed">Image generation failed</string>
+    <string name="image_gen_stopped">Image generation stopped</string>
+    <string name="image_gen_picker_title">Select an image model</string>
+    <string name="image_gen_picker_empty">No image model is enabled yet. Add one in Models first.</string>
+    <string name="image_gen_drawer_entry">Generate image</string>
+    <string name="image_gen_quota_daily_reached">Daily image limit reached (%1$d per day). Try again tomorrow.</string>
+    <string name="image_gen_quota_run_reached">This reply already used its image limit (%1$d per reply).</string>
+    <string name="image_gen_default_model">Default image model</string>
+    <string name="image_gen_default_model_none">Not set (image requests stay disabled)</string>
+    <string name="image_gen_ask_before">Ask before generating</string>
+    <string name="image_gen_ask_before_desc">Show a confirmation card before the model spends your key on an image</string>
+</resources>

@@ -8,6 +8,7 @@ import uk.jnna.chat.api.util.prepareMessages
 import uk.jnna.chat.api.util.tokens.ContextCostModels
 import uk.jnna.chat.api.util.tokens.CostModelContextEstimator
 import uk.jnna.chat.data.ConversationSettings
+import uk.jnna.chat.data.ImageGenerationSettings
 import uk.jnna.chat.data.PredefinedVariables
 import uk.jnna.chat.data.SystemPromptEntry
 import uk.jnna.chat.data.providerDisplayName
@@ -351,7 +352,7 @@ class GenerationRequestBuilder(
         } else resolvedPromptOverride?.let { override ->
             // Non-resolver path: the composed text is what the transport sends and what
             // GenerationApiPathBuilder prices, so memory joins it here too.
-            val memory = memoryInjectionFor(conversationId)
+            val memory = injectionWithImageProtocol(conversationId)
             baseConfig.copy(
                 effectiveSystemPrompt = MemoryPromptSection.applyTo(override.systemPrompt, memory),
                 memoryInjection = memory,
@@ -366,7 +367,7 @@ class GenerationRequestBuilder(
                 conversationOverride = conversationOverride,
                 promptSettings = capturePromptSettings(),
             )
-            val memory = memoryInjectionFor(conversationId)
+            val memory = injectionWithImageProtocol(conversationId)
             baseConfig.copy(
                 effectiveSystemPrompt = null,
                 userPrepend = null,
@@ -436,7 +437,7 @@ class GenerationRequestBuilder(
         )
         val resolved = resolvePromptTemplate(promptTemplate, selectedModelId)
         // The indicator prices the same text the wire will carry, memory block included.
-        val memory = memoryInjectionFor(conversationId)
+        val memory = injectionWithImageProtocol(conversationId)
         return GenerationContextProjectionSnapshot(
             config = baseConfig.copy(
                 effectiveSystemPrompt = MemoryPromptSection.applyTo(resolved.systemPrompt, memory),
@@ -621,6 +622,34 @@ class GenerationRequestBuilder(
             globalRows = globalRows,
         )
     }
+
+    /**
+     * [memoryInjectionFor] plus the §10 image protocol.
+     *
+     * The two features share one injection object but **not** one switch: the protocol is injected
+     * whenever a default image model is configured (§10.8.2), so turning memory off must not
+     * silently stop the model from drawing. Memory itself stays gated by its own two switches.
+     */
+    private suspend fun injectionWithImageProtocol(conversationId: String): MemoryInjection? {
+        val protocol = imageProtocolSection()
+        val memory = memoryInjectionFor(conversationId)
+        return when {
+            memory != null -> if (protocol == null) memory else memory.copy(imageProtocol = protocol)
+            protocol != null -> MemoryInjection.DISABLED.copy(imageProtocol = protocol)
+            else -> null
+        }
+    }
+
+    /**
+     * The `<image_protocol>` block, or null when the bridge is not configured.
+     *
+     * "Configured" means a default image model is set — the same value the settings page and the
+     * pending card read, so the model is never told it may draw while the UI offers no way to
+     * confirm (§10.8.2). A read failure degrades to "not configured", never to a failed send.
+     */
+    private suspend fun imageProtocolSection(): String? =
+        runCatching { ImageGenerationSettings(appContext).defaultModelNow() }.getOrNull()
+            ?.let { MemoryPromptSection.IMAGE_PROTOCOL_TEXT }
 
     private fun createRequestResolver(
         promptTemplate: GenerationPromptTemplate,

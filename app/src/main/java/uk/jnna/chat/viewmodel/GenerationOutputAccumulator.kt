@@ -10,6 +10,8 @@ import uk.jnna.chat.model.MessageStatus
 import uk.jnna.chat.model.RequestTokenUsageAccumulator
 import uk.jnna.chat.model.StreamingTextDelta
 import uk.jnna.chat.model.TokenUsage
+import uk.jnna.chat.model.ToolExecutionStates
+import uk.jnna.chat.model.ToolImageAttachment
 
 /** One generation's output buffers and event transitions; execution and persistence stay outside. */
 internal class GenerationOutputAccumulator(
@@ -174,9 +176,37 @@ internal class GenerationOutputAccumulator(
             is StreamEvent.Error -> {
                 flushThoughtSegment()
                 flushAnswerSegment()
+                toolOverlay.settleImagePlaceholders(ToolExecutionStates.FAILED)
                 retryText = null
                 currentStatus = MessageStatus.ERROR
                 generationErrorMessage = localizedGenerationError(context, event.error)
+            }
+            // Image events are this client's own output channel, not a tool the model asked for:
+            // the bytes are already durable when the event arrives, so the accumulator only
+            // records the path and the segment that lets the picture show up mid-stream.
+            is StreamEvent.ImageProgress -> {
+                flushThoughtSegment()
+                flushAnswerSegment()
+                toolOverlay.upsertImageProgress(event.streamKey, event.elapsedMs)
+                if (currentStatus != MessageStatus.ERROR) currentStatus = MessageStatus.SENDING
+            }
+            is StreamEvent.ImageGenerated -> {
+                flushThoughtSegment()
+                flushAnswerSegment()
+                generatedImages += event.path
+                toolOverlay.appendGeneratedImage(
+                    streamKey = event.streamKey,
+                    attachment = ToolImageAttachment(
+                        path = event.path,
+                        mimeType = event.mimeType,
+                        sizeBytes = event.sizeBytes,
+                        width = event.width,
+                        height = event.height,
+                        sha256 = event.sha256,
+                    ),
+                    revisedPrompt = event.revisedPrompt,
+                )
+                if (currentStatus != MessageStatus.ERROR) currentStatus = MessageStatus.SENDING
             }
             // A chat-only client never advertises tools, so a tool event is not something this
             // client can execute. It is dropped rather than rendered as a tool block; the

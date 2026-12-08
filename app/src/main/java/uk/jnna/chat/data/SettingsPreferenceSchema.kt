@@ -75,6 +75,8 @@ internal val IMAGE_GEN_ENABLED = booleanPreferencesKey("image_gen_enabled")
 // Selected image model as "Provider:modelId"; provider creds are reused (no separate key/url).
 internal val IMAGE_GEN_MODEL = stringPreferencesKey("image_gen_model")
 internal val IMAGE_GEN_SIZE = stringPreferencesKey("image_gen_size")
+/** §10.5: true = ask before every bridged image request (default); false = allow. */
+internal val IMAGE_GEN_ASK_BEFORE = booleanPreferencesKey("image_gen_ask_before")
 internal val SEARCH_CONTEXT_WINDOW = intPreferencesKey("search_context_window")
 internal val SEARCH_MATCH_LIMIT = intPreferencesKey("search_match_limit")
 internal val RAG_THRESHOLD = stringPreferencesKey("rag_threshold")
@@ -143,11 +145,15 @@ internal val DYNAMIC_BACKDROP = booleanPreferencesKey("dynamic_backdrop")
 /** Liquid-glass chrome: blurred backdrop, refractive rim, travelling highlight, press give. */
 internal val LIQUID_GLASS_ENABLED = booleanPreferencesKey("liquid_glass_enabled")
 
-/** Which material the panes are painted with: [GLASS_STYLE_LIQUID] or [GLASS_STYLE_ACRYLIC]. */
+/** Which material the panes are painted with; one of the six constants below. */
 internal val GLASS_STYLE = stringPreferencesKey("glass_style")
 
 internal const val GLASS_STYLE_LIQUID = "liquid"
 internal const val GLASS_STYLE_ACRYLIC = "acrylic"
+internal const val GLASS_STYLE_FROSTED = "frosted"
+internal const val GLASS_STYLE_CLEAR = "clear"
+internal const val GLASS_STYLE_PAPER = "paper"
+internal const val GLASS_STYLE_METAL = "metal"
 /** "bubble" wraps every message in a rounded container; "plain" draws text on the backdrop. */
 internal val MESSAGE_BUBBLE_STYLE = stringPreferencesKey("message_bubble_style")
 /**

@@ -29,6 +29,7 @@ import uk.jnna.chat.R
 import uk.jnna.chat.data.ApiKeyEntry
 import uk.jnna.chat.data.CustomProviderNamePolicy
 import uk.jnna.chat.data.VendorFlavor
+import uk.jnna.chat.data.VendorFlavorResolver
 import uk.jnna.chat.data.isAnthropicProtocolProvider
 import uk.jnna.chat.data.isAnthropicCacheEnabledForProvider
 import uk.jnna.chat.data.anthropicCacheTtlForProvider
@@ -95,6 +96,14 @@ fun SettingsProviderDetailPage(
                 val defaultUrl = providerInstance?.defaultBaseUrl.orEmpty()
                 val placeholderUrl = providerInstance?.baseUrlPlaceholder.orEmpty()
                 val displayedUrl = savedUrl?.takeIf(String::isNotBlank) ?: defaultUrl
+                // The dialect actually in effect: an explicit choice wins, otherwise the endpoint
+                // host decides. The notes below describe what the request body will really look
+                // like, so they follow the resolved value rather than the stored one.
+                val effectiveFlavor = VendorFlavorResolver.resolve(
+                    customConfig?.vendorFlavor ?: VendorFlavor.AUTO,
+                    displayedUrl,
+                    "",
+                )
                 // Don't key remember on savedUrl — that causes TextFieldState to be recreated
                 // every time the debounced save writes back to DataStore, overwriting user input.
                 val baseUrlState = remember(providerName) { TextFieldState(displayedUrl) }
@@ -149,10 +158,79 @@ fun SettingsProviderDetailPage(
                                 }
                             }
                         }
+                        // Vendor dialect picker. AUTO is the default and resolves from the endpoint
+                        // host alone; pinning a vendor is the escape hatch for an endpoint the
+                        // resolver cannot recognise — a relay that really does forward one vendor's
+                        // private fields, or a vendor domain that is not in the list yet.
+                        if (customConfig != null) {
+                            add {
+                                var flavorMenuExpanded by remember(customConfig.providerId) {
+                                    mutableStateOf(false)
+                                }
+                                val flavor = customConfig.vendorFlavor
+                                SettingsItem(
+                                    headlineContent = {
+                                        Text(stringResource(R.string.vendor_flavor_label))
+                                    },
+                                    supportingContent = {
+                                        Text(
+                                            stringResource(R.string.vendor_flavor_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    },
+                                    leadingContent = {
+                                        Icon(
+                                            Icons.Default.DataObject,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    },
+                                    trailingContent = {
+                                        Box {
+                                            Text(
+                                                vendorFlavorLabel(flavor),
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(end = 4.dp),
+                                            )
+                                            AgoraDropdownMenu(
+                                                expanded = flavorMenuExpanded,
+                                                onDismissRequest = { flavorMenuExpanded = false },
+                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                                tonalElevation = 16.dp,
+                                            ) {
+                                                VendorFlavor.selectable.forEach { candidate ->
+                                                    AgoraDropdownMenuItem(
+                                                        text = { Text(vendorFlavorLabel(candidate)) },
+                                                        leadingIcon = {
+                                                            if (candidate == flavor) {
+                                                                Icon(
+                                                                    Icons.Default.Check,
+                                                                    contentDescription = null,
+                                                                    tint = MaterialTheme.colorScheme.primary,
+                                                                )
+                                                            }
+                                                        },
+                                                        onClick = {
+                                                            viewModel.settings.setCustomProviderVendorFlavor(
+                                                                currentName,
+                                                                candidate,
+                                                            )
+                                                            flavorMenuExpanded = false
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier.clickable { flavorMenuExpanded = true },
+                                )
+                            }
+                        }
                         // MiniMax has no Chat-side search switch: the request moves to its
                         // official Responses API while the toggle is on. Saying so avoids the
                         // "why is my endpoint different" question.
-                        if (customConfig?.vendorFlavor == VendorFlavor.MINIMAX) {
+                        if (customConfig != null && effectiveFlavor == VendorFlavor.MINIMAX) {
                             add {
                                 SettingsItem(
                                     headlineContent = {
@@ -174,11 +252,11 @@ fun SettingsProviderDetailPage(
                                 )
                             }
                         }
-                        // Compatibility mode note. Hand-added endpoints (and Ollama) receive a
-                        // plain OpenAI body; the app cannot know whether such an endpoint
-                        // implements the optional reasoning/search fields, so it says so instead
-                        // of silently guessing a vendor dialect.
-                        if (customConfig?.vendorFlavor == VendorFlavor.GENERIC) {
+                        // Compatibility mode note. A hand-added endpoint (and Ollama) that resolves
+                        // to GENERIC receives a plain OpenAI body; the app cannot know whether such
+                        // an endpoint implements the optional reasoning field, so it says so instead
+                        // of silently guessing a vendor dialect. Search is not offered at all.
+                        if (customConfig != null && effectiveFlavor == VendorFlavor.GENERIC) {
                             add {
                                 SettingsItem(
                                     headlineContent = {
@@ -348,4 +426,15 @@ fun SettingsProviderDetailPage(
     if (showDeleteProvider) {
         AgoraDialog(modifier = Modifier, containerColor = Color.Transparent, onDismissRequest = { showDeleteProvider = false }, title = { Text(stringResource(R.string.custom_provider_delete_title), fontWeight = FontWeight.Bold) }, text = { Text(stringResource(R.string.custom_provider_delete_text, currentName)) }, confirmButton = { TextButton(onClick = { viewModel.customModelConfiguration.deleteProvider(currentName); showDeleteProvider = false; onBack() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.provider_delete)) } }, dismissButton = { TextButton(onClick = { showDeleteProvider = false }) { Text(stringResource(R.string.cancel)) } })
     }
+}
+
+/**
+ * Picker label: the two non-brand flavors come from localized strings, every vendor from its own
+ * brand name plus the localized "official" tag.
+ */
+@Composable
+private fun vendorFlavorLabel(flavor: VendorFlavor): String = when (flavor) {
+    VendorFlavor.AUTO -> stringResource(R.string.vendor_flavor_auto)
+    VendorFlavor.GENERIC -> stringResource(R.string.vendor_flavor_generic)
+    else -> stringResource(R.string.vendor_flavor_official, flavor.displayName)
 }

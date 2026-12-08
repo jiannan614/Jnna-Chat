@@ -55,6 +55,7 @@ import uk.jnna.chat.data.local.MemoryOpRecordEntity
 import uk.jnna.chat.data.local.MemoryOpRecordView
 import uk.jnna.chat.ui.common.LocalAgoraHaptics
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
+import uk.jnna.chat.ui.settings.profileFieldLabel
 import uk.jnna.chat.ui.theme.ChatType
 import uk.jnna.chat.ui.theme.GlassWeight
 import uk.jnna.chat.ui.theme.glassSurface
@@ -246,18 +247,19 @@ private fun MemoryOpsRow(
             maxLines = 1,
             modifier = Modifier.width(40.dp),
         )
-        // Layer badge: where this write landed. The audit row's `layer` is the only source.
-        val layerLabel = when (record.layer) {
-            MemoryOpRecordEntity.LAYER_PROFILE -> R.string.memory_layer_profile
-            MemoryOpRecordEntity.LAYER_GLOBAL_EVENT -> R.string.memory_layer_global
-            else -> R.string.memory_layer_conversation
+        // Category, not layer: the owner asked to read "what was remembered" as 类型：内容, and the
+        // audit row already carries enough to name the category — a profile record's rowId *is* the
+        // whitelist key, so no extra column and no migration.
+        val typeLabel = when (record.layer) {
+            MemoryOpRecordEntity.LAYER_PROFILE -> profileFieldLabel(record.rowId)
+            MemoryOpRecordEntity.LAYER_GLOBAL_EVENT -> R.string.memory_type_more
+            else -> R.string.memory_type_conversation
         }
         Text(
-            text = stringResource(layerLabel),
+            text = stringResource(R.string.memory_type_prefix, stringResource(typeLabel)),
             style = ChatType.meta,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
             maxLines = 1,
-            modifier = Modifier.width(44.dp),
         )
         Text(
             text = record.content,

@@ -13,12 +13,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CallSplit
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -55,8 +51,6 @@ import uk.jnna.chat.model.citationRecords
 import uk.jnna.chat.ui.chat.GenerationActivityDot
 import uk.jnna.chat.ui.chat.shouldShowStreamingTailIndicator
 import uk.jnna.chat.ui.common.LocalAgoraHaptics
-import uk.jnna.chat.ui.components.AgoraDropdownMenu
-import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
 
 internal val AssistantMessageHorizontalInset = 8.dp
 private val FormerAssistantStatusSpacerHeight = 6.dp
@@ -257,8 +251,8 @@ internal fun AssistantMessageContent(
         if (visible) 1f else 0f
     }
     // "Bubble" wraps the whole turn in a frosted container; "plain" leaves the text on the
-    // wallpaper. The bubble owns its own padding, so the legacy spacing spacer is skipped then.
-    val showBubble = LocalAppearanceEffects.current.showMessageBubbles
+    // wallpaper. Hiding the assistant's bubble is that same plain path, applied to this side only.
+    val showBubble = LocalAppearanceEffects.current.showAssistantBubble
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -538,7 +532,8 @@ internal fun AssistantMessageContent(
                         precededByCard = terminalImmediatelyFollowsCard,
                     )
                 }
-                if (message.participant == Participant.MODEL && message.images.isNotEmpty()) {
+                // GeneratedImageCard owns the images when `type = "image"` segments exist; no double draw.
+                if (message.participant == Participant.MODEL && message.images.isNotEmpty() && !presentation.hasGeneratedImageSegments) {
                     val genImages = message.images
                     // Generated images are primary output, not input references:
                     // render as a full-width square card, image cropped to fill
@@ -624,6 +619,9 @@ internal fun AssistantMessageContent(
                         )
                     }
                     val answerTailVisible = shouldShowStreamingTailIndicator(isStreaming, isStopping, message)
+                    // Null for an answer this process never watched being generated; the menu says
+                    // so instead of inventing a number.
+                    val elapsedMs = rememberAssistantElapsed(message, isStreaming)
                     val actionContent: @Composable RowScope.() -> Unit = {
                         if (!actionCopyText.isNullOrBlank()) {
                             IconButton(
@@ -643,39 +641,6 @@ internal fun AssistantMessageContent(
                                     tint = enabledActionTint,
                                 )
                             }
-                        }
-                        IconButton(
-                            onClick = {
-                                if (onRegenerate(message.id)) {
-                                    regenerateRequested = true
-                                    showMenu = false
-                                }
-                            },
-                            enabled = actionAvailability.terminalEnabled,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .graphicsLayer { alpha = terminalActionsAlpha },
-                        ) {
-                            Icon(
-                                Icons.Default.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(19.dp),
-                                tint = terminalActionTint,
-                            )
-                        }
-                        IconButton(
-                            onClick = onFork,
-                            enabled = actionAvailability.terminalEnabled,
-                            modifier = Modifier
-                                .size(32.dp)
-                                .graphicsLayer { alpha = terminalActionsAlpha },
-                        ) {
-                            Icon(
-                                Icons.Default.CallSplit,
-                                contentDescription = stringResource(R.string.conversation_fork_from_here),
-                                modifier = Modifier.size(18.dp),
-                                tint = terminalActionTint,
-                            )
                         }
                         IconButton(
                             onClick = onShare,
@@ -726,44 +691,32 @@ internal fun AssistantMessageContent(
                                     tint = enabledActionTint,
                                 )
                             }
-                            AgoraDropdownMenu(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                tonalElevation = 16.dp,
+                            AssistantOverflowMenu(
                                 expanded = showMenu && actionAvailability.informationVisible,
                                 onDismissRequest = { showMenu = false },
-                            ) {
-                                AgoraDropdownMenuItem(
-                                    text = { Text(stringResource(R.string.info)) },
-                                    onClick = {
+                                elapsedMs = elapsedMs,
+                                terminalEnabled = actionAvailability.terminalEnabled,
+                                informationEnabled = actionAvailability.informationEnabled,
+                                destructiveActionTint = destructiveActionTint,
+                                onRegenerate = {
+                                    if (onRegenerate(message.id)) {
+                                        regenerateRequested = true
                                         showMenu = false
-                                        onShowInfo()
-                                    },
-                                    enabled = actionAvailability.informationEnabled,
-                                    leadingIcon = { Icon(Icons.Default.Info, null) },
-                                )
-                                AgoraDropdownMenuItem(
-                                    text = {
-                                        Text(
-                                            stringResource(R.string.delete),
-                                            color = destructiveActionTint,
-                                        )
-                                    },
-                                    onClick = {
-                                        if (actionAvailability.terminalEnabled) {
-                                            showMenu = false
-                                            onShowDelete()
-                                        }
-                                    },
-                                    enabled = actionAvailability.terminalEnabled,
-                                    leadingIcon = {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = null,
-                                            tint = destructiveActionTint,
-                                        )
-                                    },
-                                )
-                            }
+                                    }
+                                },
+                                onFork = {
+                                    showMenu = false
+                                    onFork()
+                                },
+                                onShowInfo = {
+                                    showMenu = false
+                                    onShowInfo()
+                                },
+                                onShowDelete = {
+                                    showMenu = false
+                                    onShowDelete()
+                                },
+                            )
                         }
 
                         if (showBranchSelector && totalBranches > 1) {

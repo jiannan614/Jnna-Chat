@@ -43,6 +43,32 @@ private const val AUTHOR_WEBSITE = "https://agora.newoether.com"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
+    var showOpenSourceLicenses by remember { mutableStateOf(false) }
+    // 开源许可页是压在关于页之上的第二层：early-return 会让切换瞬切，走设置页统一的
+    // GuardedAnimatedContent 才和供应商/提示词/开发者页是同一套过渡。
+    GuardedAnimatedContent(
+        targetState = showOpenSourceLicenses,
+        forward = showOpenSourceLicenses,
+    ) { licenses ->
+        if (licenses) {
+            OpenSourceLicensesPage(onBack = { showOpenSourceLicenses = false })
+        } else {
+            AboutContent(
+                viewModel = viewModel,
+                onBack = onBack,
+                onOpenLicenses = { showOpenSourceLicenses = true },
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AboutContent(
+    viewModel: ChatViewModel,
+    onBack: () -> Unit,
+    onOpenLicenses: () -> Unit,
+) {
     val context = LocalContext.current
     val packageInfo = remember {
         try { context.packageManager.getPackageInfo(context.packageName, 0) } catch (_: Exception) { null }
@@ -63,7 +89,6 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     var showLicenseDialog by remember { mutableStateOf(false) }
     var showUpstreamLicenseDialog by remember { mutableStateOf(false) }
-    var showOpenSourceLicenses by remember { mutableStateOf(false) }
 
     fun openUrl(url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
@@ -117,11 +142,6 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
 
     if (showUpstreamLicenseDialog) {
         UpstreamLicenseDialog(onDismiss = { showUpstreamLicenseDialog = false })
-    }
-
-    if (showOpenSourceLicenses) {
-        OpenSourceLicensesPage(onBack = { showOpenSourceLicenses = false })
-        return
     }
 
     CollapsingSettingsScaffold(
@@ -206,7 +226,7 @@ fun SettingsAboutPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     },
-                    modifier = Modifier.clickable { showOpenSourceLicenses = true },
+                    modifier = Modifier.clickable { onOpenLicenses() },
                 )
             }))
 

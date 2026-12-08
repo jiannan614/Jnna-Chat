@@ -33,6 +33,8 @@ import uk.jnna.chat.data.local.migration.MIGRATION_41_42
 import uk.jnna.chat.data.local.migration.MIGRATION_42_43
 import uk.jnna.chat.data.local.migration.MIGRATION_43_44
 import uk.jnna.chat.data.local.migration.MIGRATION_44_45
+import uk.jnna.chat.data.local.migration.MIGRATION_45_46
+import uk.jnna.chat.data.local.migration.MIGRATION_46_47
 import java.util.concurrent.Executor
 
 @Database(
@@ -66,7 +68,7 @@ abstract class ChatDatabase : RoomDatabase() {
     abstract fun groupFactCardDao(): GroupFactCardDao
 
     companion object {
-        const val CURRENT_VERSION = 45
+        const val CURRENT_VERSION = 47
         const val DB_NAME = "agora_db"
 
         val ALL_MIGRATIONS = listOf(
@@ -228,6 +230,8 @@ abstract class ChatDatabase : RoomDatabase() {
             MIGRATION_42_43,
             MIGRATION_43_44,
             MIGRATION_44_45,
+            MIGRATION_45_46,
+            MIGRATION_46_47,
         )
 
         fun inspectCompatibility(context: Context): DatabaseCompatibility {

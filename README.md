@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 **A cloud-only, BYOK Android chat client, derived from [newo-ether/Agora](https://github.com/newo-ether/Agora).**
 
-- `uk.jnna.chat` · 1.2.0-BETA · Android 8.0+ (API 26) · target API 36
+- `uk.jnna.chat` · 1.3.0 · Android 8.0+ (API 26) · target API 36
 - Licensed **GNU GPL-3.0** ([LICENSE](LICENSE)) · modification notice in [NOTICE.md](NOTICE.md)
 
 > This is an independent derivative of Agora. It is **not** an official Agora build and is not
@@ -30,10 +30,10 @@ Key differences from upstream (full list in [NOTICE.md](NOTICE.md)):
 |---|---|---|
 | Scope | agent platform | chat client |
 | Tool layer | tool calling, MCP, multi-round loop | none; requests declare no client tools |
-| Cloud providers | 8 built in | one built-in list: DeepSeek + 3 curated Chinese presets (Qwen, Doubao, Hunyuan) + Ollama; every other vendor is added as an OpenAI-compatible endpoint |
-| Chinese vendors | — | 3 curated presets with deep adaptation: thinking levels and search switches map onto each vendor's private fields; the rest run in compatibility mode |
-| On-device inference | — | none. No llama.cpp, JNI or GGUF; as of 0.6.0 Ollama is reached only as an OpenAI-compatible endpoint, and model output is still moderated by the provider |
-| Web search | pluggable search providers + fetch tools | server-side search routed by vendor protocol: DeepSeek flash hosted tool (with citations), GLM/Spark nested tools, Qwen/Hunyuan/ERNIE body switches, MiniMax Responses |
+| Cloud providers | 8 built in | one built-in list: DeepSeek + 9 Chinese vendor presets (Qwen, Doubao, Hunyuan, GLM, Kimi, ERNIE, Spark, MiniMax, StepFun) + Ollama; every other vendor is added as an OpenAI-compatible endpoint |
+| Chinese vendors | — | 9 presets with deep adaptation: thinking levels and search switches map onto each vendor's official fields, per model; other endpoints run in compatibility mode |
+| On-device inference | — | none. No llama.cpp, JNI or GGUF; Ollama is reached only as an OpenAI-compatible endpoint, and model output is still moderated by the provider |
+| Web search | pluggable search providers + fetch tools | server-side search routed by vendor protocol: DeepSeek flash hosted tool (with citations), GLM/Spark nested tools, Qwen/Hunyuan/ERNIE body switches, MiniMax Responses; compatibility-mode endpoints get no search |
 | Automation / sandbox / WebUI / remote | yes | removed |
 | Memory / semantic index | agent memory + RAG | upstream systems removed; a lightweight long-term memory of our own (local, off by default — see Features), no semantic index |
 | Application id | `com.newoether.agora` | `uk.jnna.chat` |
@@ -54,23 +54,30 @@ written into prose is stripped in both the display layer and the request replay 
 - Compact: long conversations collapse into a summary capsule instead of evicting the window.
 - Message actions: copy, regenerate, branch, share; an "AI-generated, verify carefully" notice
   accompanies every fourth model reply.
-- Conversations grouped by today / yesterday / last 7 days / last month / earlier, with pinning.
+- Conversations grouped by today / yesterday / last 7 days / last month / earlier, with pinning and
+  an **archive** section at the top of the sidebar.
 - Long-term memory (optional, **local, off by default**): two layers — a conversation layer strictly
   isolated per chat, and a global layer with a 4-field user profile (identity / preferences / tech
   stack / ongoing projects) plus timestamped events shared across chats, gated by its own write
   switch (off by default). The model records/updates/deletes entries through an in-prose output
-  protocol; **requests declare no client tools**. Injection caps: 50 rows / 4000 characters per
-  conversation, 20 rows / 2000 global characters (oldest dropped, pinned kept). Memory action cards
-  under replies (layer badge, undo/restore, promote to global); Settings → Memory & data manages
-  them per conversation. The Memory content page merges profile and global entries into one
-  editable name-content list with standalone JSON export/import covering all layers (append or
-  overwrite; append conflicts are resolved by the assistant asking you which version to keep).
+  protocol routed by a `type` field (legacy format still accepted); **requests declare no client
+  tools**. Injection caps: 50 rows / 4000 characters per conversation, 20 rows / 2000 global
+  characters (oldest dropped, pinned kept). Memory action cards under replies show the entry type
+  (undo/restore, promote to global); Settings → Memory & data manages them per conversation. The
+  Memory content page is a fixed-card puzzle layout (profile blocks + a "more memories" block,
+  whole-row tap to edit) with a data group (export / import / clear global) and an injection
+  preview. Standalone JSON export/import covers all layers (append or overwrite; append conflicts
+  are resolved by the assistant asking you which version to keep).
 
 **Group chat (BETA, experimental)**
 
 - "New group chat" in the sidebar: several AI members share one conversation, each with its own
   persona (from system-prompt templates), model, temperature, output cap, thinking level and search
-  switch; group settings live in the sidebar's group long-press menu.
+  switch; group settings are a dedicated two-screen flow (group → member editor) from the sidebar's
+  group long-press menu. Groups have avatars and member ordering.
+- Opt-in **group image generation**: per-member drawing toggle (off by default), a group-level image
+  model and a per-turn image cap; a group without an image model never draws and never falls back
+  to your 1:1 default. Only the first K enabled members (in order) are told they may draw each turn.
 - Routing: `@name` (full-width ＠ included) or leading names first, uncapped; otherwise the listen
   mode falls back to everyone, or programmatic matching (member names / trigger words, up to 5).
 - Routed members speak **serially**, each seeing the earlier replies; one member's failure does not
@@ -81,6 +88,20 @@ written into prose is stripped in both the display layer and the request replay 
 - Memory is shared group-wide and tagged "recorded by ××"; anaphoric follow-ups ("it", "this one")
   inherit entities from the previous member's reply.
 - BETA: rough edges expected, interaction and behaviour may change.
+
+**Image generation and media**
+
+- When a text model asks to draw, an **instant confirmation dialog** pops up (title, the model's
+  prompt, model · size). Confirm to start the job; ignore — or tap outside / press Back — and
+  nothing is sent and no quota is spent. Multiple requests queue one at a time.
+- While a confirmed request is in flight the send button locks with a reason line; pending
+  confirmations never lock it, and the card's cancel unlocks anytime. After success a persistent
+  line shows "generated · model · size · elapsed" with real milliseconds.
+- Generated images land in the message's image column: vision models automatically receive the
+  latest one with your next message; image-to-text models transcribe and cache it.
+- The fullscreen viewer plays images **and videos** and has a one-tap download button: images save
+  to `Pictures/Jnna`, videos to `Movies/Jnna`, with the real format/extension and an in-window
+  success/failure toast.
 
 **Composer and the "+" drawer**
 
@@ -93,25 +114,26 @@ written into prose is stripped in both the display layer and the request replay 
   execution, Shell and low-context mode. Swipe or tap the page dots to switch.
 - Opening the drawer dismisses the keyboard and clears focus; its height is fixed. Close it by
   tapping "+" again, tapping outside, pressing Back, tapping the handle or refocusing the input.
-  The message list shrinks with the keyboard so earlier messages stay visible.
+  The message list shrinks with the keyboard so earlier messages stay visible. The drawer and the
+  sidebar are mutually exclusive: opening one closes the other.
 
 **Model access**
 
 - **DeepSeek** (built in): server-side `deepseek_web_search` with citation sources.
-- **One built-in provider list**: DeepSeek, Qwen, Doubao, Hunyuan, Ollama, each with its own icon;
-  other vendors (GLM, Kimi, MiniMax, ERNIE, Spark, StepFun, SiliconFlow, …) are added as custom
+- **One built-in provider list**: DeepSeek, Qwen, Doubao, Hunyuan, GLM, Kimi, ERNIE, Spark, MiniMax,
+  StepFun and Ollama, each with its own icon; SiliconFlow and other aggregators are added as custom
   endpoints.
-- **3 curated Chinese presets** (deep adaptation): Qwen, Doubao and Hunyuan thinking levels and
-  search switches map onto vendor-private fields (in-chat search: DeepSeek / Hunyuan / Qwen;
-  Doubao search requires the Responses API and is not offered in-app yet).
-- **Custom providers (compatibility mode)**: name, base URL and API key connect any OpenAI-compatible
-  endpoint (a URL alone reads as not configured). Standard OpenAI body only (`reasoning_effort`,
-  `web_search_options`); no vendor-private field is guessed, so thinking and search are best-effort —
-  switch them off if the endpoint rejects the request.
+- **9 Chinese vendor presets** (deep adaptation): thinking switches, effort enums, search fields and
+  length fields follow each vendor's official documentation, per model — a single dialect table is
+  the source of truth. Doubao's `auto` third state is wired on the request side (UI switch pending).
+- **Custom providers**: dialect is inferred **only from the endpoint's domain** (official vendor
+  domains get their dialect; everything else runs in compatibility mode), and can be set manually
+  among 13 dialects. Compatibility mode sends the standard OpenAI body only and **offers no web
+  search** — renamed relay models are never mistaken for a vendor's own.
 - **Ollama (compatibility mode)** at `http://127.0.0.1:11434/v1`, no API key, model list from `/models`.
-- Thinking levels (off / low / medium / high / extra-high) are clamped to each model's supported
-  enum and mapped to the fields the vendor accepts (`thinking.type`, `enable_thinking`,
-  `reasoning_effort`, `output_config.effort`, …).
+- Thinking levels are clamped to each model's documented enum (e.g. DeepSeek low/high/max, GLM 5.2
+  seven levels vs 5.3 three, MiniMax none) and mapped to the fields the vendor accepts; sampling
+  parameters are stripped in thinking mode where the vendor requires it.
 
 **Data**
 
@@ -128,15 +150,21 @@ written into prose is stripped in both the display layer and the request replay 
 
 **Appearance**
 
-- Acrylic glass surfaces: composer, sidebar, settings and message bubbles share one `glassSurface`.
+- Six glass materials in one spec table: **liquid, acrylic, frosted, clear, paper and black carbon
+  fiber**, applied globally to every glass pane (off by default). The former "brushed metal" is now
+  black carbon fiber (near-black base + 2×2 twill); the stored value is unchanged, so old backups
+  keep their material. Material picking is a single dropdown row in Settings.
+- 12 colour schemes (including Amber, Mint, Copper and Plum), all keeping text/background contrast
+  ≥ 4.5:1 in both light and dark themes.
 - Optional animated colour backdrop: the primary glow drifts slowly beneath settings and chat,
   linked to the colour scheme (off by default).
-- Optional liquid glass: a static 46–78% tint over a refracted wallpaper slice with a specular rim,
-  applied to every glass pane (off by default, requires acrylic glass). Dialogs, bottom sheets,
-  menus and settings cards use a frosted fill; page backgrounds stay transparent.
 - Custom chat wallpaper (gallery pick + adjustable dimming); the pick entry recommends a portrait
   phone-ratio photo to avoid cropped or misaligned backgrounds.
-- Optional message bubbles, custom font, dark / light / follow-system.
+- Three message bubble styles: **bubble / plain / user-only** (AI replies sit directly on the
+  background). The AI action bar reads copy / share / more, with branch, regenerate and elapsed
+  time inside "more". Custom font, dark / light / follow-system.
+- Settings pages have a fixed compact title with no black backing bar; the Back key always returns
+  to the parent screen (group settings and memory subpages included).
 - Thinking-level particle slider: snow particles accelerate with the level, frame-clock driven,
   redraw without recomposition.
 - 120 Hz: requests the display's highest refresh rate at its native resolution on startup.
@@ -203,7 +231,8 @@ release history.
   search plugin in its console first) and Qwen use their private switches. MiniMax switches to the
   official Responses API when search is on (`tools:[{"type":"web_search"}]`) and back to Chat
   Completions when off. Doubao / Kimi / StepFun search goes through the Responses API or separate
-  search protocols and is not supported in-app yet.
+  search protocols and is not supported in-app yet. **Compatibility-mode endpoints (non-official
+  domains) get no web search at all.**
 - No client-side tool calling. Tool syntax written into prose is stripped in both the display layer
   and the request replay path (see `api/ServerToolMarkup.kt`).
 - **Plaintext HTTP is allowed only on loopback**: `localhost` / `127.0.0.1` / `10.0.2.2` (for Ollama
@@ -211,10 +240,13 @@ release history.
   `https`, or map it to a local port via `adb reverse`.
 - No on-device inference: all model output is processed and moderated by the cloud provider; the
   app cannot chat offline.
-- Database version 45 (memory and group tables are our own incremental migrations; schemas exported
-  per version under `app/schemas/`). Upstream `tasks` / `loops` / `embeddings` table structures are
-  kept for the migration chain but no longer written.
+- Database version 47 (memory, group and archive tables are our own incremental migrations; schemas
+  exported per version under `app/schemas/`). Upstream `tasks` / `loops` / `embeddings` table
+  structures are kept for the migration chain but no longer written.
 - Group chat is BETA and experimental: not guaranteed complete, not a headline feature.
+- MiniMax offers no effort levels (the field is undocumented on its OpenAI-compatible API); Doubao's
+  `auto` thinking state has no UI switch yet. Overseas vendor presets (GPT / Grok / Gemini / Claude /
+  MiMo) are not shipped yet.
 
 ---
 

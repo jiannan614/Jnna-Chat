@@ -6,12 +6,12 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.boolean
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uk.jnna.chat.data.ThinkingDialect
 import uk.jnna.chat.data.VendorFlavor
+import uk.jnna.chat.data.VendorFlavorResolver
 
 class DomesticRequestAdapterTest {
 
@@ -63,7 +63,10 @@ class DomesticRequestAdapterTest {
         )
         // OpenAI's effort enum stops at high; the app's max/xhigh clamp into it.
         assertEquals("high", adapted.reasoningEffort)
-        assertNotNull(adapted.webSearchOptions)
+        // A hand-added endpoint is offered no search at all, so no `web_search_options` is sent
+        // even when the stored switch says on: a field the endpoint may ignore is a switch that
+        // silently does nothing.
+        assertNull(adapted.webSearchOptions)
         assertNull(adapted.thinking)
         assertNull(adapted.enableThinking)
         assertNull(adapted.thinkingBudget)
@@ -113,11 +116,12 @@ class DomesticRequestAdapterTest {
             config("hy4", "https://tokenhub.tencentmaas.com/v1", webSearch = true),
             VendorFlavor.HUNYUAN,
         )!!
-        assertEquals("true", adapted.webSearchOptions?.get("enable").toString().let { "true" })
         assertTrue(adapted.webSearchOptions!!.containsKey("enable"))
         assertTrue(adapted.webSearchOptions!!.containsKey("search_source"))
-        // Hunyuan has no xhigh: medium passes through, none means thinking off.
-        assertEquals("medium", adapted.reasoningEffort)
+        // 联网搜索: 不传 search_source 时默认为标准版, and the adapter states it explicitly.
+        assertEquals("\"standard\"", adapted.webSearchOptions!!["search_source"].toString())
+        // hy4 documents high + no_think only, so medium lands on high.
+        assertEquals("high", adapted.reasoningEffort)
     }
 
     @Test
@@ -155,13 +159,48 @@ class DomesticRequestAdapterTest {
     fun ernie_injectsTopLevelWebSearchObject() {
         val adapted = DomesticRequestAdapter.apply(
             request(),
-            config("ernie-5.1", "https://qianfan.baidubce.com/v2", webSearch = true),
+            config("ernie-light-dt-1.0", "https://qianfan.baidubce.com/v2", webSearch = true),
             VendorFlavor.ERNIE,
         )!!
         assertTrue(adapted.topWebSearch!!.containsKey("enable"))
         assertTrue(adapted.topWebSearch!!.containsKey("enable_citation"))
         assertEquals("enabled", adapted.thinking?.type)
-        assertEquals("medium", adapted.reasoningEffort)
+        // 千帆 深度思考: ernie-light-dt-1.0 的 reasoning_effort 取值 low / high / max (默认 max), so
+        // medium lands on high.
+        assertEquals("high", adapted.reasoningEffort)
+    }
+
+    @Test
+    fun ernie51UsesEnableThinkingAndBudgetInsteadOfTheObjectSwitch() {
+        // 千帆 深度思考 支持清单: ernie-5.1 appears only under enable_thinking + thinking_budget; it is
+        // in neither the thinking nor the reasoning_effort list, so neither field may be sent.
+        val adapted = DomesticRequestAdapter.apply(
+            request(),
+            config(
+                "ernie-5.1",
+                "https://qianfan.baidubce.com/v2",
+                thinkingLevel = "max",
+                budgetEnabled = true,
+                budgetTokens = 4096,
+            ),
+            VendorFlavor.ERNIE,
+        )!!
+        assertEquals(true, adapted.enableThinking)
+        assertEquals(4096, adapted.thinkingBudget)
+        assertNull(adapted.thinking)
+        assertNull(adapted.reasoningEffort)
+    }
+
+    @Test
+    fun ernie55FlashPreviewKeepsTheObjectSwitchAndThreeEfforts() {
+        val adapted = DomesticRequestAdapter.apply(
+            request(),
+            config("ernie-5.5-flash-preview", "https://qianfan.baidubce.com/v2", thinkingLevel = "xhigh"),
+            VendorFlavor.ERNIE,
+        )!!
+        assertEquals("enabled", adapted.thinking?.type)
+        // 默认为 high，取值范围为 low、medium、high — so xhigh clamps down to high.
+        assertEquals("high", adapted.reasoningEffort)
     }
 
     @Test
@@ -222,14 +261,36 @@ class DomesticRequestAdapterTest {
     }
 
     @Test
-    fun doubao_sendsThinkingObjectAndSevenLevelEffort() {
+    fun minimaxSendsNoEffortFieldAndKeepsM2ThinkingOn() {
+        val m2 = DomesticRequestAdapter.apply(
+            request(),
+            config("MiniMax-M2.7", "https://api.minimax.cn/v1", thinkingEnabled = false, thinkingLevel = "max"),
+            VendorFlavor.MINIMAX,
+        )!!
+        // "对于 M2.x 模型，thinking 无法关闭" — an off request stays adaptive instead of sending a
+        // value the model ignores.
+        assertEquals("adaptive", m2.thinking?.type)
+        // The OpenAI-compatible reference documents no reasoning_effort for MiniMax.
+        assertNull(m2.reasoningEffort)
+        val m3 = DomesticRequestAdapter.apply(
+            request(),
+            config("MiniMax-M3", "https://api.minimax.cn/v1", thinkingLevel = "max"),
+            VendorFlavor.MINIMAX,
+        )!!
+        assertNull(m3.reasoningEffort)
+    }
+
+    @Test
+    fun doubao_sendsThinkingObjectAndFourLevelEffort() {
         val adapted = DomesticRequestAdapter.apply(
             request(),
             config("doubao-seed-2-1-pro-260628", "https://ark.cn-beijing.volces.com/api/v3", thinkingLevel = "xhigh"),
             VendorFlavor.DOUBAO,
         )!!
         assertEquals("enabled", adapted.thinking?.type)
-        assertEquals("xhigh", adapted.reasoningEffort)
+        // 方舟 模型参数支持表: doubao-seed-2-1-pro takes minimal / low / medium / high, so xhigh
+        // lands on high.
+        assertEquals("high", adapted.reasoningEffort)
     }
 
     @Test
@@ -271,8 +332,8 @@ class DomesticRequestAdapterTest {
         assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, "https://tokenhub.tencentmaas.com/v1", "hy4"))
         assertFalse(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, "https://api.moonshot.cn/v1", "kimi-k3.1-pro"))
         assertFalse(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, "https://ark.cn-beijing.volces.com/api/v3", "doubao-seed-2-1-pro"))
-        // DashScope's QWEN branch accepts the DeepSeek models it hosts, by host (auto flavor) and
-        // by model name (the official-free relay case where nothing pins the flavor).
+        // DashScope's QWEN branch accepts the DeepSeek models it hosts; the flavor comes from the
+        // host, never from the model name.
         assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, DASH_SCOPE, "qwen-plus"))
         assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.AUTO, DASH_SCOPE, "deepseek-v4.1-flash"))
     }
@@ -289,9 +350,10 @@ class DomesticRequestAdapterTest {
         assertEquals(true, adapted.enableSearch)
         assertEquals(true, adapted.searchOptions!!["enable_source"]?.jsonPrimitive?.boolean)
         assertEquals(true, adapted.searchOptions!!["enable_citation"]?.jsonPrimitive?.boolean)
-        // Thinking stays the Qwen body switch, and effort is clamped to the Qwen enum.
+        // Thinking stays the Qwen body switch, and effort follows the DeepSeek enum Bailian
+        // documents for the models it hosts (low / high / max).
         assertEquals(true, adapted.enableThinking)
-        assertEquals("xhigh", adapted.reasoningEffort)
+        assertEquals("high", adapted.reasoningEffort)
         assertNull(adapted.thinking)
         // Critically: the official endpoint's hosted tool is never declared on this platform.
         assertNull(adapted.tools)
@@ -356,6 +418,186 @@ class DomesticRequestAdapterTest {
         // Qwen accepts the pro model and the point-release flash that DashScope hosts.
         assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.QWEN, "deepseek-v4-pro"))
         assertTrue(DomesticRequestAdapter.webSearchModelSupported(VendorFlavor.QWEN, "deepseek-v4.1-flash"))
+    }
+
+    @Test
+    fun deepSeek_usesTheOfficialEffortTable() {
+        // thinking_mode guide: the API accepts low / high / max and maps the aliases itself.
+        listOf(
+            "minimal" to "low",
+            "low" to "low",
+            "medium" to "high",
+            "high" to "high",
+            "xhigh" to "high",
+            "max" to "max",
+            "ultra" to "max",
+        ).forEach { (requested, expected) ->
+            val adapted = DomesticRequestAdapter.apply(
+                request(),
+                config("deepseek-v4-pro", "https://api.deepseek.com", thinkingLevel = requested),
+                VendorFlavor.DEEPSEEK,
+            )!!
+            assertEquals(requested, expected, adapted.reasoningEffort)
+        }
+    }
+
+    @Test
+    fun deepSeek_dropsTheSamplingFieldsThatCannotWork() {
+        val thinking = DomesticRequestAdapter.apply(
+            request().copy(
+                temperature = 0.7f,
+                topP = 0.5f,
+                presencePenalty = 0.3f,
+                frequencyPenalty = 0.2f,
+            ),
+            config("deepseek-v4-pro", "https://api.deepseek.com"),
+            VendorFlavor.DEEPSEEK,
+        )!!
+        // "设置参数不会报错，但也不会生效" — and both penalties are deprecated outright.
+        assertNull(thinking.temperature)
+        assertNull(thinking.presencePenalty)
+        assertNull(thinking.frequencyPenalty)
+        // v4-pro ignores top_p while thinking (fixed at 0.95 with tools, 1.0 otherwise).
+        assertNull(thinking.topP)
+
+        val nonThinking = DomesticRequestAdapter.apply(
+            request().copy(temperature = 0.7f, topP = 0.5f),
+            config("deepseek-v4-pro", "https://api.deepseek.com", thinkingEnabled = false),
+            VendorFlavor.DEEPSEEK,
+        )!!
+        // Outside thinking mode both are honoured.
+        assertEquals(0.7, nonThinking.temperature!!.toDouble(), 0.0001)
+        assertEquals(0.5, nonThinking.topP!!.toDouble(), 0.0001)
+    }
+
+    @Test
+    fun deepSeekFlash_clampsTopPIntoTheDocumentedThinkingRange() {
+        val adapted = DomesticRequestAdapter.apply(
+            request().copy(topP = 0.5f),
+            config("deepseek-flash", "https://api.deepseek.com"),
+            VendorFlavor.DEEPSEEK,
+        )!!
+        // flash: 思考模式下有效取值范围为 0.95–1.0，低于 0.95 的取值会按 0.95 处理.
+        assertEquals(0.95, adapted.topP!!.toDouble(), 0.0001)
+    }
+
+    @Test
+    fun kimi_neverSendsTheSamplingFieldsItPins() {
+        val adapted = DomesticRequestAdapter.apply(
+            request().copy(
+                temperature = 0.7f,
+                topP = 0.5f,
+                presencePenalty = 0.3f,
+                frequencyPenalty = 0.2f,
+            ),
+            config("kimi-k3.1-pro", "https://api.moonshot.cn/v1"),
+            VendorFlavor.KIMI,
+        )!!
+        // "Fixed means the parameter cannot be modified: passing any other value returns an error,
+        // so do not pass it explicitly."
+        assertNull(adapted.temperature)
+        assertNull(adapted.topP)
+        assertNull(adapted.presencePenalty)
+        assertNull(adapted.frequencyPenalty)
+    }
+
+    @Test
+    fun hunyuan_offValueFollowsTheModelFamilyOnTokenHub() {
+        val hy = DomesticRequestAdapter.apply(
+            request(),
+            config("hy3", "https://tokenhub.tencentmaas.com/v1", thinkingEnabled = false),
+            VendorFlavor.HUNYUAN,
+        )!!
+        // 深度思考: hy3 / hy4 turn thinking off with no_think, not none.
+        assertEquals("no_think", hy.reasoningEffort)
+
+        val deepSeek = DomesticRequestAdapter.apply(
+            request(),
+            config("deepseek-v4-flash", "https://tokenhub.tencentmaas.com/v1", thinkingEnabled = false),
+            VendorFlavor.HUNYUAN,
+        )!!
+        // The DeepSeek models TokenHub hosts keep their own off enum on the same endpoint.
+        assertEquals("none", deepSeek.reasoningEffort)
+
+        val legacy = DomesticRequestAdapter.apply(
+            request(),
+            config("hunyuan-turbos-latest", "https://api.hunyuan.cloud.tencent.com/v1", thinkingEnabled = false),
+            VendorFlavor.HUNYUAN,
+        )!!
+        // The pre-TokenHub endpoint documents no reasoning_effort at all: no field rather than a
+        // guaranteed 400.
+        assertNull(legacy.reasoningEffort)
+    }
+
+    @Test
+    fun lengthLimitMovesToMaxCompletionTokensWhereTheVendorDocumentsIt() {
+        val qwen = DomesticRequestAdapter.apply(
+            request().copy(maxTokens = 4096),
+            config("qwen4-max", DASH_SCOPE),
+            VendorFlavor.QWEN,
+        )!!
+        // 百炼: max_tokens 即将废弃，新接入请使用 max_completion_tokens.
+        assertEquals(4096, qwen.maxCompletionTokens)
+        assertNull(qwen.maxTokens)
+
+        val doubao = DomesticRequestAdapter.apply(
+            request().copy(maxTokens = 4096),
+            config("doubao-seed-2-1-pro-260628", "https://ark.cn-beijing.volces.com/api/v3"),
+            VendorFlavor.DOUBAO,
+        )!!
+        // 方舟: max_tokens、max_completion_tokens 不可同时设置，会直接报错.
+        assertEquals(4096, doubao.maxCompletionTokens)
+        assertNull(doubao.maxTokens)
+
+        val deepSeek = DomesticRequestAdapter.apply(
+            request().copy(maxTokens = 4096),
+            config("deepseek-flash", "https://api.deepseek.com"),
+            VendorFlavor.DEEPSEEK,
+        )!!
+        // DeepSeek's own endpoint still reads max_tokens.
+        assertEquals(4096, deepSeek.maxTokens)
+        assertNull(deepSeek.maxCompletionTokens)
+    }
+
+    @Test
+    fun doubao_sendsAutoOnlyWhenTheUserAskedForItByName() {
+        val auto = DomesticRequestAdapter.apply(
+            request(),
+            config("doubao-seed-2-1-pro-260628", "https://ark.cn-beijing.volces.com/api/v3", thinkingLevel = "auto"),
+            VendorFlavor.DOUBAO,
+        )!!
+        // thinking.type 取值范围：enabled，disabled，auto — and auto is a switch state, so no effort
+        // rides along with it.
+        assertEquals("auto", auto.thinking?.type)
+        assertNull(auto.reasoningEffort)
+
+        val deepSeek = DomesticRequestAdapter.apply(
+            request(),
+            config("deepseek-flash", "https://api.deepseek.com", thinkingLevel = "auto"),
+            VendorFlavor.DEEPSEEK,
+        )!!
+        // A vendor without the third state keeps the plain enabled switch.
+        assertEquals("enabled", deepSeek.thinking?.type)
+    }
+
+    @Test
+    fun aHandAddedEndpointIsOfferedNoSearchAndNoVendorDialect() {
+        // The relay host is not a vendor domain, so the model name must not resurrect a dialect.
+        assertEquals(
+            VendorFlavor.GENERIC,
+            VendorFlavorResolver.resolve(
+                VendorFlavor.AUTO,
+                "https://my-deepseek-relay.com/v1",
+                "deepseek-flash",
+            ),
+        )
+        assertFalse(
+            DomesticRequestAdapter.webSearchModelSupported(
+                VendorFlavor.AUTO,
+                "https://my-deepseek-relay.com/v1",
+                "deepseek-flash",
+            ),
+        )
     }
 
     private companion object {

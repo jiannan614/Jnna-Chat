@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">Aucun modèle image activé — activez-en un dans Paramètres → Modèles</string>
+    <string name="group_info">Infos du groupe</string>
+    <string name="group_group_generation">Génération du groupe</string>
+    <string name="group_image_model">Modèle image</string>
+    <string name="group_image_model_desc">Les membres ne peuvent demander des images que si un modèle est défini ici. Laissez vide pour masquer la génération d images dans ce groupe.</string>
+    <string name="group_image_model_clear">Pas de génération d images</string>
+    <string name="group_max_images_per_turn">Images par tour</string>
+    <string name="group_max_images_per_turn_desc">Combien de membres peuvent demander une image par tour. Les autres répondent normalement ; seule leur demande d image est ignorée en silence.</string>
+    <string name="group_max_images_per_turn_value">%1$d par tour</string>
+    <string name="group_member_allow_images">Autoriser les images</string>
+    <string name="group_member_allow_images_desc">Ce membre peut demander une image dans sa réponse. Chaque image coûte une requête sur votre clé.</string>
+    <string name="group_member_delete_confirm">Ce membre et sa persona seront retirés du groupe. Cette action est irréversible.</string>
+    <string name="group_member_max_output_value">Sortie max : %1$d jetons</string>
+</resources>

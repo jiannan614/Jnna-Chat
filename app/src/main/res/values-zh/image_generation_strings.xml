@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 图片生成：卡片状态、选择器、成本闸门、设置 -->
+    <string name="image_gen_running">正在生成图片…</string>
+    <string name="image_gen_running_elapsed">正在生成图片… %1$s</string>
+    <string name="image_gen_cancel">取消</string>
+    <string name="image_gen_confirm_title">要生成这张图片吗？</string>
+    <string name="image_gen_confirm_generate">生成</string>
+    <string name="image_gen_confirm_ignore">忽略</string>
+    <string name="image_gen_open_fullscreen">查看生成的图片</string>
+    <string name="image_gen_load_failed">图片加载失败</string>
+    <string name="image_gen_retry">重试</string>
+    <string name="image_gen_failed">图片生成失败</string>
+    <string name="image_gen_stopped">图片生成已停止</string>
+    <string name="image_gen_picker_title">选择生图模型</string>
+    <string name="image_gen_picker_empty">还没有启用任何生图模型，请先在「模型」里添加。</string>
+    <string name="image_gen_drawer_entry">生成图片</string>
+    <string name="image_gen_quota_daily_reached">今日生图已达上限（每天 %1$d 张），请明天再试。</string>
+    <string name="image_gen_quota_run_reached">本次回复的生图数量已达上限（每次 %1$d 张）。</string>
+    <string name="image_gen_default_model">默认生图模型</string>
+    <string name="image_gen_default_model_none">未设置（模型无法请求生成图片）</string>
+    <string name="image_gen_ask_before">生成前先询问</string>
+    <string name="image_gen_ask_before_desc">模型要花你的密钥出图前，先弹出确认卡片</string>
+</resources>

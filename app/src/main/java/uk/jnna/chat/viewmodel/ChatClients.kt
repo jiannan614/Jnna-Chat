@@ -129,9 +129,13 @@ internal class ChatClients {
         }
     }
 
+    /** §16: a late patch (image card) must reach the open list now, not on the next send. */
+    fun invalidateMessagePayload(conversationId: String, messageId: String) {
+        renderStoresShowing(conversationId).forEach { it.invalidateMessagePayload(messageId) }
+    }
+
     /** Opens a fence on every client showing [conversationId]; null when no client shows it. */
-    fun beginRoomProjectionFences(conversationId: String): ChatClientRoomFences? =
-        renderStoresShowing(conversationId)
+    fun beginRoomProjectionFences(conversationId: String): ChatClientRoomFences? =        renderStoresShowing(conversationId)
             .associateWith { it.beginRoomMessageProjectionFence() }
             .takeIf { it.isNotEmpty() }
             ?.let(::ChatClientRoomFences)

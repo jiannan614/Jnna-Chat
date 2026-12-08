@@ -93,6 +93,8 @@ class ColorSchemeTest {
     }
 
     private fun forEachScheme(check: (ColorScheme, DynamicScheme, Boolean) -> Unit) {
+        // Mirrors `seedColors` in Color.kt. A preset missing here is a preset whose contrast is
+        // never checked, which is how a new palette ships with unreadable text.
         val seeds = mapOf(
             ColorSchemePreset.MIDNIGHT to 0xFF1A237E,
             ColorSchemePreset.NORDIC to 0xFF546E7A,
@@ -102,6 +104,10 @@ class ColorSchemeTest {
             ColorSchemePreset.LAVENDER to 0xFF7B1FA2,
             ColorSchemePreset.SLATE to 0xFF455A64,
             ColorSchemePreset.OCEAN to 0xFF0277BD,
+            ColorSchemePreset.AMBER to 0xFFB26B00,
+            ColorSchemePreset.MINT to 0xFF00796B,
+            ColorSchemePreset.COPPER to 0xFF8D4E2A,
+            ColorSchemePreset.PLUM to 0xFF8D2A6B,
         )
         seeds.forEach { (preset, seed) ->
             SchemeStyle.entries.forEach { style ->

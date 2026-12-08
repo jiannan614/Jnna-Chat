@@ -79,10 +79,11 @@ internal fun rememberCrossWindowBlur(radius: Dp = 26.dp, dim: Float? = 0f): Bool
     val radiusPx = with(density) { radius.roundToPx() }
     val window = findDialogWindow(view)
     var applied by remember { mutableStateOf(false) }
-    // Acrylic is opaque: asking the system to blur behind it would burn a whole extra GPU pass to
-    // produce something the user can never see.
+    // A film material is opaque: asking the system to blur behind it would burn a whole extra GPU
+    // pass to produce something the user can never see. Whether a material wants the blur is its
+    // own property now, not a `== LIQUID` check living in a dialog.
     val wantsBlur = LocalAppearanceEffects.current.let {
-        it.glassEnabled && it.glassStyle == GlassStyle.LIQUID
+        it.glassEnabled && glassMaterialSpec(it.glassStyle).blursBehind
     }
 
     SideEffect {

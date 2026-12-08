@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">Noch kein Bildmodell aktiviert — aktiviere eines unter Einstellungen → Modelle</string>
+    <string name="group_info">Gruppeninfo</string>
+    <string name="group_group_generation">Gruppenweite Generierung</string>
+    <string name="group_image_model">Bildmodell</string>
+    <string name="group_image_model_desc">Mitglieder können nur dann Bilder anfordern, wenn hier ein Modell festgelegt ist. Ohne Modell bleibt die Bildgenerierung in dieser Gruppe ausgeblendet.</string>
+    <string name="group_image_model_clear">Keine Bildgenerierung</string>
+    <string name="group_max_images_per_turn">Bilder pro Runde</string>
+    <string name="group_max_images_per_turn_desc">Wie viele Mitglieder in einer Runde ein Bild anfordern dürfen. Die übrigen antworten trotzdem; nur ihre Bildanfrage wird still übersprungen.</string>
+    <string name="group_max_images_per_turn_value">%1$d pro Runde</string>
+    <string name="group_member_allow_images">Bilder erlauben</string>
+    <string name="group_member_allow_images_desc">Dieses Mitglied darf in seiner Antwort ein Bild anfordern. Jedes Bild kostet eine Anfrage über deinen Schlüssel.</string>
+    <string name="group_member_delete_confirm">Dieses Mitglied und seine Persona werden aus der Gruppe entfernt. Das lässt sich nicht rückgängig machen.</string>
+    <string name="group_member_max_output_value">Maximale Ausgabe: %1$d Tokens</string>
+</resources>

@@ -677,6 +677,9 @@ class DataImporter(
                             allowLegacySecrets = allowLegacySecrets,
                             restoredCustomFont = restoredFont,
                             resolveSystemPromptId = promptImport::resolve,
+                            imageGenAskBeforeWriter = { ask ->
+                                ImageGenerationSettings(context).setAskBeforeGenerating(ask)
+                            },
                         )
                         warnings.forEach { errors += "Settings: $it" }
                         fontApplied = restoredFont != null && manifest.version >= 4

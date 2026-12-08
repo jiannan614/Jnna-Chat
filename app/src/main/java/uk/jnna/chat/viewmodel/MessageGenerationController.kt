@@ -61,6 +61,8 @@ internal class MessageGenerationController(
     // ever entered the cache through a manual full re-cache. Enqueues background work only.
     private val onUserMessagePersisted: (messageId: String, text: String) -> Unit = { _, _ -> },
     private val pauseConversationTasks: suspend (String) -> Unit = {},
+    /** §10 bridge; null disables markup-driven image jobs. */
+    private val imageBridge: ImageBridgeDispatcher? = null,
 ) {
     private val titleGenerator = ConversationTitleGenerator(convRepo, settings, providerRegistry)
     private val contextCompactor = ContextCompactor(
@@ -249,6 +251,9 @@ internal class MessageGenerationController(
             return 0
         }
         val state = registry.getOrCreate(currentId)
+        // §13.5: a deleted message has nowhere for an image to land, so its jobs stop first. The
+        // patch channel still drops anything that arrives anyway and deletes the file.
+        imageBridge?.registry?.cancelMessage(currentId, messageId)
         return branchMutationService.delete(
             conversationId = currentId,
             messageId = messageId,
@@ -487,6 +492,14 @@ internal class MessageGenerationController(
         }
         markStage("runtime-state")
         val state = registry.getOrCreate(genId)
+        // §3.4 cost gate: an image model must not start a Run whose spend is already refused.
+        // Read-only here; the charge is taken where the request is actually dispatched.
+        val imageVerdict = admitImageSend(appContext, modelId)
+        if (imageVerdict is ImageGenerationQuota.Verdict.Rejected) {
+            val report: (String) -> Unit = { message -> origin?.showSnackbar(message) ?: onSnackbar(message) }
+            report(imageQuotaMessage(appContext, imageVerdict))
+            return null
+        }
         if (admissionSnapshot == null) {
             val report: (String) -> Unit = { message -> origin?.showSnackbar(message) ?: onSnackbar(message) }
             requestBuilder.awaitProviderKey(modelId, report)?.providerName ?: return null

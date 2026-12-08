@@ -31,7 +31,7 @@ interface ChatDao :
     ChatMediaReferencesDao,
     NewChatPersistDao {
     // Task executions always remain in their owning Task's History.
-    @Query("SELECT id, title, systemPromptId, modelId, taskId, origin, graduated, hasUnreadGeneration, isPinned, selectedBranchesJson, lastUpdated FROM conversations WHERE taskId IS NULL ORDER BY lastUpdated DESC")
+    @Query("SELECT id, title, systemPromptId, modelId, taskId, origin, graduated, hasUnreadGeneration, isPinned, isArchived, selectedBranchesJson, lastUpdated FROM conversations WHERE taskId IS NULL ORDER BY lastUpdated DESC")
     fun getAllConversations(): Flow<List<ChatConversation>>
 
     @Query("SELECT * FROM conversations WHERE taskId = :taskId ORDER BY lastUpdated DESC")
@@ -142,6 +142,21 @@ interface ChatDao :
     )
     suspend fun setConversationPinned(conversationId: String, pinned: Boolean, at: Long): Int
 
+    /**
+     * §15: moves one conversation in or out of the drawer's 归档 section.
+     *
+     * Archiving never deletes anything and never touches `lastUpdated`, so the row keeps its
+     * position among the archived ones instead of jumping to the top of the list.
+     */
+    @Query(
+        """
+        UPDATE conversations
+        SET isArchived = :archived, dataChangedAt = MAX(dataChangedAt + 1, :at)
+        WHERE id = :conversationId AND taskId IS NULL AND isArchived != :archived
+        """
+    )
+    suspend fun setConversationArchived(conversationId: String, archived: Boolean, at: Long): Int
+
     @Query(
         """
         UPDATE conversations
@@ -193,6 +208,17 @@ interface ChatDao :
     /** §9.1: the tag the program computed for this message; null clears it. */
     @Query("UPDATE messages SET tags = :tags WHERE id = :id")
     suspend fun updateMessageTags(id: String, tags: String?)
+
+    /**
+     * §13.4 late image patch: the only two columns a generated image touches, in one statement.
+     *
+     * Both values are raw column text (`images` is the converter's JSON array, `toolCallJson` the
+     * segment list), so the caller owns the read-modify-write and no converter has to be applied
+     * to a query argument. The row count is the authority for "the message is gone": 0 rows means
+     * the caller must drop the patch and delete the file it already wrote.
+     */
+    @Query("UPDATE messages SET images = :images, toolCallJson = :toolCallJson WHERE id = :id")
+    suspend fun patchMessageImages(id: String, images: String, toolCallJson: String?): Int
 
     // Runs
     @Upsert

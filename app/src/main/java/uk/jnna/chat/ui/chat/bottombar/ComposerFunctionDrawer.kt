@@ -149,6 +149,10 @@ internal fun ComposerFunctionDrawer(
     showShell: Boolean = false,
     shellEnabled: Boolean = false,
     onShellToggle: (Boolean) -> Unit = {},
+    /** True only when at least one image model is enabled, so the feature is invisible otherwise. */
+    imageGenerationVisible: Boolean = false,
+    imageGenerationModelLabel: String = "",
+    onImageGenerationClick: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -254,6 +258,16 @@ internal fun ComposerFunctionDrawer(
                         switch = true,
                         checked = shellEnabled,
                         onToggle = onShellToggle,
+                    ),
+                )
+            }
+            if (imageGenerationVisible) {
+                add(
+                    DrawerCell(
+                        icon = Icons.Default.Image,
+                        labelRes = R.string.image_gen_drawer_entry,
+                        supporting = imageGenerationModelLabel.takeIf(String::isNotBlank),
+                        onClick = onImageGenerationClick,
                     ),
                 )
             }

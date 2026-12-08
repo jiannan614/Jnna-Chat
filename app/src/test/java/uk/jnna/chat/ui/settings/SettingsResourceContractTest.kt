@@ -7,6 +7,9 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.w3c.dom.Element
+import uk.jnna.chat.ui.theme.GlassFamily
+import uk.jnna.chat.ui.theme.GlassStyle
+import uk.jnna.chat.ui.theme.glassMaterialSpec
 
 class SettingsResourceContractTest {
     @Test
@@ -200,7 +203,9 @@ class SettingsResourceContractTest {
         assertTrue(manager.contains("it[DYNAMIC_BACKDROP] ?: false"))
         assertTrue(effects.contains("R.string.dynamic_backdrop"))
         val backdrop = effects.indexOf("R.string.dynamic_backdrop")
-        assertTrue(backdrop > effects.indexOf("R.string.glass_effects"))
+        // The material picker is the first row of the group now, so the backdrop switch has to sit
+        // after it and before the bubble row.
+        assertTrue(backdrop > effects.indexOf("R.string.glass_material_title"))
         assertTrue(backdrop < effects.indexOf("R.string.message_bubbles"))
         assertTrue(effects.contains("setDynamicBackdrop(!dynamicBackdrop)"))
     }
@@ -219,17 +224,79 @@ class SettingsResourceContractTest {
     }
 
     @Test
-    fun thereIsExactlyOneGlassMaterial() {
+    fun sixGlassMaterialsShareTwoPaintersAndOneSpecTable() {
         val design = readAppSource("ui/theme/GlassDesign.kt")
+        val specSource = readAppSource("ui/theme/GlassMaterialSpec.kt")
+        val material = readAppSource("ui/theme/GlassMaterial.kt")
+        val liquid = readAppSource("ui/theme/LiquidGlass.kt")
+        val acrylic = readAppSource("ui/theme/AcrylicGlass.kt")
         val effects = readSettingsSource("AppearanceEffectsSettings.kt")
         val manager = readAppSource("data/SettingsManager.kt")
 
-        // One material, one switch. The app used to carry a second "liquid glass" toggle plus an
-        // acrylic renderer behind it; every surface that opted out of liquid drifted into looking
-        // like a flat plastic plate, and a settings reset could silently turn the whole app back
-        // into acrylic. Both are gone: `glassSurface` has a single path, and `Glass off` is the
-        // only way to lose the material.
-        assertTrue(design.contains("liquidGlassSurface("))
+        // The old contract asserted the shape of a historical patch ("there is exactly one
+        // material"), so it shattered the moment a second material became possible. What actually
+        // has to hold is: many materials, two painters, one table, and no numbers left in a painter.
+
+        // 1. Six materials, each resolving to its own spec, and each spec naming its painter.
+        assertEquals(6, GlassStyle.entries.size)
+        GlassStyle.entries.forEach { style ->
+            assertEquals(style, glassMaterialSpec(style).style)
+        }
+        assertEquals(
+            setOf(GlassStyle.LIQUID, GlassStyle.CLEAR, GlassStyle.FROSTED),
+            GlassStyle.entries.filter { glassMaterialSpec(it).family == GlassFamily.REFRACTIVE }
+                .toSet(),
+        )
+        assertEquals(
+            setOf(GlassStyle.ACRYLIC, GlassStyle.PAPER, GlassStyle.METAL),
+            GlassStyle.entries.filter { glassMaterialSpec(it).family == GlassFamily.FILM }.toSet(),
+        )
+        assertTrue(specSource.contains("internal fun glassMaterialSpec(style: GlassStyle)"))
+
+        // 2. The dispatcher hands the whole intent to both painters — a parameter can no longer be
+        // dropped on the way to the film branch (#44).
+        assertTrue(design.contains("GlassFamily.FILM -> this.acrylicSurface(intent, spec)"))
+        assertTrue(
+            design.contains("GlassFamily.REFRACTIVE -> this.then(liquidGlassSurface(intent, spec))"),
+        )
+
+        // 3. No tuning left in a painter: every number comes from the spec.
+        assertFalse(liquid.contains("GlassBloomHeight"))
+        assertFalse(liquid.contains("rimStrength("))
+        assertFalse(liquid.contains("private fun pressGive"))
+        assertFalse(liquid.contains("0.65f"))
+        assertFalse(liquid.contains("0.13f"))
+        assertFalse(acrylic.contains("0.78f"))
+        assertFalse(acrylic.contains("0.86f"))
+        assertFalse(acrylic.contains("0.94f"))
+        assertFalse(acrylic.contains("0.82f"))
+        assertFalse(material.contains("LIGHT_THINNER"))
+        assertFalse(material.contains("BLURRED_RELIEF"))
+        assertFalse(material.contains("SLICE_BLUR_RELIEF"))
+
+        // 4. The frosted renderer's leftovers are gone for good: no third ground, no orphan prose.
+        assertFalse(material.contains("GlassGround.FROST"))
+        assertFalse(material.contains("three grounds"))
+
+        // 5. Every material has a row, and the material list is the only way to reach one.
+        listOf(
+            "glass_style_off",
+            "glass_style_liquid",
+            "glass_style_acrylic",
+            "glass_style_frosted",
+            "glass_style_clear",
+            "glass_style_paper",
+            "glass_style_metal",
+        ).forEach { key ->
+            assertTrue("missing material row: $key", effects.contains("R.string.$key"))
+        }
+        // The materials are one row behind a picker now, not seven radio rows: the long list pushed
+        // the real switches off the page and made every material look like its own feature.
+        assertTrue(effects.contains("AgoraDropdownMenu("))
+        assertFalse(effects.contains("RadioButton("))
+
+        // 6. History that must not come back: a second master switch, or a settings reset that
+        // silently turns the whole app back into acrylic.
         assertFalse(design.contains("acrylicAlphas"))
         assertFalse(design.contains("liquid: Boolean = true"))
         assertFalse(design.contains("liquid = false"))

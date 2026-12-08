@@ -114,6 +114,27 @@ object ToolExecutionStates {
     val TERMINAL = setOf(SUCCEEDED, EMPTY, FAILED, STOPPED, BACKGROUND_RUNNING)
 }
 
+/**
+ * Segment type strings. The wire form is the raw string, so adding one never needs a Room
+ * migration; this object exists only so a type shared by the pipeline, the patch path and the UI
+ * cannot drift apart as three literals.
+ */
+object MessageSegmentTypes {
+    const val ANSWER = "answer"
+    const val THOUGHT = "thought"
+    const val TOOL = "tool"
+    const val CITATION = "citation"
+    const val TRANSCRIPTION = "transcription"
+    const val ERROR = "error"
+
+    /**
+     * One model-returned image, or the live placeholder of a job that has not produced one yet.
+     * Bytes live in app-private files; [MessageSegment.toolImages] carries their metadata and
+     * [MessageSegment.toolCallId] carries the job identity used for idempotent late patches.
+     */
+    const val GENERATED_IMAGE = "image"
+}
+
 object ThinkingSegmentDisplayModes {
     const val CARD = "card"
     const val BOTTOM_SHEET = "bottom_sheet"
@@ -217,6 +238,8 @@ data class ChatConversation(
     val graduated: Boolean = false,
     val hasUnreadGeneration: Boolean = false,
     val isPinned: Boolean = false,
+    /** §15: lives in the drawer's 归档 section instead of the main list. */
+    val isArchived: Boolean = false,
     val selectedBranchesJson: String? = null,
     /** Wall-clock of the last write, used to bucket conversations by recency in the drawer. */
     val lastUpdated: Long = 0L,

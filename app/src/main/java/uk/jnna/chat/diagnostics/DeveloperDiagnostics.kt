@@ -256,6 +256,30 @@ object DeveloperDiagnostics {
                 "maxAttempts" to maxAttempts.toString(),
             ),
         )
+        // The file path is deliberately absent: it carries the device's private directory layout
+        // and nothing in a diagnostic bundle needs it. Identity comes from the stream key and the
+        // content hash instead.
+        is StreamEvent.ImageGenerated -> ParsedEventDetails(
+            eventType = "ImageGenerated",
+            attributes = buildMap {
+                put("streamKey", DiagnosticRedactor.safeIdentifier(streamKey))
+                put("mimeType", DiagnosticRedactor.safeIdentifier(mimeType))
+                put("sizeBytes", sizeBytes.toString())
+                put("index", index.toString())
+                put("sha256", DiagnosticRedactor.safeIdentifier(sha256.take(SHA256_ATTRIBUTE_CHARS)))
+                width?.let { put("width", it.toString()) }
+                height?.let { put("height", it.toString()) }
+                put("hasRevisedPrompt", (revisedPrompt != null).toString())
+            },
+            content = revisedPrompt?.let(DiagnosticRedactor::captureContent),
+        )
+        is StreamEvent.ImageProgress -> ParsedEventDetails(
+            eventType = "ImageProgress",
+            attributes = mapOf(
+                "streamKey" to DiagnosticRedactor.safeIdentifier(streamKey),
+                "elapsedMs" to elapsedMs.toString(),
+            ),
+        )
     }
 
     private data class ParsedEventDetails(
@@ -282,4 +306,5 @@ object DeveloperDiagnostics {
     private const val MAX_IDENTIFIER_LENGTH = 160
     private const val MAX_STAGE_LENGTH = 80
     private const val MAX_ATTRIBUTE_LENGTH = 80
+    private const val SHA256_ATTRIBUTE_CHARS = 16
 }

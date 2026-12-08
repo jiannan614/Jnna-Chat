@@ -1,8 +1,15 @@
 package uk.jnna.chat.ui.chat
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import uk.jnna.chat.data.CustomProviderConfig
+import uk.jnna.chat.data.ModelImageCapabilityResolver
 import uk.jnna.chat.data.ShellDeviceConfig
+import uk.jnna.chat.data.modelDisplayName
 import uk.jnna.chat.data.providerDisplayName
 import uk.jnna.chat.model.ModelId
 import uk.jnna.chat.ui.chat.bottombar.ChatComposerState
@@ -33,6 +40,21 @@ internal fun ComposerDrawerHost(
     canCompact: Boolean,
     haptics: AgoraHaptics,
 ) {
+    // §10.5: with no image model enabled the whole entry stays invisible, so the feature costs
+    // nothing for anyone who never configured one.
+    val enabledModels by viewModel.settings.enabledModels.collectAsState()
+    val modelAliases by viewModel.settings.modelAliases.collectAsState()
+    val imageModels = remember(enabledModels) {
+        enabledModels.filter { ModelImageCapabilityResolver.isImageModel(it) }
+    }
+    var imagePickerVisible by remember { mutableStateOf(false) }
+    val imageModelLabel = remember(selectedModel, imageModels, modelAliases, customProviders) {
+        if (selectedModel in imageModels) {
+            modelDisplayName(selectedModel, modelAliases, customProviders, true)
+        } else {
+            ""
+        }
+    }
     ComposerFunctionDrawer(
         actions = actions,
         attachEnabled = !isLoading && !isSwitching,
@@ -84,5 +106,24 @@ internal fun ComposerDrawerHost(
                 it.copy(shellEnabled = enabled)
             }
         },
+        imageGenerationVisible = imageModels.isNotEmpty(),
+        imageGenerationModelLabel = imageModelLabel,
+        onImageGenerationClick = {
+            composer.showFunctionDrawer = false
+            imagePickerVisible = true
+        },
     )
+    if (imagePickerVisible) {
+        ImageModelPickerDialog(
+            imageModels = imageModels,
+            selectedModel = selectedModel,
+            modelAliases = modelAliases,
+            customProviders = customProviders,
+            onSelect = { model ->
+                viewModel.setActiveModel(model)
+                imagePickerVisible = false
+            },
+            onDismiss = { imagePickerVisible = false },
+        )
+    }
 }

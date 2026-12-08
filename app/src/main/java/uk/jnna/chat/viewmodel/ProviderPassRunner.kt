@@ -96,6 +96,9 @@ internal class ProviderPassRunner(
                 is StreamEvent.HostedToolCallUpdate,
                 is StreamEvent.UsageUpdate,
                 is StreamEvent.Retrying,
+                // Image events carry no tool-call bookkeeping; the accumulator owns them.
+                is StreamEvent.ImageGenerated,
+                is StreamEvent.ImageProgress,
                 -> Unit
             }
             try {

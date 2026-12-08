@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">Chưa có mô hình hình ảnh nào được bật — hãy bật trong Cài đặt → Mô hình</string>
+    <string name="group_info">Thông tin nhóm</string>
+    <string name="group_group_generation">Tạo cấp nhóm</string>
+    <string name="group_image_model">Mô hình hình ảnh</string>
+    <string name="group_image_model_desc">Thành viên chỉ có thể yêu cầu hình ảnh khi đã đặt mô hình tại đây. Để trống để ẩn hoàn toàn tính năng tạo ảnh trong nhóm này.</string>
+    <string name="group_image_model_clear">Không tạo hình ảnh</string>
+    <string name="group_max_images_per_turn">Số ảnh mỗi lượt</string>
+    <string name="group_max_images_per_turn_desc">Số thành viên được yêu cầu hình ảnh trong một lượt. Những người còn lại vẫn trả lời bình thường, chỉ yêu cầu hình ảnh bị bỏ qua âm thầm.</string>
+    <string name="group_max_images_per_turn_value">%1$d ảnh mỗi lượt</string>
+    <string name="group_member_allow_images">Cho phép tạo ảnh</string>
+    <string name="group_member_allow_images_desc">Thành viên này có thể yêu cầu hình ảnh trong câu trả lời. Mỗi hình ảnh tốn một yêu cầu trên khóa của bạn.</string>
+    <string name="group_member_delete_confirm">Thành viên này và nhân vật của họ sẽ bị xóa khỏi nhóm. Không thể hoàn tác.</string>
+    <string name="group_member_max_output_value">Đầu ra tối đa: %1$d token</string>
+</resources>

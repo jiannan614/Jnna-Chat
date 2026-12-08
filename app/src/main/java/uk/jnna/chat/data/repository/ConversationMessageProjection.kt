@@ -12,6 +12,7 @@ internal fun ChatEntity.toConversation() = ChatConversation(
     taskId = taskId, origin = origin, graduated = graduated,
     hasUnreadGeneration = hasUnreadGeneration,
     isPinned = isPinned,
+    isArchived = isArchived,
     selectedBranchesJson = selectedBranchesJson,
     lastUpdated = lastUpdated,
 )

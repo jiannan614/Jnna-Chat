@@ -1,6 +1,6 @@
 # Jnna 架构说明
 
-**适用版本：1.2.0-BETA（`uk.jnna.chat`）**
+**适用版本：1.3.0（`uk.jnna.chat`）**
 本文描述**当前代码**的结构与所有权边界，不描述上游 Agora 的智能体平台。上游遗留的架构说明已随
 `docs/` 与相关模块契约一并清理；需要追溯上游设计时请查阅上游仓库。
 
@@ -14,27 +14,31 @@
 |---|---|
 | UI | Jetpack Compose + Material 3，单 Activity（`MainActivity`） |
 | 状态 | `StateFlow` + Compose `collectAsState()`，单向数据流 |
-| 持久化 | Room（版本 45）、DataStore Preferences、应用私有文件 |
+| 持久化 | Room（版本 47）、DataStore Preferences、应用私有文件 |
 | 网络 | OkHttp + kotlinx.serialization，SSE 流式解析 |
 | DI | 手动容器 `di/AppContainer.kt`，通过 `AgoraApplication.container` 暴露 |
 | 并发 | kotlinx.coroutines，结构化作用域 + 单会话命令邮箱 |
 
-只有远端 API 提供商：DeepSeek 内置、3 家精选国产预设（千问/豆包/混元）、Ollama（本机 HTTP 端点）与用户自建的
-OpenAI 兼容端点。0.5.0 移除了本机 llama.cpp 推理；0.6.0 起 Ollama 仅作为 OpenAI 兼容端点接入
-（`VendorFlavor.GENERIC`，只发标准请求体），应用本体仍不含任何本地推理与原生代码。
+只有远端 API 提供商：DeepSeek 内置、9 家国产预设（千问/豆包/混元/智谱 GLM/Kimi/文心/星火/MiniMax/阶跃）、
+Ollama（本机 HTTP 端点）与用户自建的 OpenAI 兼容端点。0.5.0 移除了本机 llama.cpp 推理；0.6.0 起 Ollama
+仅作为 OpenAI 兼容端点接入，应用本体仍不含任何本地推理与原生代码。
 
 请求层有两条投影路径，二者互斥：
 
-- **厂商风味**（`api/DomesticRequestAdapter.kt`）：预设创建的提供商持久化 `VendorFlavor`，按厂商文档
-  把思考/联网开关写成私有字段。
-- **兼容模式**（`DomesticRequestAdapter.applyCompatibilityMode`）：`VendorFlavor.GENERIC` 只发标准
-  OpenAI 字段（`reasoning_effort`、`web_search_options`），不按域名或模型名推测厂商方言。
-  `ThinkingDialect.NONE` 连 `reasoning_effort` 也不发（Ollama 预设即如此）。
+- **厂商方言**（`api/DomesticRequestAdapter.kt` 读 `data/VendorDialectTable.kt`）：方言表是请求体
+  改写的唯一真相——思考开关形状、推理强度枚举、联网字段、长度字段（`max_tokens` /
+  `max_completion_tokens`）与采样剥离策略各占一张表，10 家厂商逐条注明官方文档来源；档位按
+  模型级能力表（`model/ModelThinkingCapabilities.kt`）裁剪，不再厂商一刀切。方言判定**只认接口
+  地址域名**（`VendorFlavorResolver`），命中官方域名才启用该厂商方言；手建端点可在详情页手动指定。
+- **兼容模式**（`DomesticRequestAdapter.applyCompatibilityMode`）：接口地址非官方域名一律
+  `VendorFlavor.GENERIC`，只发标准 OpenAI 字段，**不发任何联网字段**，也不按模型名猜方言
+  （中转站改名的模型不会被误判）。`ThinkingDialect.NONE` 连 `reasoning_effort` 也不发（Ollama 即如此）。
 
 联网搜索的**路由**由端点协议决定，而不是模型名：`VendorFlavor.webSearchTransport` 声明
 `CHAT_TOOLS`（tools 内托管工具）、`CHAT_BODY`（请求体顶层开关）、`RESPONSES_API`（只有 Responses
 支持，开启时该次生成切到 `/v1/responses`，如 MiniMax）或 `CLIENT_SIDE`（需客户端自行搜索，未实现）。
-可用性判断、请求构建与工具声明都读这一个属性；新增厂商时改这里，不要在调用点写
+可用性判断、请求构建与工具声明都读这一个属性；联网图标的渲染条件还读模型级判定
+（DeepSeek 非 flash、豆包、Kimi、阶跃与中转站一律不显示）。新增厂商时改方言表，不要在调用点写
 `modelId.contains(...)`。
 
 返回方向有两条来源通道：DeepSeek 的 `delta.annotations`（带字符偏移，可内联锚点）与
@@ -137,6 +141,9 @@ uk.jnna.chat
   按固定顺序拼进系统提示，并冻结「编号 → 行 id」映射供回复末尾的记忆操作寻址（见 §9）。
 - **群聊分支**：`config.senderMemberId != null` 时，历史经 `GroupTranscript.project` 渲染成一条带
   说话人标签的 USER 转录，成员自己的提示词作为 API-only 尾转追加（见 §10）。
+- **生图桥**：文本模型在正文写 `<image_ops>` 申请生图，`ImageBridgeDispatcher` 把申请发布到
+  进程级状态流，界面即时弹确认窗（不写消息卡片）；确认后才发起生图作业（`ImageJobRegistry`），
+  结果落进消息图片列。申请展示前与群转录渲染前都剥离生图标记，避免协议泄漏进历史。
 - **取消与 Stop**：`GenerationStopAdapter` 与 `StreamScope` 保证取消信号先到流、再到持久化；
   终态写入是幂等的，重复回调不会产生第二条 Run。
 
@@ -154,29 +161,34 @@ uk.jnna.chat
 | 入口 | 实现 | 说明 |
 |---|---|---|
 | DeepSeek | `DeepSeekProvider` | 内置，默认 `https://api.deepseek.com`；flash 系模型支持服务端托管联网工具 |
-| 国产预设 | `CustomOpenAiProvider` | 3 家精选国产预设（`data/DomesticProviders.kt`）选中即创建底层 custom 记录（baseUrl + OpenAI 协议 + 思考方言）；0.6.0 起恢复自建任意端点入口，走兼容模式（`VendorFlavor.GENERIC`，只发标准 OpenAI 字段） |
+| 国产预设 | `CustomOpenAiProvider` | 9 家国产预设（`data/DomesticProviders.kt`）选中即创建底层 custom 记录（官方 baseUrl + 方言 + 文本模型种子清单）；自建任意端点默认按接口地址域名判定方言，非官方域名走兼容模式（只发标准 OpenAI 字段、不提供联网） |
 
 **注册表**：`viewmodel/ProviderRegistry.kt` 持有内置提供商实例；custom 提供商按持久化记录动态构造，
 记录来源于国产预设与用户自建的兼容模式端点。`Constants` 中的 `PROVIDER_LOCAL` / `PROVIDER_OLLAMA`
 仅作为历史会话 modelId 的遗留标识保留，不再注册为可用提供商。
 
-**思考方言**（`ThinkingDialectResolver`）：`thinking_object`、`enable_thinking`、`reasoning_effort`、`none`。
-档位（关/低/中/高/极高）先按模型 `supportedEfforts` 裁剪，再映射为方言参数；模型只支持开关时退化为布尔。
+**思考方言**：形状与枚举由 `data/VendorDialectTable.kt` 按官方文档逐厂商声明，档位先按模型级
+能力表（`supportedEfforts`、`supportsAutoMode`）裁剪再映射；同一厂商不同模型形状可以不同
+（GLM 5.2 多档 / 5.3 系不可关，Kimi K3 档位 / K2.x 开关，千帆托管 GLM-5.3 仅开启）。
+思考模式下按厂商剥离采样参数（DeepSeek/Kimi 等）。
 
 **服务端联网**：工具声明按厂商传输协议分流（`api/HostedSearchTools.kt` + `DomesticRequestAdapter`）：
-DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM/星火声明带嵌套配置的 `web_search` 工具；
-千问/混元/文心走请求体顶层开关（`enable_search` / `web_search_options` / `web_search`）；MiniMax 仅在
-Responses 传输上提供搜索。能力判断（UI 可点性、请求声明、提示词附注）读同一张能力表，
-不支持的模型一律按「联网关」呈现，不会出现「开关亮着但请求没带工具」。`ChatCitationEvents` 把响应
+DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X1.5 声明官方形状的
+`web_search` 工具（星火旧 `/v1` 仍发 `show_ref_label`）；千问/混元/文心走请求体顶层开关
+（`enable_search` / `web_search_options` / `web_search`）；MiniMax 仅在 Responses 传输上提供搜索。
+能力判断（UI 可点性、请求声明、提示词附注）读同一张能力表，不支持的模型与兼容模式端点一律按
+「联网关」呈现且不显示开关，不会出现「开关亮着但请求没带工具」。`ChatCitationEvents` 把响应
 `delta.annotations` 里的 `url_citation` 转成 `StreamEvent.CitationUpdate`，由消息层渲染来源列表。
 
 ## 8. 持久化与数据
 
-- Room 版本 **45**。迁移链：`MIGRATION_38_39` 建 `memories`，`39_40` 建 `memory_op_records`，
+- Room 版本 **47**。迁移链：`MIGRATION_38_39` 建 `memories`，`39_40` 建 `memory_op_records`，
   `40_41` 为消息补 `senderName`/`senderAvatar`（群聊身份），`41_42` 建群聊三表
   （`groups`/`group_members`/`group_fact_cards`），`42_43` 建 `user_profile`（全局画像），
   `43_44` 为 `memories` 补展示用 `title`，`44_45` 为 `memories` 补 `conflictOf`、`user_profile` 补
-  `altContent`/`altUpdatedAt`（导入冲突两版并存）。全部为纯增量。上游 `MIGRATION_36_37` 清空了
+  `altContent`/`altUpdatedAt`（导入冲突两版并存），`45_46` 为群表补
+  `avatarUri`/`imageGenModel`/`maxImagesPerTurn`、成员表补 `sortOrder`/`imageGeneration`，
+  `46_47` 为 `conversations` 补 `isArchived`（归档）。全部为纯增量。上游 `MIGRATION_36_37` 清空了
   语义索引与自动化表；`tasks` / `loops` / `embeddings` 表结构保留以维持迁移链，本分支不再读写。
   schema 逐版本导出在 `app/schemas/`。
 - 会话列表查询使用窄投影（`ChatDao` 显式列名），启动只加载列表所需字段；`lastUpdated` 用于侧边栏日期分组。
@@ -192,17 +204,21 @@ Responses 传输上提供搜索。能力判断（UI 可点性、请求声明、�
 
 - **两层作用域**：对话层 `scope = conversation:<id>` 严格隔离；全局层 `scope = user:local` 含
   4 字段白名单用户画像（`user_profile` 表，模型只能覆盖值）与全局事件（带时间点，跨对话共享）。
-- **写路径**：模型按注入协议在回复末尾输出记忆操作（保存/更新/删除/set），`api/MemoryMarkup.kt`
-  是唯一解析器，`viewmodel/MemoryEffectRunner.kt` 校验后落库；每回复最多 10 项操作，每条 500 字。
-  「允许模型保存记忆」关闭时只读不写；全局层写入另受「允许写入全局记忆」开关门禁（默认关）。
+- **写路径**：模型按注入协议在回复末尾输出记忆操作，`api/MemoryMarkup.kt` 是唯一解析器，
+  `viewmodel/MemoryEffectRunner.kt` 校验后落库；每回复最多 10 项操作，每条 500 字。
+  去向由 **`type` 字段**决定：`identity`/`preferences`/`tech_stack`/`ongoing`（含中文别名）进画像，
+  `memory` 进全局记忆；未知 type 回退旧 `key`/`scope` 字段，`update`/`delete` 仍只认 `ref`，
+  旧格式完全兼容。「允许模型保存记忆」关闭时只读不写；全局层写入另受「允许写入全局记忆」开关门禁（默认关）。
 - **读路径**：`viewmodel/MemoryPromptSection.kt` 按 画像 → 全局事件 → 对话记忆 → 协议 的固定顺序
   渲染进系统提示。容量治理：对话层 50 条 / 4000 字符、全局层 20 条 / 2000 字符，超出丢最旧
   （pinned 不丢）。注入编号 `[n]`/`[g1..gn]` 与行 id 的映射冻结在请求配置上，操作只能寻址模型见过的行。
 - **冲突收敛**：追加导入时同身份条目内容不同则两版并存（`conflictOf` 链接 / 画像 `altContent`），
   注入 `<memory_conflicts>` 块要求模型先询问用户保留哪一版，再删除落选版；自动写入关闭时只询问不代改。
-- **UI**：回复下方记忆操作卡片（层级徽章、当场停用/恢复、提升为全局）；设置 → 记忆内容页把画像与
-  全局记忆合并为名称-内容列表，行内编辑保存；独立 JSON 导出导入与备份归档全层导出导入共用同一套
-  追加/覆盖语义。群聊中记忆整群共享并标注记录成员（`memories.source` 存成员 id）。
+- **UI**：回复下方记忆操作卡片显示**类型**（由现有 `layer` + `rowId` 推出，不加数据库列），
+  可当场停用/恢复、提升为全局；设置 → 记忆内容页为**拼图模式**——五块固定卡片（身份|职业、
+  偏好|禁忌、常用技术、长期项目|规划、更多记忆），整行可点编辑，附「记忆数据」组（导出/导入/
+  清空全局）与底部注入预览卡。独立 JSON 导出导入与备份归档全层导出导入共用同一套追加/覆盖语义。
+  群聊中记忆整群共享并标注记录成员（`memories.source` 存成员 id）。
 
 ## 10. 群聊（BETA，实验性）
 
@@ -213,7 +229,15 @@ Responses 传输上提供搜索。能力判断（UI 可点性、请求声明、�
 - **回合驱动**（`group/GroupTurnDriver.kt` + `viewmodel/GroupTurnLauncher.kt`）：串行链式，成员 n+1
   必须等 n 终态；后发言者靠会话历史看到前面的回复；单成员失败记 skipped 断链不中断；Stop 不再启动后续。
 - **每成员独立请求**（`viewmodel/GroupMemberAdmission.kt`）：模型/密钥/端点、温度、最大输出、思考档位、
-  联网开关、厂商方言都按成员自己的配置解析；人设进 system 位，成员提示词作为 API-only 尾转，不落库。
+  联网开关、厂商方言都按成员自己的配置解析；思考预算、上下文窗口、低上下文模式与图转文判定
+  **显式覆盖**，不静默继承会话值；人设进 system 位，成员提示词作为 API-only 尾转，不落库。
+- **成员排序与群形象**：`group_members.sortOrder` 决定显示与发言顺序（旧数据全 0，`rowid` 兜底，
+  零行为变化）；群头像 `groups.avatarUri`；群设置是独立两屏界面（群设置 → 成员编辑，
+  `ui/settings/group/`），写入统一走 `viewmodel/GroupSettingsWriter.kt`。
+- **群生图**：成员级 `imageGeneration` 开关默认关；群级 `imageGenModel` 未配置则整群不出图、
+  不回落 1:1 默认。每回合名额 `maxImagesPerTurn = K`：按排序只给前 K 个开了生图的成员注入
+  `<image_protocol>`，不裁剪成员、所有人照常发言（`viewmodel/GroupTurnImageQuota.kt`）；
+  名额经 turn 令牌共享，路由前置与落卡后置两道闸门。
 - **上下文装配**（`group/GroupContextAssembler.kt`）：L1 人设 → L2 硬性约束（永不压缩，最前为
   「当前情境」卡）→ L3 近期历史 → L4 群事实卡 + 群记忆 → L5 本轮触发消息。
 - **去污染**（`group/GroupTranscript.kt`）：历史渲染为单条带 `[用户]`/`[成员名]` 说话人标签的 USER
@@ -224,24 +248,35 @@ Responses 传输上提供搜索。能力判断（UI 可点性、请求声明、�
   hard_rule > decision > progress，首个命中生效；置信度满的 decision/progress 生成事实卡，
   同主题进度卡覆盖更新，hard_rule 走 L2 原文注入。
 - **输入框**：群模式隐藏模型选择、联网与思考开关（会话级设置对成员请求无效）；成员配置在
-  「群设置」页（侧边栏群会话长按菜单进入）。
+  「群设置」页（侧边栏群会话长按菜单进入）。「+」面板与侧边栏互斥：拉侧边栏自动收起面板，
+  展开面板时侧边栏手势不生效。
 
 ## 11. UI 层
 
 - `ChatApp` 是会话页的根：消息列表 + 输入框 + 侧边栏 + 覆盖层。输入框不再是可展开的全屏模式，
   高度上限为窗口的 1/3，超出后在框内滚动。
-- `ui/theme/GlassDesign.kt` 提供 `AppearanceEffects`、`Modifier.glassSurface(shape, weight, tint, fallbackColor)`、
+- `ui/theme/GlassMaterialSpec.kt` 是六种玻璃材质（液体/亚克力/磨砂/透明/纸/黑色碳纤维）的
+  唯一配方表，绘制器不留调参数字；「黑色碳纤维」存储值仍是 `metal`，老备份不丢材质。
+  `ui/theme/GlassDesign.kt` 提供 `AppearanceEffects`、`Modifier.glassSurface(shape, weight, tint, fallbackColor)`、
   `GlassAmbientBackdrop` 与 `AmbientOrSolidBackground`。玻璃关闭时一律回退为实色，保证低端设备可用；
   「动态色彩背景」开启时环境光晕按图层平移+呼吸缓慢漂移，关闭或开启「减少动态效果」时回到单次静态绘制。
+  配色共 12 套（含琥珀/薄荷/赤铜/梅紫），种子色压在统一明度带，文字/底色对比度亮暗均 ≥ 4.5:1。
 - `ui/theme/LiquidGlass.kt` 负责「液态玻璃」：`ChatBackground` 把壁纸压成小图并预模糊一次，玻璃面板按窗口坐标
   采样对齐的切片（提高饱和度并放大 2.5%），叠加顶部镜面辉光与三层折射边缘；材质是静态的，
   没有常驻流动高光，只在触摸或内容变化时响应。
   材质是全局的：设置分组、双栏导航与助手气泡同样走这一条路径，只是不采样切片（气泡随列表滚动，
   逐帧对齐会吃掉滚动；设置页背后本就是柔和的色彩光晕）；气泡用 `GlassWeight.CONTENT` 保证长文可读。
 - 消息渲染：`MessageList` 计算可见路径与第 4 条回复的免责提示，`MessageItem` 组合思考块、正文、引用、
-  操作行；Markdown 渲染资产按消息记忆化。
-- 动效：`LocalAgoraMotionPolicy` 统一控制空间过渡与连续动画，系统「移除动画」时自动降级。
-- 设置页：`SettingsScaffold`（标题垂直渐变 + 玻璃分组）+ 分类子页；宽屏走 `SettingsTwoPane` 双栏。
+  操作行；Markdown 渲染资产按消息记忆化。气泡三样式（`bubble`/`plain`/`user_only`，未知值回退
+  `bubble`）；AI 操作条为「复制/分享/更多」，分支/重新生成/耗时收进「更多」。
+- 生图与媒体：生图申请即时弹窗（进程级状态流，见 §5）；`FullScreenMediaViewer` 支持图片与视频，
+  下载按钮把图片存 `Pictures/Jnna`、视频存 `Movies/Jnna`，按真实类型落盘，提示画在看图器窗口内。
+- 侧边栏：归档区置顶（归档 → 置顶 → 日期分组）；「新建群聊」「新对话」按钮压暗以适配深色抽屉。
+- 动效：`LocalAgoraMotionPolicy` 统一控制空间过渡与连续动画，系统「移除动画」时自动降级；
+  页面级切换统一走 `GuardedAnimatedContent`（弹簧滑动 + 缩放 + 300ms 淡入）。
+- 设置页：`SettingsScaffold` + 分类子页，顶栏区域排除出滚动容器（无黑底、标题固定 22sp）；
+  视觉效果材质选择为单行下拉；宽屏走 `SettingsTwoPane` 双栏。返回键统一返回上层
+  （群设置/记忆子页均有拦截，不再穿透退出 App）。
 
 ## 12. 构建与验证
 

@@ -67,13 +67,33 @@ internal fun resolveHostedSearchTools(
                     "web_search",
                     buildJsonObject {
                         put("enable", true)
-                        // Returns the source title/address with the answer; without it Spark
-                        // answers with no attribution at all.
-                        put("show_ref_label", true)
+                        if (isSparkReasoningEndpoint(baseUrl)) {
+                            // X2 / X1.5: the documented tool body is enable + search_mode.
+                            put("search_mode", "deep")
+                        } else {
+                            // Returns the source title/address with the answer; without it Spark
+                            // answers with no attribution at all.
+                            put("show_ref_label", true)
+                        }
                     },
                 )
             },
         ),
     )
     else -> emptyList()
+}
+
+/**
+ * True for the Spark reasoning endpoints, which document a different `web_search` payload than the
+ * legacy general models.
+ *
+ * www.xfyun.cn/doc/spark/X1http.html (Spark-X2 http 协议, 2026-02-09): X2 is served at
+ * `spark-api-open.xf-yun.com/x2` and X1.5 at `/v2`, both with `model: "spark-x"`, and the request
+ * example declares `{"type":"web_search","web_search":{"enable":true,"search_mode":"deep"}}`. The
+ * legacy `/v1` models (4.0Ultra, generalv3.5) instead need `show_ref_label` to return sources, so
+ * the payload follows the path the provider is actually pointed at.
+ */
+private fun isSparkReasoningEndpoint(baseUrl: String?): Boolean {
+    val url = baseUrl.orEmpty().lowercase()
+    return url.contains("/x2") || url.contains("/v2")
 }

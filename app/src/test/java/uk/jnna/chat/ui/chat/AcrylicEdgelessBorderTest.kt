@@ -24,10 +24,12 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import uk.jnna.chat.ui.theme.AgoraTheme
 import uk.jnna.chat.ui.theme.AppearanceEffects
+import uk.jnna.chat.ui.theme.GlassIntent
 import uk.jnna.chat.ui.theme.GlassStyle
 import uk.jnna.chat.ui.theme.GlassWeight
 import uk.jnna.chat.ui.theme.ThemeMode
 import uk.jnna.chat.ui.theme.acrylicSurface
+import uk.jnna.chat.ui.theme.glassMaterialSpec
 
 /**
  * Acrylic's 1 dp hairline is its only outline, so the drawer has to be able to switch it off.
@@ -125,11 +127,21 @@ class AcrylicEdgelessBorderTest {
             modifier = Modifier
                 .size(PlateSize)
                 .acrylicSurface(
-                    shape = RectangleShape,
-                    weight = GlassWeight.THICK,
-                    tint = null,
-                    fallbackColor = Color.Black,
-                    edgeless = edgeless,
+                    intent = GlassIntent(
+                        shape = RectangleShape,
+                        weight = GlassWeight.THICK,
+                        fallbackColor = Color.Black,
+                        tint = null,
+                        interactive = false,
+                        backdrop = false,
+                        fill = true,
+                        behindBlurred = false,
+                        accentStrength = null,
+                        refract = false,
+                        magnify = null,
+                        edgeless = edgeless,
+                    ),
+                    spec = glassMaterialSpec(GlassStyle.ACRYLIC),
                 ),
         )
     }

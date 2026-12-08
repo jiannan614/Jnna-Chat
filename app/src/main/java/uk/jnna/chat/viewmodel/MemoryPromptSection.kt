@@ -19,6 +19,14 @@ data class MemoryInjection(
      * memory section already carries it — the sentence appears exactly once.
      */
     val conversationBlockPresent: Boolean = false,
+    /**
+     * §10.8.1 `<image_protocol>`, or null whenever no image model is configured.
+     *
+     * It rides this object because [applyTo] is the one funnel every system prompt goes through,
+     * and because the protocol must be injected on the same condition the UI uses to show the
+     * feature — never one without the other (§10.8.2).
+     */
+    val imageProtocol: String? = null,
 ) {
     companion object {
         val DISABLED = MemoryInjection(scope = "", refToRowId = emptyMap(), section = null)
@@ -69,15 +77,22 @@ internal object MemoryPromptSection {
         你可以把新了解到的信息写入记忆。若有，在回复最末尾输出一个 <memory_ops> 块。
 
         【判断规则】自上而下匹配，命中即停：
-        1. 用户身份、稳定偏好、常用技术、长期项目 → op:"set" 写画像
-        2. 带时间点的事、决定、计划 → op:"save", scope:"user", kind:"event" 写全局事件
-        3. 只对当前任务有用的上下文 → op:"save", scope:"conversation" 写对话记忆
+        1. 用户的身份职业、偏好禁忌、常用技术、长期项目规划 → op:"set"，type 填对应分类
+        2. 其它值得长期记住的事实、决定、计划 → op:"save", type:"memory"
+        3. 只对当前任务有用的上下文 → op:"save", scope:"conversation"
         4. 闲聊、临时信息、可能过时 → 不写，输出 "ops":[]
 
+        【分类 type】只填下面五个值之一，程序按 type 决定存到哪里：
+        - identity     身份|职业
+        - preferences  偏好|禁忌
+        - tech_stack   常用技术
+        - ongoing      长期项目|规划
+        - memory       更多记忆（不属于上面四类的长期事实）
+
         【操作格式】
-        - set:    key 只能是 identity/preferences/tech_stack/ongoing；content 写覆盖后的完整值
-        - save:   scope 为 user 或 conversation；content 写一句话
-        - update: ref 填你看到的记忆编号（事件用 g 开头，对话用数字），content 写修改后的完整值
+        - set:    type 填 identity/preferences/tech_stack/ongoing；content 写覆盖后的完整值
+        - save:   type:"memory" 写全局记忆，或 scope:"conversation" 写对话记忆；content 写一句话
+        - update: ref 填你看到的记忆编号（全局用 g 开头，对话用数字），content 写修改后的完整值
         - delete: ref 填编号
         - 无事可写: "ops":[]
 
@@ -87,8 +102,39 @@ internal object MemoryPromptSection {
         - 不要重复写入已存在且未变化的信息
 
         示例：
-        <memory_ops>{"ops":[{"op":"set","key":"tech_stack","content":"Python, Kotlin, Vue"},{"op":"save","scope":"user","kind":"event","content":"2026-12 决定改用 Vue"}]}</memory_ops>
+        <memory_ops>{"ops":[{"op":"set","type":"tech_stack","content":"Python, Kotlin, Vue"},{"op":"save","type":"memory","content":"2026-12 决定改用 Vue"}]}</memory_ops>
         </memory_protocol>
+    """.trimIndent()
+
+    /**
+     * §10.8.1, injected verbatim and byte-stable (no per-conversation content), so it never
+     * breaks the provider's prompt cache. Chinese, like the other injected notices.
+     */
+    val IMAGE_PROTOCOL_TEXT = """
+        <image_protocol>
+        你可以请求生成图片。若用户需要，在回复最末尾输出一个 <image_ops> 块。
+
+        【判断规则】自上而下匹配，命中即停：
+        1. 用户明确要一张图（"画只猫""生成一张封面""给我张壁纸"）→ 写 image_ops
+        2. 用户要改上一张图（"换成蓝色""加顶帽子"）→ 写 image_ops，prompt 写完整的新画面
+        3. 用户要的是文字产物（架构图思路、流程图说明、画图步骤、绘图代码）→ 不写，用文字回答
+        4. 用户在讨论或评价图片（"这图不错""这画风好"）→ 不写
+        5. 拿不准用户是否真的要图 → 不写，先用一句话问清楚
+
+        【操作格式】
+        - prompt: 完整画面描述，必须自包含——用户看不到之前的对话，不要写"照上面那个"
+        - size: 1024x1024（默认）/ 1024x1792（竖）/ 1792x1024（横），拿不准用默认
+        - 一次最多 1 张；用户要多张时拆成多条 ops
+
+        【硬性要求】
+        - 只输出一次，放在回复最末尾；只输出 JSON，不要解释
+        - 标记块前后不要加代码围栏（```）或任何说明文字
+        - 写了标记就不要再在正文里说"我给你画了一张"，图片由客户端生成后自动显示
+        - 没写标记时，绝对不要在正文里说"我给你画了""图片已生成"——你没有这个能力
+
+        示例：
+        <image_ops>{"ops":[{"prompt":"一只戴宇航头盔的橘猫，坐在月球表面，电影感光照","size":"1024x1024"}]}</image_ops>
+        </image_protocol>
     """.trimIndent()
 
     /**
@@ -98,6 +144,7 @@ internal object MemoryPromptSection {
      * @param globalRows enabled global events (`scope = user:local`), any order; sorted here.
      * @param sourceNames group member id → display name, for conversation-row provenance.
      * @param groupMode renders the §3.3 provenance/ownership notices and recorder clauses.
+     * @param imageProtocol the §10.8.1 block, or null when no image model is configured.
      */
     fun build(
         conversationId: String,
@@ -107,6 +154,7 @@ internal object MemoryPromptSection {
         globalRows: List<MemoryEntity> = emptyList(),
         sourceNames: Map<String, String> = emptyMap(),
         groupMode: Boolean = false,
+        imageProtocol: String? = null,
     ): MemoryInjection {
         val scope = MemoryScope.of(conversationId)
 
@@ -142,8 +190,24 @@ internal object MemoryPromptSection {
             section = section,
             gRefToRowId = gRefToRowId,
             conversationBlockPresent = memoryBlock != null,
+            imageProtocol = imageProtocol,
         )
     }
+
+    /**
+     * Settings preview: exactly the two blocks this page edits, nothing else.
+     *
+     * [build] also appends conversation rows, conflict clauses and the write protocol — real for a
+     * request, misleading on a page that cannot edit any of it. Same renderers, so the preview can
+     * never drift from what actually gets injected.
+     */
+    fun buildPreview(
+        profile: List<UserProfileEntity>,
+        globalRows: List<MemoryEntity>,
+    ): String? = listOfNotNull(
+        renderProfile(profile).first,
+        renderGlobalEvents(globalRows).first,
+    ).joinToString("\n\n").takeIf(String::isNotEmpty)
 
     /** Fixed whitelist order, non-empty fields only → byte-stable for the cache prefix. */
     private fun renderProfile(
@@ -314,7 +378,9 @@ internal object MemoryPromptSection {
 
     /** Appends the section without touching the user's own prompt when there is nothing to add. */
     fun applyTo(systemPrompt: String?, injection: MemoryInjection?): String? {
-        val section = injection?.section ?: return systemPrompt
-        return if (systemPrompt.isNullOrBlank()) section else systemPrompt + "\n\n" + section
+        val additions = listOfNotNull(injection?.section, injection?.imageProtocol)
+            .joinToString("\n\n")
+            .takeIf(String::isNotEmpty) ?: return systemPrompt
+        return if (systemPrompt.isNullOrBlank()) additions else systemPrompt + "\n\n" + additions
     }
 }

@@ -1,7 +1,7 @@
 # 隐私说明
 
-**适用版本：Jnna 1.2.0-BETA（`uk.jnna.chat`）**
-**最后更新：2026-12-04**
+**适用版本：Jnna 1.3.0（`uk.jnna.chat`）**
+**最后更新：2026-12-09**
 
 Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**、不运营账号系统或分析后端：
 你的 API Key 与对话数据仅保存在本地设备，并直接发送至你选择的模型厂商；应用不会把你的对话发送给本项目，也没有任何自动上报通道。
@@ -12,12 +12,15 @@ Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**
 
 以下数据全部保存在应用私有目录（Room 数据库、DataStore、文件目录）内，卸载或清除应用数据即删除：
 
-- 会话、消息树、分支选择、生成记录与队列
-- 附件（图片、文件、相机拍摄）及其缩略图
+- 会话、消息树、分支选择、生成记录与队列、归档标记
+- 附件（图片、文件、相机拍摄）及其缩略图；模型生成的图片同样落在消息的图片列
 - 系统提示词、自定义提供商配置、模型参数
 - 设置项、界面偏好、聊天背景图、自定义字体
 - 长期记忆（可选，默认关闭）：对话记忆、全局事件与用户画像
-- 群聊（BETA）：成员配置、群事实卡与群记忆
+- 群聊（BETA）：成员配置、群头像、群事实卡与群记忆
+
+**例外**：你在全屏看图器里主动点「下载」保存的图片/视频写入**公共相册目录**
+（`Pictures/Jnna` / `Movies/Jnna`），不属于应用私有目录，卸载应用不会删除它们。
 
 **API Key 与密钥类设置**使用 AES-256-GCM 信封加密，密钥由 Android Keystore 持有。若设备不支持或加解密失败，
 应用会退回明文保存以保证功能可用——此时数据保护依赖设备自身的存储加密与锁屏，请自行评估。
@@ -30,6 +33,7 @@ Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**
 |---|---|---|
 | 发送消息 | 你选择的云提供商（默认 DeepSeek、国产预设厂商），或你自己添加的 OpenAI 兼容端点、Ollama 服务（本机或局域网） | 对话上下文、附件、系统提示词、模型参数；开启长期记忆时，注入的记忆内容随系统提示一并发送 |
 | 开启联网搜索 | 同上（支持服务端搜索的厂商），搜索由**服务端**执行 | 由模型生成的搜索词；返回结果与引用一并回到对话 |
+| 生图（弹窗确认后） | 生图模型所属的提供商（与聊天同一套提供商配置） | 模型写的提示词与尺寸参数；忽略或点外面不发起请求 |
 | 语音转写 | 你配置的转写端点 | 你选择的音频 |
 | 标题生成 | 你配置的提供商 | 首条消息内容 |
 
@@ -68,7 +72,7 @@ Jnna 是一个 BYOK（自带密钥）客户端。本项目**不设云端中转**
 | `POST_NOTIFICATIONS` | 生成完成与进行中的通知（仅询问一次） |
 | `VIBRATE` / `WAKE_LOCK` | 完成提醒、长生成期间保持唤醒 |
 | `CAMERA` | 仅在你在输入框选择拍照时使用 |
-| `WRITE_EXTERNAL_STORAGE`（≤ Android 9） | 导出归档到公共目录 |
+| `WRITE_EXTERNAL_STORAGE`（≤ Android 9） | 导出归档到公共目录、保存图片/视频到相册 |
 
 应用不申请通讯录、定位、通话状态、后台读取剪贴板等权限。
 
@@ -91,6 +95,10 @@ and backups stay in app-private storage; API keys use AES-256-GCM with an Androi
 and only to the endpoints you configure: the selected model provider, the transcription endpoint and
 the title-generation provider. When long-term memory is enabled, injected memory content travels with
 the system prompt to that provider. Web search is executed server-side by the supporting vendor.
+Image generation requests go to the provider owning the configured image model, and only after you
+confirm the prompt in a dialog; dismissing it sends nothing. Media you explicitly save from the
+fullscreen viewer is written to the public gallery folders `Pictures/Jnna` / `Movies/Jnna` and
+survives uninstall.
 There is no crash reporting, telemetry, rating submission, update check or ad SDK. Local diagnostics
 are stored on device, redacted, and leave only if you export them. `.jnna` archives (reading old
 `.agora` too) contain all memory layers and may contain plaintext keys if you opt in. Permissions:

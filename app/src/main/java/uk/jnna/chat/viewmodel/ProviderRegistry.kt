@@ -167,7 +167,12 @@ class ProviderRegistry(
     fun getEffectiveBaseUrl(providerName: String): String? {
         if (providerName == DebugProvider.PROVIDER_NAME) return null
         val configuredBaseUrl = settings.providerBaseUrls.value[providerName]?.takeIf { it.isNotBlank() }
-            ?: return providers[providerName]?.takeIf { !isBuiltIn(providerName) }?.defaultBaseUrl
+            // Built-ins fall back to their own endpoint too: a built-in provider has no settings
+            // entry to store one, and every consumer here wants the URL the request really goes to
+            // (the provider itself does `config.baseUrl ?: defaultBaseUrl`). Returning null made a
+            // host-based vendor lookup read the built-in DeepSeek API as an unknown relay, which
+            // silently dropped its hosted-search tool and hid the composer switch.
+            ?: return providers[providerName]?.defaultBaseUrl
         val customConfig = settings.customProviders.value.firstOrNull { it.name == providerName }
             ?: return configuredBaseUrl
         val resolution = sequenceOf(

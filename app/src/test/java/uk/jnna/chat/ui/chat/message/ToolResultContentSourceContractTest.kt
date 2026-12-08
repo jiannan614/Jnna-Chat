@@ -86,12 +86,15 @@ class ToolResultContentSourceContractTest {
         val assistant = source(root, "AssistantMessageContent.kt")
         val detailSheet = source(root, "SegmentDetailSheet.kt")
         val generatedSource = source(root, "GeneratedImageThumbnail.kt")
+        val loaderSource = source(root, "GeneratedImageLoader.kt")
         val thumbnail = generatedSource
             .substringAfter("internal fun GeneratedImageThumbnail(")
-            .substringBefore("private fun GeneratedImagePendingDots(")
+            .substringBefore("internal fun GeneratedImagePendingDots(")
         val pending = generatedSource
-            .substringAfter("private fun GeneratedImagePendingDots(")
-            .substringBefore("internal fun toolDetailHorizontalPadding(")
+            .substringAfter("internal fun GeneratedImagePendingDots(")
+        val loader = loaderSource
+            .substringAfter("private fun decodeGeneratedImage(")
+            .substringBefore("internal const val")
 
         assertTrue(thumbnail.contains("generatedImageAppearanceKey(messageId, detailIndex)"))
         assertTrue(thumbnail.contains("rememberSegmentAppearance("))
@@ -101,14 +104,26 @@ class ToolResultContentSourceContractTest {
         assertTrue(thumbnail.contains("val thumbnailSize = 300.dp"))
         assertTrue(thumbnail.contains("thumbnailSize.roundToPx().coerceAtLeast(1)"))
         assertTrue(thumbnail.contains("image?.path?.let { path ->"))
-        assertTrue(thumbnail.contains("ImageRequest.Builder(context)"))
-        assertTrue(thumbnail.contains(".data(path)"))
-        assertTrue(thumbnail.contains(".size(thumbnailSizePx, thumbnailSizePx)"))
-        assertTrue(thumbnail.contains("rememberAsyncImagePainter(model = imageRequest)"))
-        assertFalse(thumbnail.contains("rememberAsyncImagePainter(model = image?.path)"))
+        // §15: a generated image is this app's own file, so it is decoded directly instead of
+        // through an async image pipeline that could leave a finished picture in the loading pane
+        // forever. No synthetic progress either: the pane shows the grain, nothing else.
+        assertTrue(thumbnail.contains("rememberGeneratedImageLoad(path, reloadToken, thumbnailSizePx)"))
+        assertTrue(thumbnail.contains("load is GeneratedImageLoad.Loaded -> MediaLoadPresentation.LOADED"))
+        assertTrue(thumbnail.contains("load is GeneratedImageLoad.Failed -> MediaLoadPresentation.FAILED"))
+        assertTrue(thumbnail.contains(".clickable { reloadToken++ }"))
+        assertFalse(thumbnail.contains("rememberAsyncImagePainter"))
+        assertFalse(thumbnail.contains("GeneratedImageProgressBar"))
+        assertFalse(generatedSource.contains("GENERATED_IMAGE_PROGRESS_WINDOW_MILLIS"))
+        assertTrue(loaderSource.contains("internal fun rememberGeneratedImageLoad("))
+        assertTrue(loaderSource.contains("withContext(Dispatchers.IO)"))
+        assertTrue(loader.contains("File(path.removePrefix("))
+        assertTrue(loader.contains("if (!file.isAbsolute) return GeneratedImageLoad.Failed"))
+        assertTrue(loader.contains("if (!file.isFile) return GeneratedImageLoad.Failed"))
+        assertTrue(loader.contains("BitmapFactory.decodeFile("))
+        assertTrue(loader.contains("inJustDecodeBounds = true"))
+        assertTrue(loader.contains("inSampleSize = sample"))
         assertTrue(thumbnail.contains(".size(thumbnailSize)"))
         assertTrue(thumbnail.contains("Crossfade("))
-        assertTrue(thumbnail.contains("imagePainter.state.toMediaLoadPresentation()"))
         assertTrue(thumbnail.contains("MEDIA_STATE_CROSSFADE_MILLIS"))
         assertTrue(thumbnail.contains("modifier = Modifier.fillMaxSize()"))
         assertTrue(thumbnail.contains("Icons.Default.BrokenImage"))
@@ -116,6 +131,8 @@ class ToolResultContentSourceContractTest {
         assertTrue(thumbnail.contains("onMediaClick(paths, 0)"))
 
         assertTrue(pending.contains("LocalAgoraMotionPolicy.current.allowContinuousMotion"))
+        // §14: the grain takes the theme accent instead of a fixed grey.
+        assertTrue(pending.contains("MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)"))
         assertTrue(pending.contains("Offset(0.5f, 0.5f)"))
         assertTrue(pending.contains("val dotFieldInsetPx = with(density) { 16.dp.toPx() }"))
         assertTrue(pending.contains("val anchorInsetPx = with(density) { 32.dp.toPx() }"))

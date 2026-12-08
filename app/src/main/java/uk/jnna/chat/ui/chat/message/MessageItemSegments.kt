@@ -21,6 +21,7 @@ import uk.jnna.chat.R
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
 import uk.jnna.chat.model.ChatMessage
 import uk.jnna.chat.model.MessageSegment
+import uk.jnna.chat.model.MessageSegmentTypes
 
 internal fun MessageSegment.isHiddenFromMessagePresentation(): Boolean =
     type == "tool" && toolName == "google_search"
@@ -79,6 +80,15 @@ internal fun MessageSegment.isInfoSegment(): Boolean =
 internal fun MessageSegment.isImageGenerationSegment(): Boolean =
     type == "tool" && toolName == "generate_image"
 
+/**
+ * A generated image emitted by the image pipeline (`type = "image"`).
+ *
+ * Deliberately separate from [isImageGenerationSegment], which keeps the legacy
+ * `tool`/`generate_image` meaning for rows written before this pipeline existed.
+ */
+internal fun MessageSegment.isGeneratedImageSegment(): Boolean =
+    type == MessageSegmentTypes.GENERATED_IMAGE
+
 internal fun groupedInfoBlockEndExclusive(
     segments: List<MessageSegment>,
     startIndex: Int,
@@ -87,6 +97,8 @@ internal fun groupedInfoBlockEndExclusive(
     var endIndex = startIndex
     while (endIndex < segments.size && !segments[endIndex].isVisibleAnswerSegment()) {
         val segment = segments[endIndex]
+        // A generated image is its own timeline block, so the group must stop in front of it.
+        if (segment.isGeneratedImageSegment()) break
         endIndex++
         if (segment.isImageGenerationSegment()) break
     }

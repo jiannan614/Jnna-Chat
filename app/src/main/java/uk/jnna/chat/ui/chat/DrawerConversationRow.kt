@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -311,6 +313,29 @@ internal fun DrawerConversationRow(
                     }
                     viewModel.setConversationPinned(
                         conversation.id, !conversation.isPinned,
+                    )
+                },
+            )
+            AgoraDropdownMenuItem(
+                text = { Text(stringResource(if (conversation.isArchived) {
+                    R.string.unarchive_conversation
+                } else {
+                    R.string.archive_conversation
+                })) },
+                leadingIcon = {
+                    Icon(
+                        if (conversation.isArchived) Icons.Default.Unarchive
+                        else Icons.Default.Archive,
+                        contentDescription = null,
+                    )
+                },
+                enabled = menuEnabled,
+                onClick = {
+                    showMenu = false
+                    // §15: archiving is reversible and never deletes; the row simply moves to the
+                    // drawer's 归档 section.
+                    viewModel.setConversationArchived(
+                        conversation.id, !conversation.isArchived,
                     )
                 },
             )

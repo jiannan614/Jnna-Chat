@@ -665,32 +665,32 @@ class ChatViewModel(
     val groupConversationIds: kotlinx.coroutines.flow.Flow<List<String>> =
         database.groupDao().observeGroupIds()
 
-    /** §6.2: create or edit one member. */
-    suspend fun saveGroupMember(member: uk.jnna.chat.data.local.GroupMemberEntity) {
-        database.groupDao().upsertMember(member)
-    }
+    /** Group overhaul: every group write goes through one writer (see [GroupSettingsWriter]). */
+    private val groupSettings = GroupSettingsWriter(
+        groupDao = { database.groupDao() },
+        renameConversation = { id, name -> chatRuntime.conversationLifecycle.rename(id, name) },
+    )
 
-    suspend fun deleteGroupMember(memberId: String, groupId: String) {
-        database.groupDao().deleteMember(memberId, groupId)
-    }
+    /** §6.2: create or edit one member. */
+    suspend fun saveGroupMember(member: uk.jnna.chat.data.local.GroupMemberEntity) =
+        groupSettings.saveMember(member)
+
+    suspend fun deleteGroupMember(memberId: String, groupId: String) =
+        groupSettings.deleteMember(memberId, groupId)
+
+    /** §2.4 / §5.2: avatar, image model, per-turn image cap — any group-level field. */
+    suspend fun updateGroup(
+        conversationId: String,
+        edit: (uk.jnna.chat.data.local.GroupEntity) -> uk.jnna.chat.data.local.GroupEntity,
+    ) = groupSettings.update(conversationId, edit)
 
     /** §6.1: rename the group. The conversation title follows so the drawer row stays truthful. */
-    suspend fun renameGroup(conversationId: String, name: String) {
-        val trimmed = name.trim().takeIf { it.isNotEmpty() } ?: return
-        val current = database.groupDao().group(conversationId) ?: return
-        database.groupDao().upsertGroup(current.copy(name = trimmed))
-        chatRuntime.conversationLifecycle.rename(conversationId, trimmed)
-    }
+    suspend fun renameGroup(conversationId: String, name: String) =
+        groupSettings.rename(conversationId, name)
 
     /** §3: the group-level listening mode (全听 / 程序判断). */
-    suspend fun setGroupListenMode(conversationId: String, listenMode: String) {
-        val current = database.groupDao().group(conversationId) ?: return
-        database.groupDao().upsertGroup(
-            current.copy(
-                listenMode = uk.jnna.chat.data.local.GroupEntity.normalizeListenMode(listenMode),
-            ),
-        )
-    }
+    suspend fun setGroupListenMode(conversationId: String, listenMode: String) =
+        groupSettings.setListenMode(conversationId, listenMode)
 
     internal fun restoreNewChatDestination(onFailure: (() -> Unit)? = null) =
         selectionController.restoreNewChatDestination(onFailure)
@@ -715,8 +715,8 @@ class ChatViewModel(
     fun renameConversation(id: String, newTitle: String) =
         chatRuntime.conversationLifecycle.rename(id, newTitle)
 
-    fun setConversationPinned(id: String, pinned: Boolean) =
-        chatRuntime.conversationLifecycle.setPinned(id, pinned)
+    fun setConversationPinned(id: String, pinned: Boolean) = chatRuntime.conversationLifecycle.setPinned(id, pinned)
+    fun setConversationArchived(id: String, archived: Boolean) = chatRuntime.conversationLifecycle.setArchived(id, archived)
 
     fun generateTitle(conversationId: String) =
         generationController.generateTitle(conversationId, phoneClient)

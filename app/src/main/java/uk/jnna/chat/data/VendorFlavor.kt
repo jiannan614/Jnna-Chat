@@ -23,9 +23,11 @@ import uk.jnna.chat.model.ModelThinkingCapability
  *    Doubao/Kimi/MiniMax/Step do not offer it over Chat Completions at all.
  *
  * A flavor pins both decisions for one vendor. It is resolved from an explicit per-provider choice
- * (preset-created providers persist one), then from the endpoint host, then from the model id —
- * an unrecognised relay keeps the plain OpenAI behaviour it had before. Sources: the vendor
- * API-difference reference sheet (2026-11 snapshot) and each vendor's own documentation.
+ * (preset-created providers persist one) and otherwise from the endpoint host alone: a hand-added
+ * endpoint whose host is not a vendor's own domain stays [GENERIC] no matter what the model is
+ * called, because a relay may rename models and may not implement a vendor's private fields at
+ * all. Sources: the vendor API-difference reference sheet (2026-11 snapshot) and each vendor's own
+ * documentation, transcribed per model into [VendorDialectTable].
  */
 @Serializable(with = VendorFlavorSerializer::class)
 enum class VendorFlavor(val wireValue: String) {
@@ -85,10 +87,10 @@ enum class VendorFlavor(val wireValue: String) {
             HUNYUAN, QWEN, ERNIE -> WebSearchTransport.CHAT_BODY
             MINIMAX -> WebSearchTransport.RESPONSES_API
             KIMI -> WebSearchTransport.CLIENT_SIDE
-            // Compatibility mode sends OpenAI's own `web_search_options` field and nothing else,
-            // so the switch can be offered for any hand-added endpoint; whether the endpoint
-            // honours it is the user's to find out (the settings page says so).
-            GENERIC -> WebSearchTransport.CHAT_BODY
+            // A hand-added endpoint gets the OpenAI-standard body and nothing else: no web search
+            // is offered, so no `web_search_options` is sent and the composer shows no switch. A
+            // relay that happens to implement OpenAI's own search field is not something this app
+            // can verify, and a switch that silently does nothing is worse than no switch.
             else -> WebSearchTransport.NONE
         }
 
@@ -105,78 +107,36 @@ enum class VendorFlavor(val wireValue: String) {
 
     /**
      * Thinking capability used by the UI (which stops the slider offers) and by effort clamping.
-     * The lists are exactly the enums each vendor documents; `nearestEffort` maps the standard
-     * levels onto them. `canDisableThinking=false` vendors (Kimi K3, Step) hide the off switch.
+     *
+     * A thin entry point into [VendorDialectTable]: the effort enums, the model-level overrides and
+     * the "can thinking be turned off at all" answer all live in the table, so the UI and the
+     * request body can never disagree about what one model accepts.
      */
-    fun thinkingCapability(modelId: String): ModelThinkingCapability = when (this) {
-        DEEPSEEK -> ModelThinkingCapability(
-            canDisableThinking = true,
-            supportedEfforts = listOf("low", "high", "max"),
-            supportsThinkingBudget = false,
-            supportsEffortWithBudget = false,
-        )
-        HUNYUAN -> ModelThinkingCapability(
-            canDisableThinking = true,
-            supportedEfforts = listOf("low", "medium", "high"),
-            supportsThinkingBudget = false,
-        )
-        QWEN -> ModelThinkingCapability(
-            canDisableThinking = true,
-            supportedEfforts = listOf("low", "medium", "xhigh"),
-            supportsThinkingBudget = true,
-            supportsEffortWithBudget = false,
-        )
-        DOUBAO -> ModelThinkingCapability(
-            canDisableThinking = true,
-            supportedEfforts = listOf("minimal", "low", "medium", "high", "xhigh", "max"),
-            supportsThinkingBudget = false,
-            supportsEffortWithBudget = false,
-        )
-        KIMI -> ModelThinkingCapability(
-            // K3 always thinks; K2.x still has the object switch and can be turned off.
-            canDisableThinking = modelId.contains("k2", ignoreCase = true),
-            supportedEfforts = listOf("low", "high", "max"),
-            supportsThinkingBudget = false,
-            supportsEffortWithBudget = false,
-        )
-        GLM -> ModelThinkingCapability(
-            // GLM-5.3 and GLM-5.3-Flash force thinking: Zhipu documents that it cannot be
-            // disabled, and sending {"type":"disabled"} is rejected. Older GLM (4.5/4.6/5.2)
-            // still honours the switch, so only the 5.3 family is locked on.
-            canDisableThinking = !modelId.contains("glm-5.3", ignoreCase = true),
-            // GLM-5.3 accepts low/high/max only; older GLM-5.2+ also takes the others.
-            supportedEfforts = listOf("low", "high", "max"),
-            supportsThinkingBudget = false,
-            supportsEffortWithBudget = false,
-        )
-        ERNIE -> ModelThinkingCapability(
-            canDisableThinking = true,
-            supportedEfforts = listOf("low", "medium", "high"),
-            supportsThinkingBudget = true,
-            supportsEffortWithBudget = false,
-        )
-        SPARK -> ModelThinkingCapability(
-            canDisableThinking = true,
-            // X2 exposes only the thinking.type switch; no independent effort levels.
-            supportedEfforts = emptyList(),
-            supportsThinkingBudget = false,
-            supportsEffortWithBudget = false,
-        )
-        MINIMAX -> ModelThinkingCapability(
-            // M3.1-Flash rejects disabled thinking (model ids containing "flash"); M3 accepts it.
-            canDisableThinking = !modelId.contains("flash", ignoreCase = true),
-            supportedEfforts = listOf("low", "medium", "high", "xhigh", "max"),
-            supportsThinkingBudget = false,
-            supportsEffortWithBudget = false,
-        )
-        STEP -> ModelThinkingCapability(
-            canDisableThinking = false,
-            supportedEfforts = listOf("low", "medium", "high"),
-            supportsThinkingBudget = false,
-            supportsEffortWithBudget = false,
-        )
-        else -> ModelThinkingCapability.Permissive
-    }
+    fun thinkingCapability(modelId: String): ModelThinkingCapability =
+        VendorDialectTable.capabilityFor(this, modelId)
+
+    /**
+     * Brand name shown in the flavor picker.
+     *
+     * Vendor names are proper nouns and stay untranslated, the same way `ProviderPresets` keeps
+     * 通义千问 / 豆包 / 腾讯混元 in code. [AUTO] and [GENERIC] are not brands: the picker renders those
+     * two from localized strings instead, so their value here is deliberately empty.
+     */
+    val displayName: String
+        get() = when (this) {
+            DEEPSEEK -> "DeepSeek"
+            HUNYUAN -> "腾讯混元"
+            QWEN -> "通义千问"
+            DOUBAO -> "火山方舟"
+            KIMI -> "Kimi"
+            GLM -> "智谱 GLM"
+            ERNIE -> "文心一言"
+            SPARK -> "讯飞星火"
+            MINIMAX -> "MiniMax"
+            STEP -> "阶跃星辰"
+            SILICONFLOW -> "SiliconFlow"
+            AUTO, GENERIC -> ""
+        }
 
     companion object {
         val selectable: List<VendorFlavor> = entries.toList()
@@ -199,51 +159,82 @@ private object VendorFlavorSerializer : KSerializer<VendorFlavor> {
 }
 
 /**
- * Resolves the effective flavor: an explicit per-provider choice wins, then the endpoint host
- * pins the vendor (a relay may rename models but not its own domain), then the model id decides.
- * Fall-through is [VendorFlavor.GENERIC] — plain OpenAI behaviour, exactly what unknown endpoints
- * received before flavors existed.
+ * Resolves the effective flavor: an explicit per-provider choice wins, otherwise the endpoint host
+ * decides. Fall-through is [VendorFlavor.GENERIC] — the OpenAI-standard body, which is the only
+ * thing this app can honestly send to an endpoint it does not recognise.
+ *
+ * **The model id is deliberately not consulted.** A relay can rename models to anything, so
+ * `my-qwen-pro` on `relay.example.com` used to be dialected as Qwen and carried
+ * `enable_thinking` / `enable_search` — fields that endpoint may not implement, producing either a
+ * 400 or a switch that silently does nothing. Host-only resolution also keeps the flip side honest:
+ * the vendor's own domain is proof of identity even when the model name is unfamiliar.
  */
 object VendorFlavorResolver {
 
     fun resolve(explicit: VendorFlavor, baseUrl: String?, modelId: String): VendorFlavor =
         if (explicit != VendorFlavor.AUTO) explicit else infer(baseUrl, modelId)
 
+    /**
+     * [modelId] is unused and kept only so the call sites that already pass it keep compiling;
+     * resolution is host-only on purpose (see the class doc).
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun infer(baseUrl: String?, modelId: String): VendorFlavor {
-        val url = baseUrl.orEmpty().lowercase()
-        val model = modelId.lowercase()
-
-        // 1) Host wins.
-        when {
-            url.contains("deepseek") -> return VendorFlavor.DEEPSEEK
-            url.contains("tokenhub") || url.contains("tencentmaas") ||
-                url.contains("hunyuan") -> return VendorFlavor.HUNYUAN
-            url.contains("dashscope") || url.contains("aliyuncs") -> return VendorFlavor.QWEN
-            url.contains("volces") || url.contains("volcengine") -> return VendorFlavor.DOUBAO
-            url.contains("moonshot") -> return VendorFlavor.KIMI
-            url.contains("bigmodel") || url.contains("zhipu") -> return VendorFlavor.GLM
-            url.contains("baidubce") || url.contains("qianfan") -> return VendorFlavor.ERNIE
-            url.contains("xf-yun") || url.contains("spark-api") -> return VendorFlavor.SPARK
-            url.contains("minimax") -> return VendorFlavor.MINIMAX
-            url.contains("stepfun") -> return VendorFlavor.STEP
-            url.contains("siliconflow") -> return VendorFlavor.SILICONFLOW
+        val host = hostOf(baseUrl) ?: return VendorFlavor.GENERIC
+        OFFICIAL_HOSTS.forEach { (domain, flavor) ->
+            if (host == domain || host.endsWith(".$domain")) return flavor
         }
-
-        // 2) Model id decides.
-        return when {
-            model.contains("deepseek") -> VendorFlavor.DEEPSEEK
-            model.contains("hunyuan") || Regex("hy[0-9]").containsMatchIn(model) -> VendorFlavor.HUNYUAN
-            model.contains("qwen") || model.startsWith("qwq") -> VendorFlavor.QWEN
-            model.contains("doubao") || model.contains("seed-") -> VendorFlavor.DOUBAO
-            model.contains("kimi") || model.contains("moonshot") -> VendorFlavor.KIMI
-            model.contains("glm") -> VendorFlavor.GLM
-            model.contains("ernie") -> VendorFlavor.ERNIE
-            model.contains("spark") -> VendorFlavor.SPARK
-            model.contains("minimax") || model.startsWith("abab") -> VendorFlavor.MINIMAX
-            model.contains("step-") -> VendorFlavor.STEP
-            else -> VendorFlavor.GENERIC
+        OFFICIAL_HOST_PATTERNS.forEach { (pattern, flavor) ->
+            if (pattern.matches(host)) return flavor
         }
+        return VendorFlavor.GENERIC
     }
+
+    /**
+     * The host of a base URL, lower-cased and without a `www.` prefix.
+     *
+     * Base URLs arrive in every shape a settings field collects: with a scheme, without one, with a
+     * path, with a port. Matching on the parsed host instead of a substring of the whole URL is what
+     * stops `https://my-deepseek-relay.com/v1` from being read as DeepSeek.
+     */
+    private fun hostOf(baseUrl: String?): String? {
+        val raw = baseUrl?.trim().orEmpty()
+        if (raw.isEmpty()) return null
+        val withScheme = if (raw.contains("://")) raw else "https://$raw"
+        val host = runCatching { java.net.URI(withScheme).host }.getOrNull()
+        return host?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
+    }
+
+    /** Exact vendor API domains. A subdomain of one of these is the same vendor. */
+    private val OFFICIAL_HOSTS: List<Pair<String, VendorFlavor>> = listOf(
+        "api.deepseek.com" to VendorFlavor.DEEPSEEK,
+        "tokenhub.tencentmaas.com" to VendorFlavor.HUNYUAN,
+        "tokenhub-intl.tencentcloudmaas.com" to VendorFlavor.HUNYUAN,
+        "api.hunyuan.cloud.tencent.com" to VendorFlavor.HUNYUAN,
+        "api.moonshot.cn" to VendorFlavor.KIMI,
+        "open.bigmodel.cn" to VendorFlavor.GLM,
+        "qianfan.baidubce.com" to VendorFlavor.ERNIE,
+        "aip.baidubce.com" to VendorFlavor.ERNIE,
+        "spark-api-open.xf-yun.com" to VendorFlavor.SPARK,
+        "spark-api.xf-yun.com" to VendorFlavor.SPARK,
+        "api.minimax.cn" to VendorFlavor.MINIMAX,
+        "api.minimaxi.com" to VendorFlavor.MINIMAX,
+        "api.stepfun.com" to VendorFlavor.STEP,
+        "api.siliconflow.cn" to VendorFlavor.SILICONFLOW,
+    )
+
+    /**
+     * Vendor families that serve several regions under one pattern, so a fixed domain list would
+     * drop an official endpoint into GENERIC.
+     */
+    private val OFFICIAL_HOST_PATTERNS: List<Pair<Regex, VendorFlavor>> = listOf(
+        // Ark: ark.cn-beijing.volces.com, ark.cn-shanghai.volces.com, ...
+        Regex("""^ark\.[a-z0-9-]+\.volces\.com$""") to VendorFlavor.DOUBAO,
+        // DashScope: dashscope.aliyuncs.com, dashscope-us.aliyuncs.com, dashscope-intl.aliyuncs.com
+        Regex("""^dashscope[a-z0-9-]*\.aliyuncs\.com$""") to VendorFlavor.QWEN,
+        // DashScope Token Plan: token-plan.cn-beijing.maas.aliyuncs.com
+        Regex("""^[a-z0-9-]+\.maas\.aliyuncs\.com$""") to VendorFlavor.QWEN,
+    )
 }
 
 /**

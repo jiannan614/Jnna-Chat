@@ -36,6 +36,16 @@ data class GroupEntity(
     /** `all` or `program`; [LISTEN_ALL] is the documented default. */
     val listenMode: String = LISTEN_ALL,
     val createdAt: Long,
+    /** Group overhaul §2.4: group avatar; null means the row renders as name only. */
+    val avatarUri: String? = null,
+    /**
+     * Group overhaul §2.4 / §5.2: the **group-level** image model. Null means the whole image feature is
+     * invisible in this group — no entry in the UI and no `<image_protocol>` in any member's prompt
+     * (§10.5: it must never fall back to the 1:1 default, that would spend the user's key silently).
+     */
+    val imageGenModel: String? = null,
+    /** Group overhaul §3.3: how many members may draw in one turn. */
+    val maxImagesPerTurn: Int = 1,
 ) {
     companion object {
         const val LISTEN_ALL = "all"
@@ -85,6 +95,14 @@ data class GroupMemberEntity(
     val roleLabel: String = "",
     val color: Int,
     val triggers: List<String> = emptyList(),
+    /**
+     * Group overhaul §2.2: display and speaking order. Existing rows keep 0 and fall back to `rowid`,
+     * which is monotonically increasing and never reused — so an un-backfilled group keeps exactly
+     * the order it has today (§10.2).
+     */
+    val sortOrder: Int = 0,
+    /** Group overhaul §5.2: whether this member may ask for images. Off by default; costs money. */
+    val imageGeneration: Boolean = false,
 )
 
 @Dao
@@ -105,14 +123,14 @@ interface GroupDao {
     @Query("SELECT id FROM groups")
     fun observeGroupIds(): Flow<List<String>>
 
-    @Query("SELECT * FROM group_members WHERE groupId = :groupId ORDER BY rowid ASC")
+    @Query("SELECT * FROM group_members WHERE groupId = :groupId ORDER BY sortOrder ASC, rowid ASC")
     suspend fun members(groupId: String): List<GroupMemberEntity>
 
-    @Query("SELECT * FROM group_members WHERE groupId = :groupId ORDER BY rowid ASC")
+    @Query("SELECT * FROM group_members WHERE groupId = :groupId ORDER BY sortOrder ASC, rowid ASC")
     fun observeMembers(groupId: String): Flow<List<GroupMemberEntity>>
 
     /** Every member of every group: the memory page maps `memories.source` to a role name (§4). */
-    @Query("SELECT * FROM group_members ORDER BY rowid ASC")
+    @Query("SELECT * FROM group_members ORDER BY sortOrder ASC, rowid ASC")
     fun observeAllMembers(): Flow<List<GroupMemberEntity>>
 
     @Query("DELETE FROM group_members WHERE id = :memberId AND groupId = :groupId")

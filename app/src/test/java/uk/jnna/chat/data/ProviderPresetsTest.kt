@@ -1,6 +1,7 @@
 package uk.jnna.chat.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,14 +17,56 @@ class ProviderPresetsTest {
     }
 
     @Test
-    fun curatedListKeepsOnlyTheThreeAdaptedVendors() {
-        // Cutting the ecosystem is a product decision, not an accident: DeepSeek stays a real
-        // adapter, these three stay curated, everything else (GLM included) is a hand-added
-        // compatibility endpoint.
+    fun curatedListIsExactlyTheVendorsWithAVerifiedDialect() {
+        // The list is a claim about the request builder, not a marketing list: every vendor here has
+        // an entry in VendorDialectTable, so its preset sends the fields its endpoint documents.
+        // DeepSeek stays a real built-in adapter and is therefore absent.
         assertEquals(
-            listOf("通义千问", "豆包", "腾讯混元"),
+            listOf(
+                "通义千问", "豆包", "腾讯混元", "智谱 GLM", "Kimi",
+                "文心一言", "讯飞星火", "MiniMax", "阶跃星辰",
+            ),
             DomesticProviderPresets.all.map { it.displayName },
         )
+    }
+
+    @Test
+    fun everyDomesticPresetPinsADialectTheTableActuallyHas() {
+        // A preset whose flavor has no table entry would silently fall back to the compatibility
+        // body, i.e. a vendor-private field the endpoint needs would never be sent.
+        DomesticProviderPresets.all.forEach { preset ->
+            assertNotEquals(
+                "${preset.displayName} must not be GENERIC",
+                VendorFlavor.GENERIC,
+                preset.flavor,
+            )
+            assertNotEquals(
+                "${preset.displayName} must not be AUTO",
+                VendorFlavor.AUTO,
+                preset.flavor,
+            )
+            assertNotEquals(
+                "${preset.displayName} must not be SILICONFLOW (no dialect entry)",
+                VendorFlavor.SILICONFLOW,
+                preset.flavor,
+            )
+        }
+    }
+
+    @Test
+    fun presetsSeedOnlyTextModels() {
+        // Image/video ids would land in a chat picker and fail on the first message.
+        val imageMarkers = listOf("image", "seedream", "wanx", "cogview", "t2v", "i2v", "video")
+        ProviderPresets.all.forEach { preset ->
+            preset.defaultModels.forEach { model ->
+                imageMarkers.forEach { marker ->
+                    assertFalse(
+                        "${preset.displayName} seeds a non-text model: $model",
+                        model.lowercase().contains(marker),
+                    )
+                }
+            }
+        }
     }
 
     @Test

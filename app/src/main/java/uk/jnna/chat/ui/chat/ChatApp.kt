@@ -324,7 +324,7 @@ fun ChatApp(
     CompositionLocalProvider(LocalAgoraHaptics provides haptics) {
     ChatDrawerHost(
         state = drawerState,
-        drawerEnabled = drawerEnabled,
+        drawerEnabled = drawerEnabled && !composer.showFunctionDrawer,
         motionPolicy = motionPolicy,
         onDrawerProgress = { drawerProgress = it },
         drawerContent = { drawerWidth, onRequestClose ->
@@ -602,6 +602,7 @@ fun ChatApp(
                         onNavigateBack = onNavigateBack,
                         onOpenDrawer = {
                             if (drawerEnabled) {
+                                composer.showFunctionDrawer = false
                                 scope.launch { drawerState.toggle(motionPolicy) }
                             }
                         },

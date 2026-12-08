@@ -1,5 +1,6 @@
 package uk.jnna.chat.ui.settings
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -49,11 +50,34 @@ import uk.jnna.chat.viewmodel.ChatViewModel
 @Composable
 fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     var showContentPage by remember { mutableStateOf(false) }
-    if (showContentPage) {
-        SettingsMemoryContentPage(viewModel, onBack = { showContentPage = false })
-        return
+    // 记忆内容是压在本页之上的第二层：没有这个 handler 时返回键会被 SettingsScreen 的那一个
+    // 一次性弹回设置首页，跨过记忆页。
+    BackHandler(enabled = showContentPage) { showContentPage = false }
+    // 记忆内容是压在概览之上的第二层。两件事都靠这个 host：early-return 会让切换变成瞬切，
+    // 而设置页的其它二级页（供应商/提示词/开发者）走的是同一套 GuardedAnimatedContent。
+    GuardedAnimatedContent(
+        targetState = showContentPage,
+        forward = showContentPage,
+    ) { contentPage ->
+        if (contentPage) {
+            SettingsMemoryContentPage(viewModel, onBack = { showContentPage = false })
+        } else {
+            MemoryOverview(
+                viewModel = viewModel,
+                onBack = onBack,
+                onOpenContent = { showContentPage = true },
+            )
+        }
     }
+}
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MemoryOverview(
+    viewModel: ChatViewModel,
+    onBack: () -> Unit,
+    onOpenContent: () -> Unit,
+) {
     val memories by viewModel.memories.collectAsState(initial = emptyList())
     val profile by viewModel.userProfile.collectAsState(initial = emptyList())
     val members by viewModel.groupMembers.collectAsState(initial = emptyList())
@@ -126,7 +150,7 @@ fun SettingsMemoryPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             // ── Unified content page: profile + global, one name-content list ────────
             val contentEntry: @Composable () -> Unit = {
                 SettingsItem(
-                    modifier = Modifier.clickable { showContentPage = true },
+                    modifier = Modifier.clickable { onOpenContent() },
                     headlineContent = { Text(stringResource(R.string.memory_content_title)) },
                     supportingContent = {
                         Text(

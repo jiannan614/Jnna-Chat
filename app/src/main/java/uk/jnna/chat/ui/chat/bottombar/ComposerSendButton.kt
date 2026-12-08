@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import uk.jnna.chat.R
 import uk.jnna.chat.model.SelectedAttachment
 import uk.jnna.chat.ui.chat.message.COMPOSER_ICON_CROSSFADE_DURATION_MS
+import uk.jnna.chat.ui.chat.rememberImageJobSendBlocked
 import uk.jnna.chat.ui.common.LocalAgoraHaptics
 import uk.jnna.chat.ui.motion.MotionAwareCircularProgressIndicator as CircularProgressIndicator
 import uk.jnna.chat.viewmodel.ConversationComposerSnapshot
@@ -76,13 +77,16 @@ internal fun ComposerSendButton(
     val textIsEmpty = textFieldState.text.isBlank()
     val attachmentsIsEmpty = snapshot.attachments.isEmpty()
     val showStop = isLoading && !isStopping && textIsEmpty && attachmentsIsEmpty
+    // §16: a bridged image job for this conversation is still out; the next message has to wait
+    // for it, or the reply races the picture and pretends the picture never happened.
+    val imageJobBlocked = rememberImageJobSendBlocked(ownerId)
     val canSend = snapshot.loaded &&
         (textFieldState.text.isNotBlank() || snapshot.attachments.isNotEmpty()) &&
-        isModelValid && !isSwitching && !isStopping && !submission.isFrozen
+        isModelValid && !isSwitching && !isStopping && !submission.isFrozen && !imageJobBlocked
     // Idle with a non-empty queue: the button sends the queue instead of staying dead, so a batch
     // left behind by a failed drain can be delivered without typing a new message.
     val canSendQueued = hasQueuedSends && !isLoading && !isSwitching && !isStopping &&
-        textIsEmpty && attachmentsIsEmpty && isModelValid && !submission.isFrozen
+        textIsEmpty && attachmentsIsEmpty && isModelValid && !submission.isFrozen && !imageJobBlocked
     val isActionable = composerSendActionEnabled(
         submission = submission,
         isSwitching = isSwitching,

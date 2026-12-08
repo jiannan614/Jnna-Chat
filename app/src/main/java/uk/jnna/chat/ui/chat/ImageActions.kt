@@ -129,33 +129,88 @@ private fun countImageBytes(context: Context, url: String): Long? =
         total
     }
 
-/** Save the image into the device gallery (Pictures/Jnna). Returns true on success. */
-suspend fun saveImageToGallery(context: Context, url: String): Boolean = withContext(Dispatchers.IO) {
+/**
+ * The real MIME type of a media source, or null when it cannot be told.
+ *
+ * Generated images are PNG while user attachments are often JPEG, and a `content://` row knows its
+ * own type. Writing everything into the gallery as `image/jpeg` mislabels the file, so the
+ * destination is derived from the source instead of being assumed.
+ */
+private fun resolveMediaMimeType(context: Context, url: String): String? {
+    if (url.startsWith("content://", ignoreCase = true)) {
+        val resolved = runCatching { context.contentResolver.getType(Uri.parse(url)) }.getOrNull()
+        if (!resolved.isNullOrBlank()) return resolved
+    }
+    val normalized = url.substringBefore('?').substringBefore('#').lowercase()
+    return when {
+        normalized.endsWith(".png") -> "image/png"
+        normalized.endsWith(".webp") -> "image/webp"
+        normalized.endsWith(".gif") -> "image/gif"
+        normalized.endsWith(".jpg") || normalized.endsWith(".jpeg") -> "image/jpeg"
+        normalized.endsWith(".mp4") -> "video/mp4"
+        normalized.endsWith(".webm") -> "video/webm"
+        normalized.endsWith(".mov") -> "video/quicktime"
+        normalized.endsWith(".avi") -> "video/x-msvideo"
+        else -> null
+    }
+}
+
+private fun extensionForMimeType(mimeType: String): String = when (mimeType) {
+    "image/png" -> "png"
+    "image/webp" -> "webp"
+    "image/gif" -> "gif"
+    "video/mp4" -> "mp4"
+    "video/webm" -> "webm"
+    "video/quicktime" -> "mov"
+    "video/x-msvideo" -> "avi"
+    else -> if (mimeType.startsWith("video/")) "mp4" else "jpg"
+}
+
+/**
+ * Copies any media source into the device gallery.
+ *
+ * Images land in Pictures/Jnna and videos in Movies/Jnna, each under its real MIME type and
+ * extension. Returns true on success; a failed insert is rolled back so no empty row is left.
+ */
+private suspend fun saveMediaToGallery(
+    context: Context,
+    url: String,
+    isVideo: Boolean,
+): Boolean = withContext(Dispatchers.IO) {
     val resolver = context.contentResolver
     var destination: Uri? = null
     try {
-        val name = "jnna_${System.currentTimeMillis()}.jpg"
+        val mimeType = resolveMediaMimeType(context, url)
+            ?: if (isVideo) "video/mp4" else "image/jpeg"
+        val name = "jnna_${System.currentTimeMillis()}.${extensionForMimeType(mimeType)}"
+        val collection = if (isVideo) {
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        } else {
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        }
         val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, name)
-            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Jnna")
-                put(MediaStore.Images.Media.IS_PENDING, 1)
+                put(
+                    MediaStore.MediaColumns.RELATIVE_PATH,
+                    if (isVideo) "Movies/Jnna" else "Pictures/Jnna",
+                )
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
         }
-        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: return@withContext false
+        val uri = resolver.insert(collection, values) ?: return@withContext false
         destination = uri
-        val imageSource = openImageSource(context, url)
-            ?: throw IOException("Unable to open source image")
-        imageSource.use { source ->
+        val source = openImageSource(context, url)
+            ?: throw IOException("Unable to open source media")
+        source.use { opened ->
             val output = resolver.openOutputStream(uri)
                 ?: throw IOException("Unable to open gallery destination")
-            output.use { sink -> source.input.copyTo(sink) }
+            output.use { sink -> opened.input.copyTo(sink) }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             values.clear()
-            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
         }
         true
@@ -164,6 +219,14 @@ suspend fun saveImageToGallery(context: Context, url: String): Boolean = withCon
         false
     }
 }
+
+/** Save the image into the device gallery (Pictures/Jnna). Returns true on success. */
+suspend fun saveImageToGallery(context: Context, url: String): Boolean =
+    saveMediaToGallery(context, url, isVideo = false)
+
+/** Save the video into the device gallery (Movies/Jnna). Returns true on success. */
+suspend fun saveVideoToGallery(context: Context, url: String): Boolean =
+    saveMediaToGallery(context, url, isVideo = true)
 
 /** Share the image via a content Uri (copied into the exposed cache dir for FileProvider). */
 suspend fun shareImage(context: Context, url: String): Boolean = withContext(Dispatchers.IO) {

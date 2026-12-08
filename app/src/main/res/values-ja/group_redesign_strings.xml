@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">画像モデルがまだありません。「設定 → モデル」で有効にしてください</string>
+    <string name="group_info">グループ情報</string>
+    <string name="group_group_generation">グループ生成</string>
+    <string name="group_image_model">画像モデル</string>
+    <string name="group_image_model_desc">ここでモデルを設定した場合のみ、メンバーは画像を要求できます。未設定のままにすると、このグループでは画像生成が完全に非表示になります。</string>
+    <string name="group_image_model_clear">画像生成を使わない</string>
+    <string name="group_max_images_per_turn">1ターンあたりの画像数</string>
+    <string name="group_max_images_per_turn_desc">1ターンで画像を要求できるメンバー数です。他のメンバーは通常どおり返信し、画像要求だけが静かにスキップされます。</string>
+    <string name="group_max_images_per_turn_value">1ターンあたり %1$d 枚</string>
+    <string name="group_member_allow_images">画像を許可</string>
+    <string name="group_member_allow_images_desc">このメンバーは返信内で画像を要求できます。画像1枚ごとにあなたのキーでのリクエストが1回消費されます。</string>
+    <string name="group_member_delete_confirm">このメンバーとそのペルソナはグループから削除されます。元に戻すことはできません。</string>
+    <string name="group_member_max_output_value">最大出力: %1$d トークン</string>
+</resources>

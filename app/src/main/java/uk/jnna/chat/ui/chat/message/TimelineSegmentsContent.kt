@@ -12,6 +12,7 @@ import uk.jnna.chat.model.CitationRecord
 import uk.jnna.chat.model.MessageSegment
 import uk.jnna.chat.ui.components.*
 import uk.jnna.chat.util.noOpBringIntoView
+import uk.jnna.chat.viewmodel.ImageBridgeHolder
 
 @Composable
 internal fun TimelineSegmentsContent(
@@ -38,6 +39,20 @@ internal fun TimelineSegmentsContent(
     onSegmentClick: (List<Int>) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
+        val jobActions = LocalGeneratedImageJobActions.current ?: imageJobActionsOrNull()
+        // One ordered path list per message, so the fullscreen viewer pages across every card.
+        // The message-level image column is appended as recovery: it is written at finalization
+        // from the same durable paths, so a card whose segment lost its attachment still has one.
+        val generatedImagePaths = remember(segments, message.images) {
+            val fromSegments = segments.filter { it.isGeneratedImageSegment() }
+                .mapNotNull { it.toolImages.firstOrNull()?.path }
+            (fromSegments + message.images).distinct()
+        }
+        val claimedPaths = remember(segments) {
+            segments.filter { it.isGeneratedImageSegment() }
+                .mapNotNull { it.toolImages.firstOrNull()?.path }
+                .toSet()
+        }
         timelineBlocks(segments, isStreaming, groupAdjacentBlocks).forEach { block ->
             when (block) {
                 is TimelineBlock.Answer -> {
@@ -164,6 +179,35 @@ internal fun TimelineSegmentsContent(
                             isStreaming = isStreaming,
                             segmentAppearanceRegistry = segmentAppearanceRegistry,
                             onMediaClick = onMediaClick,
+                        )
+                    }
+                }
+                is TimelineBlock.GeneratedImage -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                    ) {
+                        GeneratedImageCard(
+                            segment = block.segment,
+                            imagePaths = generatedImagePaths,
+                            imageIndex = block.imageIndex,
+                            onMediaClick = onMediaClick,
+                            onConfirm = jobActions?.onConfirm,
+                            onIgnore = jobActions?.onIgnore,
+                            onCancel = jobActions?.onCancel,
+                            // A RUNNING row whose run is over can never finish: show what exists
+                            // instead of an eternal "正在生成中". A bridged job outlives its Run,
+                            // so "this job is still out" is the real question, not "is the Run on".
+                            runActive = generationActive ||
+                                ImageBridgeHolder.dispatcher?.isJobLive(
+                                    block.segment.toolCallId.orEmpty(),
+                                ) == true,
+                            recoveryPath = if (block.segment.toolImages.isEmpty()) {
+                                message.images.firstOrNull { it !in claimedPaths }
+                            } else {
+                                null
+                            },
                         )
                     }
                 }

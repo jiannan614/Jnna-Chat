@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">No image model is enabled yet — enable one in Settings → Models</string>
+    <string name="group_info">Group info</string>
+    <string name="group_group_generation">Group generation</string>
+    <string name="group_image_model">Image model</string>
+    <string name="group_image_model_desc">Members can only ask for images while a model is set here. Leave it unset to hide image generation in this group.</string>
+    <string name="group_image_model_clear">No image generation</string>
+    <string name="group_max_images_per_turn">Images per turn</string>
+    <string name="group_max_images_per_turn_desc">How many members may ask for an image in one turn. The rest still reply; only their image request is skipped silently.</string>
+    <string name="group_max_images_per_turn_value">%1$d per turn</string>
+    <string name="group_member_allow_images">Allow images</string>
+    <string name="group_member_allow_images_desc">This member may ask for an image in its reply. Each image costs a request on your key.</string>
+    <string name="group_member_delete_confirm">This member and its persona will be removed from the group. This cannot be undone.</string>
+    <string name="group_member_max_output_value">Max output: %1$d tokens</string>
+</resources>

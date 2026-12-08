@@ -2,6 +2,7 @@ package uk.jnna.chat.viewmodel
 
 import uk.jnna.chat.api.ProviderConfig
 import uk.jnna.chat.api.MemoryMarkup
+import uk.jnna.chat.api.ImageMarkup
 import uk.jnna.chat.api.ServerToolMarkup
 import uk.jnna.chat.api.ToolDefinition
 import uk.jnna.chat.api.util.ContextTokenEstimator
@@ -124,6 +125,11 @@ internal class GenerationApiPathBuilder(
                     // protocol; replaying it would teach the model to copy its own markup.
                     if (MemoryMarkup.containsMarkup(text)) {
                         text = MemoryMarkup.stripForDisplay(text)
+                    }
+                    // Same reason for the image protocol: a replayed <image_ops> would make the
+                    // model write the block again and bill another image nobody asked for.
+                    if (ImageMarkup.containsMarkup(text)) {
+                        text = ImageMarkup.stripForDisplay(text)
                     }
                     if (text == message.text) message else message.copy(text = text)
                 }.let { replayed ->

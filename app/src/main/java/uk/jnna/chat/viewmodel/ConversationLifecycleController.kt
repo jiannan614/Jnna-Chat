@@ -41,6 +41,13 @@ internal class ConversationLifecycleController(
         }
     }
 
+    /** §15: moves one conversation into or out of the drawer's 归档 section. */
+    fun setArchived(conversationId: String, archived: Boolean) {
+        scope.launch(ioDispatcher) {
+            conversations.setConversationArchived(conversationId, archived)
+        }
+    }
+
     fun delete(
         origin: ChatClient,
         conversationId: String,

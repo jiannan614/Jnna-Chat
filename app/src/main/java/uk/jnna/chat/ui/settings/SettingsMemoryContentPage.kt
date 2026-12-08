@@ -4,24 +4,15 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,25 +22,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.launch
 import uk.jnna.chat.R
-import uk.jnna.chat.data.local.MemoryEntity
 import uk.jnna.chat.data.local.MemoryScope
 import uk.jnna.chat.data.local.UserProfileKeys
 import uk.jnna.chat.ui.theme.AgoraDialog
 import uk.jnna.chat.viewmodel.ChatViewModel
+import uk.jnna.chat.viewmodel.MemoryPromptSection
 import uk.jnna.chat.viewmodel.clearGlobalMemories
 import uk.jnna.chat.viewmodel.deleteGlobalMemory
 import uk.jnna.chat.viewmodel.exportMemoryArchive
@@ -59,12 +47,12 @@ import uk.jnna.chat.viewmodel.updateGlobalMemoryTitleAndContent
 import uk.jnna.chat.viewmodel.updateProfileField
 
 /**
- * The unified memory-content page: profile fields and global memories in one name-content list.
+ * The unified memory-content page, laid out as five puzzle pieces plus data tools and a preview.
  *
- * The owner asked for exactly this shape — no per-field dialogs, both blocks merged, tap a row
- * and edit its name and content right inside the list with a save button. Profile names stay
- * fixed (the whitelist is the model protocol's contract); global entries carry a user-editable
- * title that is never injected. Export/import at the bottom moves every memory layer as JSON.
+ * The owner asked for exactly this shape: the five categories are a fixed set (four profile fields
+ * and "更多记忆" for everything else), each one a card with its content underneath, and a preview at
+ * the bottom that reads like the system-prompt editor's. Editing stays in place — tap a piece's
+ * content, rewrite it, save.
  */
 @Composable
 fun SettingsMemoryContentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
@@ -73,7 +61,10 @@ fun SettingsMemoryContentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val profile by viewModel.userProfile.collectAsState(initial = emptyList())
     val memories by viewModel.memories.collectAsState(initial = emptyList())
     val profileByKey = profile.associateBy { it.key }
-    val globalRows = memories.filter { MemoryScope.isGlobal(it.scope) }
+    val globalRows = remember(memories) { memories.filter { MemoryScope.isGlobal(it.scope) } }
+    val previewText = remember(profile, globalRows) {
+        MemoryPromptSection.buildPreview(profile, globalRows).orEmpty()
+    }
 
     var editing by remember { mutableStateOf<ContentEdit?>(null) }
     var pendingClearGlobal by remember { mutableStateOf(false) }
@@ -117,133 +108,34 @@ fun SettingsMemoryContentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         onBack = onBack,
     ) {
         SettingsGroupColumn {
-            val items = mutableListOf<@Composable () -> Unit>()
-            UserProfileKeys.ORDERED.forEach { key ->
-                val item: @Composable () -> Unit = {
-                    val content = profileByKey[key]?.content.orEmpty()
-                    val target = ContentEdit.Profile(key)
-                    if (editing == target) {
-                        ProfileEditRow(
-                            fieldKey = key,
-                            initial = content,
-                            onSave = { text ->
-                                scope.launch { viewModel.updateProfileField(key, text) }
-                                editing = null
-                            },
-                            onCancel = { editing = null },
-                        )
-                    } else {
-                        SettingsItem(
-                            modifier = Modifier.clickable { editing = target },
-                            headlineContent = { Text(stringResource(profileFieldLabel(key))) },
-                            supportingContent = {
-                                Text(
-                                    text = content.ifEmpty {
-                                        stringResource(R.string.memory_profile_empty)
-                                    },
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = if (content.isEmpty()) {
-                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            },
-                            trailingContent = {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = stringResource(R.string.memory_edit),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
-                        )
-                    }
+            Column {
+                UserProfileKeys.ORDERED.forEach { key ->
+                    MemoryPuzzleBlock(
+                        title = stringResource(profileFieldLabel(key)),
+                        content = profileByKey[key]?.content.orEmpty(),
+                        editing = editing == ContentEdit.Profile(key),
+                        onEdit = { editing = ContentEdit.Profile(key) },
+                        onSave = { text ->
+                            scope.launch { viewModel.updateProfileField(key, text) }
+                            editing = null
+                        },
+                        onCancel = { editing = null },
+                    )
+                    MemoryPuzzleDivider()
                 }
-                items += item
+                MemoryMoreBlock(
+                    rows = globalRows,
+                    editingId = (editing as? ContentEdit.Global)?.memoryId,
+                    onEdit = { editing = ContentEdit.Global(it) },
+                    onSave = { id, title, text ->
+                        scope.launch { viewModel.updateGlobalMemoryTitleAndContent(id, title, text) }
+                        editing = null
+                    },
+                    onCancel = { editing = null },
+                    onDelete = { id -> scope.launch { viewModel.deleteGlobalMemory(id) } },
+                    onRestore = { id -> scope.launch { viewModel.setGlobalMemoryEnabled(id, true) } },
+                )
             }
-            globalRows.forEach { memory ->
-                val item: @Composable () -> Unit = {
-                    val target = ContentEdit.Global(memory.id)
-                    if (editing == target) {
-                        GlobalEditRow(
-                            memory = memory,
-                            onSave = { title, text ->
-                                scope.launch {
-                                    viewModel.updateGlobalMemoryTitleAndContent(memory.id, title, text)
-                                }
-                                editing = null
-                            },
-                            onCancel = { editing = null },
-                        )
-                    } else {
-                        val fallback = memory.content.lineSequence().firstOrNull()
-                            ?.trim()?.take(24).orEmpty()
-                        val name = memory.title.ifBlank { fallback }
-                            .ifEmpty { stringResource(R.string.memory_untitled) }
-                        val contentColor = if (memory.enabled) {
-                            MaterialTheme.colorScheme.onSurface
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                        }
-                        SettingsItem(
-                            modifier = Modifier.clickable { editing = target },
-                            headlineContent = {
-                                Text(
-                                    text = name,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = contentColor,
-                                    textDecoration = if (memory.enabled) {
-                                        null
-                                    } else {
-                                        TextDecoration.LineThrough
-                                    },
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    text = memory.content,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = contentColor.copy(alpha = 0.7f),
-                                )
-                            },
-                            trailingContent = {
-                                Row {
-                                    if (!memory.enabled) {
-                                        IconButton(onClick = {
-                                            scope.launch {
-                                                viewModel.setGlobalMemoryEnabled(memory.id, true)
-                                            }
-                                        }) {
-                                            Icon(
-                                                Icons.Default.Refresh,
-                                                contentDescription = stringResource(R.string.memory_restore),
-                                                tint = MaterialTheme.colorScheme.primary,
-                                            )
-                                        }
-                                    }
-                                    IconButton(onClick = {
-                                        scope.launch { viewModel.deleteGlobalMemory(memory.id) }
-                                    }) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = stringResource(R.string.memory_delete),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-                items += item
-            }
-            SettingsGroup(
-                title = stringResource(R.string.memory_content_title),
-                items = items,
-            )
 
             val dataItems = mutableListOf<@Composable () -> Unit>()
             dataItems += {
@@ -296,6 +188,11 @@ fun SettingsMemoryContentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             SettingsGroup(
                 title = stringResource(R.string.memory_data_group),
                 items = dataItems,
+            )
+
+            MemoryPreviewCard(
+                title = stringResource(R.string.memory_preview_title),
+                text = previewText,
             )
         }
     }
@@ -433,89 +330,6 @@ fun SettingsMemoryContentPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 }
             },
         )
-    }
-}
-
-/** Profile edit in place: the name is the fixed whitelist label, blank content clears the field. */
-@Composable
-private fun ProfileEditRow(
-    fieldKey: String,
-    initial: String,
-    onSave: (String) -> Unit,
-    onCancel: () -> Unit,
-) {
-    var text by remember(fieldKey) { mutableStateOf(initial) }
-    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        Text(
-            text = stringResource(profileFieldLabel(fieldKey)),
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.memory_content_label)) },
-            minLines = 2,
-            maxLines = 6,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-            TextButton(
-                onClick = { onSave(text) },
-                enabled = text.trim() != initial,
-            ) {
-                Text(stringResource(R.string.save))
-            }
-        }
-    }
-}
-
-/** Global edit in place: both the name and the content are the user's to rewrite. */
-@Composable
-private fun GlobalEditRow(
-    memory: MemoryEntity,
-    onSave: (String, String) -> Unit,
-    onCancel: () -> Unit,
-) {
-    var title by remember(memory.id) { mutableStateOf(memory.title) }
-    var text by remember(memory.id) { mutableStateOf(memory.content) }
-    Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-        OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.memory_name_label)) },
-            singleLine = true,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
-            value = text,
-            onValueChange = { text = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.memory_content_label)) },
-            minLines = 2,
-            maxLines = 6,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-            TextButton(
-                onClick = { onSave(title, text) },
-                enabled = text.isNotBlank() &&
-                    (text.trim() != memory.content || title.trim() != memory.title),
-            ) {
-                Text(stringResource(R.string.save))
-            }
-        }
     }
 }
 

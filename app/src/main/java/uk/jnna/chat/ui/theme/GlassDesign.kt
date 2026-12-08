@@ -49,17 +49,20 @@ data class AppearanceEffects(
     /** Slowly drifting colour glows behind Settings and Chat. Off by default. */
     val dynamicBackdrop: Boolean = false,
     /**
-     * 亚克力 or 液体玻璃 — two complete materials, chosen by the user.
+     * Which material the panes are painted with — one of six, chosen by the user.
      *
      * They are never layered. Liquid used to be painted on top of an acrylic base, which produced a
      * surface that was neither: too dense to be glass, too thin to be acrylic. Each style now owns
-     * its own painter, so tuning one cannot degrade the other.
+     * one recipe ([GlassMaterialSpec]) and runs on exactly one painter, so tuning one cannot
+     * degrade the other.
      */
     val glassStyle: GlassStyle = GlassStyle.LIQUID,
     /** Hairline under each user message; the owner may prefer the turns separated by space only. */
     val userMessageDivider: Boolean = true,
 ) {
-    val showMessageBubbles: Boolean get() = messageBubbleStyle == MessageBubbleStyle.BUBBLE
+    val showMessageBubbles: Boolean get() = messageBubbleStyle != MessageBubbleStyle.PLAIN
+    /** The assistant turn's own container: off with the bubbles, or when only the user keeps one. */
+    val showAssistantBubble: Boolean get() = messageBubbleStyle == MessageBubbleStyle.BUBBLE
 }
 
 internal val LocalAppearanceEffects = compositionLocalOf { AppearanceEffects() }
@@ -68,16 +71,17 @@ internal val LocalAppearanceEffects = compositionLocalOf { AppearanceEffects() }
  * Paints a frosted pane behind the receiver's content.
  *
  * Real backdrop blurring is not available to an ordinary composable (a `RenderEffect` blurs the
- * node it is attached to, not what is behind it), so the acrylic look is built the way most
- * launchers do it: a translucent vertical tint, a diagonal light sweep that reads as a glass
- * bevel, and a hairline edge whose top highlight is brighter than its bottom. Because the fill is
- * genuinely translucent, a chat wallpaper shows through the composer and the drawer instead of
- * being hidden by an opaque plate.
+ * node it is attached to, not what is behind it), so the look is built the way most launchers do it:
+ * a translucent vertical tint over a blurred slice of the wallpaper (refracting materials) or over a
+ * dense plate (film materials), plus whatever light the material's recipe asks for.
  *
  * When [AppearanceEffects.glassEnabled] is false this degrades to the previous opaque surface, so
- * every call site keeps working no matter which mode the user picked. When
- * Every pane is [liquidGlassSurface]; there is no second material to fall back to.
- * [liquid] remains as an escape hatch for surfaces that must keep the cheaper acrylic path.
+ * every call site keeps working no matter which mode the user picked.
+ *
+ * The dispatcher owns no numbers and drops no parameters: it packs everything into a [GlassIntent]
+ * and hands it, with the material's [GlassMaterialSpec], to the one painter that material's family
+ * selects. A parameter used to reach only the liquid branch (accent strength, magnification, fill,
+ * press, blur relief), which is why adding one kept "only working for liquid" — see #44.
  */
 @Composable
 internal fun Modifier.glassSurface(
@@ -90,7 +94,7 @@ internal fun Modifier.glassSurface(
     interactive: Boolean = false,
     /**
      * True for panes that float over live screen content (chat chrome, drawers, dialogs, sheets,
-     * menus). This is what selects the dense frost ground when no wallpaper slice is available —
+     * menus). This is what selects the refracting ground when a wallpaper slice is available —
      * see [GlassGround]. Panes over a smooth field (settings cards, bubbles) leave it false.
      */
     backdrop: Boolean = false,
@@ -101,49 +105,39 @@ internal fun Modifier.glassSurface(
     fill: Boolean = true,
     /** Set when the pane's own window blurs the screen behind it (dialogs, sheets, menus). */
     behindBlurred: Boolean = false,
-    /** How strongly [tint] is mixed in. Defaults to a whisper; tinted buttons pass more. */
-    accentStrength: Float = 0.06f,
+    /** How strongly [tint] is mixed in. Null uses the material's own strength. */
+    accentStrength: Float? = null,
     /** Refract the wallpaper even without [backdrop]; see [liquidGlassSurface]. */
     refract: Boolean = false,
-    /** Slice magnification. */
-    magnify: Float = 1.025f,
+    /** Slice magnification. Null uses the material's own lens. */
+    magnify: Float? = null,
     /** No rim strokes, no bottom shadow — for full-width bars; see [liquidGlassSurface]. */
     edgeless: Boolean = false,
 ): Modifier {
     val effects = LocalAppearanceEffects.current
-    val scheme = MaterialTheme.colorScheme
     if (!effects.glassEnabled) return this.solidSurface(shape, fallbackColor)
-    if (effects.glassStyle == GlassStyle.ACRYLIC) {
-        // edgeless must reach *this* branch too: acrylic has its own renderer and its own hairline,
-        // so a drawer that asks for an edge-less pane used to keep a visible 1 dp border here.
-        return this.acrylicSurface(
-            shape = shape,
-            weight = weight,
-            tint = tint,
-            fallbackColor = fallbackColor,
-            edgeless = edgeless,
-        )
-    }
-    // One material for the whole app. There is deliberately no second "acrylic" renderer: when
-    // there were two, every surface that opted out drifted into looking like a flat plastic plate,
-    // and which one you got depended on two independent switches. Glass off is a solid colour;
-    // glass on is always this.
-    // `.then`, not a bare call: the pane must not drop the caller's size and margin modifiers.
-    return this.then(
-        liquidGlassSurface(
-            shape = shape,
-            weight = weight,
-            tint = tint,
-            interactive = interactive,
-            backdrop = backdrop,
-            fill = fill,
-            behindBlurred = behindBlurred,
-            accentStrength = accentStrength,
-            refract = refract,
-            magnify = magnify,
-            edgeless = edgeless,
-        ),
+    val spec = glassMaterialSpec(effects.glassStyle)
+    val intent = GlassIntent(
+        shape = shape,
+        weight = weight,
+        fallbackColor = fallbackColor,
+        tint = tint,
+        interactive = interactive,
+        backdrop = backdrop,
+        fill = fill,
+        behindBlurred = behindBlurred,
+        accentStrength = accentStrength,
+        refract = refract,
+        magnify = magnify,
+        edgeless = edgeless,
     )
+    return when (spec.family) {
+        // edgeless must reach *this* branch too: the film painter owns its own hairline, so a
+        // drawer that asks for an edge-less pane used to keep a visible 1 dp border here.
+        GlassFamily.FILM -> this.acrylicSurface(intent, spec)
+        // `.then`, not a bare call: the pane must not drop the caller's size and margin modifiers.
+        GlassFamily.REFRACTIVE -> this.then(liquidGlassSurface(intent, spec))
+    }
 }
 
 /** Palette role each ambient glow is painted with, so the field follows the active scheme. */
@@ -319,8 +313,8 @@ internal val AGORA_DIALOG_SHAPE = RoundedCornerShape(28.dp)
 /**
  * Dialog container material.
  *
- * A dialog window cannot sample the app's wallpaper, so the pane runs on the [GlassGround.FROST]
- * ground: dense enough that chat text cannot read through it, then relieved by 14 points when
+ * A dialog window cannot sample the app's wallpaper, so the pane has no slice to refract and lands
+ * on the ambient ground: dense enough that chat text cannot read through it, then relieved when
  * [rememberCrossWindowBlur] actually blurred the screen behind the window. That relief is the whole
  * point — a dense pane over a blurred backdrop is the iOS sheet look, while the same pane over a
  * sharp backdrop is a ghost of the conversation underneath.
@@ -359,8 +353,8 @@ internal fun Modifier.agoraDialogGlass(
 internal val AGORA_SHEET_SHAPE = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 /**
- * Container for modal bottom sheets. Same frost ground as a dialog: a sheet opens over a live
- * screen, and its window can blur that screen on API 31+.
+ * Container for modal bottom sheets. Same ground as a dialog: a sheet opens over a live screen, and
+ * its window can blur that screen on API 31+.
  */
 @Composable
 internal fun Modifier.agoraSheetGlass(

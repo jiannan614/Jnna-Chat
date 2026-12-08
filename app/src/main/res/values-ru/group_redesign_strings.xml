@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">Модель изображений ещё не включена — включите её в Настройки → Модели</string>
+    <string name="group_info">Информация о группе</string>
+    <string name="group_group_generation">Генерация группы</string>
+    <string name="group_image_model">Модель изображений</string>
+    <string name="group_image_model_desc">Участники могут запрашивать изображения только если здесь выбрана модель. Оставьте пустым, чтобы полностью скрыть генерацию изображений в этой группе.</string>
+    <string name="group_image_model_clear">Без генерации изображений</string>
+    <string name="group_max_images_per_turn">Изображений за ход</string>
+    <string name="group_max_images_per_turn_desc">Сколько участников могут запросить изображение за один ход. Остальные отвечают как обычно — молча пропускается только их запрос изображения.</string>
+    <string name="group_max_images_per_turn_value">%1$d за ход</string>
+    <string name="group_member_allow_images">Разрешить изображения</string>
+    <string name="group_member_allow_images_desc">Этот участник может запросить изображение в своём ответе. Каждое изображение стоит одного запроса по вашему ключу.</string>
+    <string name="group_member_delete_confirm">Этот участник и его персона будут удалены из группы. Отменить это нельзя.</string>
+    <string name="group_member_max_output_value">Максимум вывода: %1$d токенов</string>
+</resources>

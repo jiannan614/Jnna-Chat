@@ -91,6 +91,25 @@ sealed class StreamEvent {
     /** Emitted before one provider retry. [attempt] is the 1-based retry number, while
      *  [maxAttempts] is the retry budget and excludes the initial request. */
     data class Retrying(val attempt: Int, val maxAttempts: Int) : StreamEvent()
+
+    /** One generated image, fully decoded and already persisted to app-private storage. */
+    data class ImageGenerated(
+        val streamKey: String,
+        val path: String,
+        val mimeType: String,
+        val sizeBytes: Long,
+        val width: Int?,
+        val height: Int?,
+        val sha256: String,
+        val revisedPrompt: String? = null,
+        val index: Int = 0,
+    ) : StreamEvent()
+
+    /** Long-running image job heartbeat; UI shows elapsed progress, never a fake percentage. */
+    data class ImageProgress(
+        val streamKey: String,
+        val elapsedMs: Long,
+    ) : StreamEvent()
 }
 
 data class ProviderRequestInput(
@@ -268,6 +287,14 @@ data class OpenAiChatRequest(
     @SerialName("service_tier") val serviceTier: String? = null,
     val temperature: Float? = null,
     @SerialName("max_tokens") val maxTokens: Int? = null,
+    /**
+     * `max_completion_tokens` — the length limit that counts thinking tokens as well as the answer.
+     *
+     * DashScope marks `max_tokens` deprecated in favour of this field, Ark documents it as the
+     * output-length control and **rejects a request carrying both**, and MiniMax recommends it for
+     * new integrations. Only one of the two is ever emitted; see `VendorDialect.token`.
+     */
+    @SerialName("max_completion_tokens") val maxCompletionTokens: Int? = null,
     @SerialName("top_p") val topP: Float? = null,
     @SerialName("frequency_penalty") val frequencyPenalty: Float? = null,
     @SerialName("presence_penalty") val presencePenalty: Float? = null,

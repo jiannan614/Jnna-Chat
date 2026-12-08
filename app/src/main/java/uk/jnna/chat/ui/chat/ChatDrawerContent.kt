@@ -87,6 +87,7 @@ import uk.jnna.chat.ui.theme.GlassStyle
 import uk.jnna.chat.ui.theme.GlassWeight
 import uk.jnna.chat.ui.theme.LocalAppearanceEffects
 import uk.jnna.chat.ui.theme.glassSurface
+import uk.jnna.chat.ui.theme.glassMaterialSpec
 import uk.jnna.chat.util.verticalEdgeFade
 import uk.jnna.chat.viewmodel.ChatViewModel
 
@@ -143,13 +144,16 @@ internal val DrawerPaneBleed = 20.dp
  * Width of the drawer's right-edge fade, per material.
  *
  * Liquid glass is mostly a thin film over a wallpaper slice (0.30/0.20), so a 32 dp ramp is enough
- * to dissolve it. Acrylic is a real plate at 0.94/0.90 — the same ramp reads as a hard stop, which
+ * to dissolve it. A film is a real plate at 0.94/0.90 — the same ramp reads as a hard stop, which
  * is exactly the "亚克力仍然看到边" report — so it gets a wider 44 dp band. Both are capped as a
  * fraction of the screen so a 360 dp phone does not lose a fifth of its width to the fade.
+ *
+ * The numbers belong to the material, not to the drawer: they come from the material's spec, so a
+ * new material cannot be added without deciding how wide its fade is.
  */
-internal fun drawerFeather(style: GlassStyle, screenWidth: Dp): Dp = when (style) {
-    GlassStyle.LIQUID -> minOf(32.dp, screenWidth * 0.08f)
-    GlassStyle.ACRYLIC -> minOf(44.dp, screenWidth * 0.11f)
+internal fun drawerFeather(style: GlassStyle, screenWidth: Dp): Dp {
+    val spec = glassMaterialSpec(style)
+    return minOf(spec.drawerFeatherCap, screenWidth * spec.drawerFeatherFraction)
 }
 
 /**
@@ -360,9 +364,13 @@ internal fun ChatDrawerContent(
                                     }
                                 },
                                 // §10: a group conversation is created eagerly so its settings
-                                // page (members, listen mode) can be opened right away.
+                                // page (members, listen mode) can be opened right away — and it is
+                                // opened right away, because a group with no members answers nothing
+                                // and landing in an empty chat window looks like the tap did nothing.
                                 onNewGroup = {
-                                    viewModel.createNewGroupChat()
+                                    viewModel.createNewGroupChat { id ->
+                                        viewModel.openGroupSettings(id)
+                                    }
                                     scope.launch { onRequestClose() }
                                 },
                             )

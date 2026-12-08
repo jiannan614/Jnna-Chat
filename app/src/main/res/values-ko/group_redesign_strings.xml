@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">아직 사용 가능한 이미지 모델이 없습니다. 「설정 → 모델」에서 켜세요</string>
+    <string name="group_info">그룹 정보</string>
+    <string name="group_group_generation">그룹 생성</string>
+    <string name="group_image_model">이미지 모델</string>
+    <string name="group_image_model_desc">여기에 모델을 설정해야만 멤버가 이미지를 요청할 수 있습니다. 비워 두면 이 그룹에서는 이미지 생성이 완전히 숨겨집니다.</string>
+    <string name="group_image_model_clear">이미지 생성 사용 안 함</string>
+    <string name="group_max_images_per_turn">턴당 이미지 수</string>
+    <string name="group_max_images_per_turn_desc">한 턴에서 이미지를 요청할 수 있는 멤버 수입니다. 나머지 멤버는 그대로 답하며, 이미지 요청만 조용히 건너뜁니다.</string>
+    <string name="group_max_images_per_turn_value">턴당 %1$d장</string>
+    <string name="group_member_allow_images">이미지 허용</string>
+    <string name="group_member_allow_images_desc">이 멤버는 답장에서 이미지를 요청할 수 있습니다. 이미지 한 장마다 내 키로 요청이 한 번 사용됩니다.</string>
+    <string name="group_member_delete_confirm">이 멤버와 페르소나가 그룹에서 제거됩니다. 되돌릴 수 없습니다.</string>
+    <string name="group_member_max_output_value">최대 출력: %1$d 토큰</string>
+</resources>

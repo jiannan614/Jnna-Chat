@@ -13,9 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
@@ -32,20 +30,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
-import coil.compose.rememberAsyncImagePainter
-import coil.request.ImageRequest
+import androidx.compose.ui.unit.dp
 import uk.jnna.chat.R
 import uk.jnna.chat.model.MessageSegment
 import uk.jnna.chat.model.ToolImageAttachment
 import uk.jnna.chat.ui.chat.MEDIA_STATE_CROSSFADE_MILLIS
 import uk.jnna.chat.ui.chat.MediaLoadPresentation
-import uk.jnna.chat.ui.chat.toMediaLoadPresentation
 import uk.jnna.chat.ui.motion.LocalAgoraMotionPolicy
 
+/**
+ * The 300dp thumbnail that follows a legacy `generate_image` tool card.
+ *
+ * The picture itself is decoded straight from the file ([rememberGeneratedImageLoad]); the pane
+ * states are the same three the card uses, so a failed decode can be retried in place.
+ */
 @Composable
 internal fun GeneratedImageThumbnail(
     segment: MessageSegment,
@@ -78,22 +78,18 @@ internal fun GeneratedImageThumbnail(
     val thumbnailSizePx = with(LocalDensity.current) {
         thumbnailSize.roundToPx().coerceAtLeast(1)
     }
-    val context = LocalContext.current
-    val imageRequest = remember(image?.path, thumbnailSizePx, context) {
-        image?.path?.let { path ->
-            ImageRequest.Builder(context)
-                .data(path)
-                .size(thumbnailSizePx, thumbnailSizePx)
-                .build()
-        }
+    var reloadToken by remember(image?.path) { mutableStateOf(0) }
+    val load = image?.path?.let { path ->
+        rememberGeneratedImageLoad(path, reloadToken, thumbnailSizePx)
     }
-    val imagePainter = rememberAsyncImagePainter(model = imageRequest)
     val targetState = when {
         presentation.isActive -> MediaLoadPresentation.LOADING
         presentation.state != ToolPresentationState.COMPLETED ->
             MediaLoadPresentation.FAILED
-        image == null -> MediaLoadPresentation.FAILED
-        else -> imagePainter.state.toMediaLoadPresentation()
+        image == null || load == null -> MediaLoadPresentation.FAILED
+        load is GeneratedImageLoad.Loaded -> MediaLoadPresentation.LOADED
+        load is GeneratedImageLoad.Failed -> MediaLoadPresentation.FAILED
+        else -> MediaLoadPresentation.LOADING
     }
     var presentedState by remember(appearanceKey) {
         mutableStateOf(MediaLoadPresentation.LOADING)
@@ -117,9 +113,10 @@ internal fun GeneratedImageThumbnail(
                 ),
             contentAlignment = Alignment.Center,
         ) {
-            if (imageRequest != null) {
+            val loaded = load as? GeneratedImageLoad.Loaded
+            if (loaded != null) {
                 Image(
-                    painter = imagePainter,
+                    bitmap = loaded.image,
                     contentDescription = stringResource(R.string.tool_view_image),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -159,7 +156,8 @@ internal fun GeneratedImageThumbnail(
                             .fillMaxSize()
                             .background(
                                 MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            ),
+                            )
+                            .clickable { reloadToken++ },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -178,7 +176,7 @@ internal fun GeneratedImageThumbnail(
 }
 
 @Composable
-private fun GeneratedImagePendingDots(
+internal fun GeneratedImagePendingDots(
     animationKey: String,
     modifier: Modifier = Modifier,
 ) {
@@ -211,7 +209,9 @@ private fun GeneratedImagePendingDots(
             anchorStart = anchorTarget
         }
     }
-    val dotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.2f)
+    // The grain follows the theme: `primary` at rest, so a light or dark palette (and any accent
+    // the user picked) tints it instead of a fixed grey that reads as dirt on AMOLED.
+    val dotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.34f)
     val dotFieldInsetPx = with(density) { 16.dp.toPx() }
     val anchorInsetPx = with(density) { 32.dp.toPx() }
     val spacingPx = with(density) { 16.dp.toPx() }

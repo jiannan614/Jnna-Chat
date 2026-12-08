@@ -100,6 +100,26 @@ internal class ConversationRenderStore {
         }
     }
 
+    /**
+     * Drops the in-memory payload of one row so the next render reads it from Room.
+     *
+     * §16: an image job patches a row that has already settled, and a settled row keeps its
+     * committed payload (the retired-overlay fence even keeps it over Room's next projection).
+     * Without this the patched card stayed invisible until the next send rebuilt the list.
+     */
+    fun invalidateMessagePayload(messageId: String) {
+        synchronized(streamingHandoffLock) {
+            if (retiredStreamingMessageId == messageId) retiredStreamingMessageId = null
+            _snapshot.update { snapshot ->
+                snapshot.copy(
+                    allMessages = snapshot.allMessages.map { message ->
+                        if (message.id == messageId) message.asPayloadStub() else message
+                    },
+                )
+            }
+        }
+    }
+
     private fun setAllMessagesLocked(messages: List<ChatMessage>) {
         val retiredId = retiredStreamingMessageId
         if (retiredId == null) {

@@ -147,6 +147,7 @@ class AppContainer(
             scope = appScope,
             memoryDao = database.memoryDao(),
             userProfileDao = database.userProfileDao(),
+            chatDao = chatDao,
         )
     }
 

@@ -401,6 +401,10 @@
     <string name="color_scheme_lavender">Oải hương</string>
     <string name="color_scheme_slate">Xám đá</string>
     <string name="color_scheme_ocean">Đại dương</string>
+    <string name="color_scheme_amber">Hổ phách</string>
+    <string name="color_scheme_mint">Bạc hà</string>
+    <string name="color_scheme_copper">Đồng</string>
+    <string name="color_scheme_plum">Mận</string>
     <string name="scheme_style">Phong cách phối màu</string>
     <string name="scheme_style_tonal_spot">Điểm nhấn tông màu</string>
     <string name="scheme_style_expressive">Biểu cảm</string>

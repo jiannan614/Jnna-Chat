@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">لم يتم تفعيل أي نموذج صور بعد — فعّل واحدًا من الإعدادات ← النماذج</string>
+    <string name="group_info">معلومات المجموعة</string>
+    <string name="group_group_generation">التوليد على مستوى المجموعة</string>
+    <string name="group_image_model">نموذج الصور</string>
+    <string name="group_image_model_desc">لا يمكن للأعضاء طلب صور إلا عند ضبط نموذج هنا. اتركه فارغًا لإخفاء توليد الصور في هذه المجموعة.</string>
+    <string name="group_image_model_clear">بدون توليد صور</string>
+    <string name="group_max_images_per_turn">الصور في كل جولة</string>
+    <string name="group_max_images_per_turn_desc">عدد الأعضاء الذين يمكنهم طلب صورة في جولة واحدة. الباقون يردّون كالمعتاد، ويُتخطى طلبهم للصورة بصمت.</string>
+    <string name="group_max_images_per_turn_value">%1$d في كل جولة</string>
+    <string name="group_member_allow_images">السماح بالصور</string>
+    <string name="group_member_allow_images_desc">يمكن لهذا العضو طلب صورة في رده. كل صورة تكلّف طلبًا على مفتاحك.</string>
+    <string name="group_member_delete_confirm">سيتم إزالة هذا العضو وشخصيته من المجموعة. لا يمكن التراجع عن ذلك.</string>
+    <string name="group_member_max_output_value">الحد الأقصى للإخراج: %1$d رمز</string>
+</resources>

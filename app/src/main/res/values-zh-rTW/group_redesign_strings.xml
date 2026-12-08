@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="group_image_model_empty">還沒有可用的生圖模型——去「設定 → 模型」裡勾選一個</string>
+    <string name="group_info">群組資訊</string>
+    <string name="group_group_generation">群組級生成</string>
+    <string name="group_image_model">生圖模型</string>
+    <string name="group_image_model_desc">只有在這裡設定模型，成員才能出圖。留空則本群組完全隱藏生圖功能。</string>
+    <string name="group_image_model_clear">不使用生圖</string>
+    <string name="group_max_images_per_turn">每輪出圖上限</string>
+    <string name="group_max_images_per_turn_desc">一輪裡最多有幾個成員可以出圖。其餘成員照常發言，只是出圖請求被靜默跳過。</string>
+    <string name="group_max_images_per_turn_value">每輪 %1$d 張</string>
+    <string name="group_member_allow_images">允許出圖</string>
+    <string name="group_member_allow_images_desc">該成員可以在回覆裡要求出圖。每張圖都會消耗一次你的金鑰請求。</string>
+    <string name="group_member_delete_confirm">該成員及其角色設定會從群組移除，且無法復原。</string>
+    <string name="group_member_max_output_value">最大輸出：%1$d tokens</string>
+</resources>
