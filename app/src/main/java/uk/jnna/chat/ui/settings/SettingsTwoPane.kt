@@ -377,6 +377,7 @@ internal fun SettingsDestination(
         "titlegen" -> SettingsTitleGenPage(viewModel, onBack)
         "transcription" -> SettingsTranscriptionPage(viewModel, onBack)
         "imagegen" -> SettingsImageGenerationPage(viewModel, onBack)
+        "network" -> SettingsNetworkProxyPage(viewModel, onBack)
         "memory" -> SettingsMemoryPage(viewModel, onBack)
         "datacontrol" -> SettingsDataControlPage(viewModel, onBack)
         "appearance" -> SettingsAppearancePage(viewModel, onBack)

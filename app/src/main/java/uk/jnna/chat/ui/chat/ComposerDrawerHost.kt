@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.ModelImageCapabilityResolver
+import uk.jnna.chat.data.ModelMediaKindResolver
 import uk.jnna.chat.data.ShellDeviceConfig
 import uk.jnna.chat.data.modelDisplayName
 import uk.jnna.chat.data.providerDisplayName
@@ -45,11 +46,24 @@ internal fun ComposerDrawerHost(
     val enabledModels by viewModel.settings.enabledModels.collectAsState()
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val imageModels = remember(enabledModels) {
-        enabledModels.filter { ModelImageCapabilityResolver.isImageModel(it) }
+        ModelImageCapabilityResolver.bridgeImageModels(enabledModels)
+    }
+    // Design decision: pure video models are not offered in the conversation picker at all, so this cell is
+    // the only way to reach them — the same shape as the image cell above.
+    val videoModels = remember(enabledModels) {
+        ModelMediaKindResolver.videoSelectable(enabledModels)
     }
     var imagePickerVisible by remember { mutableStateOf(false) }
+    var videoPickerVisible by remember { mutableStateOf(false) }
     val imageModelLabel = remember(selectedModel, imageModels, modelAliases, customProviders) {
         if (selectedModel in imageModels) {
+            modelDisplayName(selectedModel, modelAliases, customProviders, true)
+        } else {
+            ""
+        }
+    }
+    val videoModelLabel = remember(selectedModel, videoModels, modelAliases, customProviders) {
+        if (selectedModel in videoModels) {
             modelDisplayName(selectedModel, modelAliases, customProviders, true)
         } else {
             ""
@@ -112,6 +126,12 @@ internal fun ComposerDrawerHost(
             composer.showFunctionDrawer = false
             imagePickerVisible = true
         },
+        videoGenerationVisible = videoModels.isNotEmpty(),
+        videoGenerationModelLabel = videoModelLabel,
+        onVideoGenerationClick = {
+            composer.showFunctionDrawer = false
+            videoPickerVisible = true
+        },
     )
     if (imagePickerVisible) {
         ImageModelPickerDialog(
@@ -124,6 +144,19 @@ internal fun ComposerDrawerHost(
                 imagePickerVisible = false
             },
             onDismiss = { imagePickerVisible = false },
+        )
+    }
+    if (videoPickerVisible) {
+        VideoModelPickerDialog(
+            videoModels = videoModels,
+            selectedModel = selectedModel,
+            modelAliases = modelAliases,
+            customProviders = customProviders,
+            onSelect = { model ->
+                viewModel.setActiveModel(model)
+                videoPickerVisible = false
+            },
+            onDismiss = { videoPickerVisible = false },
         )
     }
 }

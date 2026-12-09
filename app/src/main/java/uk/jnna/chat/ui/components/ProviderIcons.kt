@@ -8,11 +8,18 @@ import uk.jnna.chat.R
  * Every provider this build can offer has a mark of its own; an endpoint the user added by hand
  * falls back to [R.drawable.provider_custom] (a terminal prompt) rather than a generic cloud, so
  * no row is left with a placeholder that says nothing about the provider.
+ *
+ * **Preset display names are matched literally.** The overseas presets are named
+ * `OpenAI GPT` / `Grok (xAI)` / `Gemini (Google)` / `Claude (Anthropic)` / `小米 MiMo`, and they are
+ * what the settings list passes in — matching only the bare vendor word (`"openai"`) sent all five
+ * to the fallback icon, which is why every overseas row used to show a terminal prompt.
  */
 fun providerIcon(name: String): Int = when (name.trim().lowercase()) {
-    "google" -> R.drawable.provider_google
-    "openai" -> R.drawable.provider_openai
-    "anthropic", "claude" -> R.drawable.provider_anthropic
+    "google", "gemini", "gemini (google)" -> R.drawable.provider_google
+    "openai", "openai gpt" -> R.drawable.provider_openai
+    "anthropic", "claude", "claude (anthropic)" -> R.drawable.provider_anthropic
+    "xai", "grok", "grok (xai)" -> R.drawable.provider_xai
+    "mimo", "小米 mimo", "xiaomi mimo", "xiaomimimo" -> R.drawable.provider_mimo
     "deepseek" -> R.drawable.provider_deepseek
     "qwen", "通义千问", "通义" -> R.drawable.provider_qwen
     "kimi", "moonshot", "月之暗面" -> R.drawable.provider_kimi

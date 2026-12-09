@@ -530,9 +530,23 @@ object HttpClient {
         bodyText: String,
         headers: Map<String, String> = emptyMap(),
         callTimeoutMillis: Long? = null,
+    ): TextResponse = postTextResponse(url, bodyText, headers, callTimeoutMillis, JSON.toString())
+
+    /**
+     * Same call with an explicit content type.
+     *
+     * Needed by the one vendor whose video submit is `multipart/form-data` rather than JSON; every
+     * other caller keeps the JSON default, so the existing wire form is untouched.
+     */
+    fun postTextResponse(
+        url: String,
+        bodyText: String,
+        headers: Map<String, String>,
+        callTimeoutMillis: Long?,
+        contentType: String,
     ): TextResponse {
         guardCleartextCredentials(url, headers)
-        val body = bodyText.toRequestBody(JSON)
+        val body = bodyText.toRequestBody(contentType.toMediaType())
         val requestBuilder = Request.Builder().url(url).post(body)
         headers.forEach { (key, value) -> requestBuilder.addHeader(key, value) }
         return newCall(requestBuilder.build(), callTimeoutMillis).execute().use { response ->

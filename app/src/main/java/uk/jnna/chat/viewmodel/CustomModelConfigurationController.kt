@@ -30,7 +30,15 @@ internal class CustomModelConfigurationController(
         thinkingDialect: uk.jnna.chat.data.ThinkingDialect =
             uk.jnna.chat.data.ThinkingDialect.AUTO,
         vendorFlavor: uk.jnna.chat.data.VendorFlavor = uk.jnna.chat.data.VendorFlavor.AUTO,
-    ) = providers.addCustom(name, baseUrl, protocol, thinkingDialect, vendorFlavor)
+        responsesApiEnabled: Boolean = false,
+    ) = providers.addCustom(
+        name,
+        baseUrl,
+        protocol,
+        thinkingDialect,
+        vendorFlavor,
+        responsesApiEnabled,
+    )
 
     /**
      * Seeds a preset provider's model list with the vendor's current text models so the picker is

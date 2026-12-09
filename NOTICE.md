@@ -26,7 +26,7 @@
 |---|---|
 | 名称 | **Jnna** |
 | 应用 ID / 命名空间 | `uk.jnna.chat`（上游为 `com.newoether.agora`） |
-| 版本 | 1.3.0（versionCode 34） |
+| 版本 | 1.5（versionCode 39） |
 | 修改起始 | 2026-11 |
 | 修改方 | Jnna 分支维护者 |
 
@@ -47,7 +47,7 @@
 | 上游智能体记忆与检索 | `MemoryManager`、`SkillManager`、嵌入索引、语义搜索、嵌入缓存 Worker（1.2.0-BETA 新增的按对话隔离长期记忆为自研实现，见 3.2，与本行移除的上游系统无关） |
 | 远程与加密传输 | `remote/`、`ui/remote/`、Conch 加密传输、SSH/Shell 工具 |
 | WebUI | `webui/` 及其 `assets/webui/` 前端资源、内嵌 HTTP 服务 |
-| 网络代理 | `ProxyConfig` / `ProxyType` 装配、代理设置页、`Authenticator` 接线 |
+| 网络代理 | `ProxyConfig` / `ProxyType` 装配、代理设置页、`Authenticator` 接线（1.4/1.5 以自研实现重新引入，见 3.2） |
 | 沙箱 | PRoot 运行时、`agora_proot` 原生目标、`proot` 子模块、`build-proot.sh` |
 | 上游服务端依赖 | 评分表单与 `newoether.space/api/rating`、崩溃上报与 `newoether.space/crash`、启动时检查更新 |
 | 上游仓库附属物 | `docs/` MkDocs 用户手册、`mkdocs.yml`、MkDocs 部署工作流、`server/`（评分与崩溃后端）、`fastlane/` 元数据与截图、旧版界面截图资产、依赖旧包名的截图脚本 |
@@ -101,6 +101,33 @@
 - **记忆拼图页与 type 协议（1.3.0）**：记忆内容页改为五块固定卡片，整行可点编辑，新增记忆数据
   组与注入预览卡；记忆操作改由 `type` 字段决定进画像还是全局记忆（旧 `key`/`scope` 格式完全
   兼容）；消息记忆卡片显示类型，不加数据库列。
+- **海外供应商预设与原生协议（1.3.1–1.3.2，自研）**（`api/anthropic/`、`api/google/`、
+  `data/OverseasProviders.kt`）：GPT / Grok / Gemini / Claude / MiMo 五条预设开放，与国产预设
+  同列一份「内置供应商」列表。**Claude 走 Anthropic 原生 Messages 协议**（`x-api-key` +
+  `anthropic-version`、提示缓存 `cache_control` 5m/1h、官方 `web_search` 托管工具），
+  **Gemini 走 Google 原生 generateContent 协议**（`x-goog-api-key`、思考按家族
+  `thinkingBudget`/`thinkingLevel` 二选一、`googleSearch` 接地联网并透出搜索词与引用）；
+  GPT / Grok / MiMo 统一走 Responses API 联网（MiMo 联网字段形状未见官方文档，失败关闭）。
+  新建自定义供应商可选协议：OpenAI 兼容 / Google 原生 / Anthropic 原生。
+- **生图范式与生视频（1.3.3，自研）**（`api/video/`、`data/ModelMediaKind.kt`）：生图分
+  独立端点（OpenAI / xAI）与聊天内嵌（Gemini Nano Banana 家族，provider 自行落盘）两种范式；
+  xAI 生图改发 `aspect_ratio` + `resolution`，拦截明确报 `image_blocked`。生视频为统一异步
+  轮询作业模型，三方言（OpenAI `/videos` multipart、xAI `/videos/generations`、Veo
+  `predictLongRunning`），完成后自动下载落盘（512MB 上限）；媒体模型按 CHAT/IMAGE/VIDEO
+  三分类，会话选择器与手动压缩只列聊天模型。
+- **网络代理与隧道节点（1.4，自研）**（`di/ProxySettingsSynchronizer.kt`、
+  `data/TunnelUriParser.kt`、`TunnelNodeStore.kt`、`ui/settings/SettingsNetworkProxyPage.kt`）：
+  本地代理设置首次真正接入 `HttpClient`（仅本应用自身请求；回环与私网段强制 bypass，
+  本机 Ollama 不会被绕进代理）；VLESS / Shadowsocks（SIP002 与 legacy）/ Trojan 分享链接
+  批量导入解析，缺字段记入 `unparsableFields` 并保留原文，不崩不静默丢弃。
+- **内嵌隧道引擎与自定义分流（1.5，自研）**（`tunnel/`、`data/TunnelConfigBuilder.kt`、
+  `TunnelRoutingRule.kt`、`TunnelRuleStore.kt`、`ui/settings/SettingsTunnelRulesPage.kt`）：
+  内嵌 sing-box libbox 引擎（见第 5 节），节点一键启用，应用自身请求经本机回环 SOCKS 端口
+  走隧道；**不使用 VpnService / TUN，不申请 VPN 权限，不接管其他应用流量**。自定义分流规则
+  可增删/排序/开关（域名后缀、关键词、IP 段、端口；动作代理/直连/拦截），内置 12 个国产厂商
+  端点直连规则可关不可删，私网与回环强制直连。引擎启动失败即回直连；冷启动只提示恢复上次
+  节点、不静默启动。视频侧同批加入：超时不判失败（30 分钟上限 + 打开会话只续查一次、绝不
+  重复提交）、时长 1–60 秒透传、每次生成先确认 + 独立每日额度闸门（默认 20 可调）。
 - **品牌与标识**：应用名、启动图标（含自适应图标，1.3.0 换新 Logo：标按画布 50% 居中落在
   66/108 安全区，背景纯黑）、主题名 `Theme.JnnaChat`、相册目录
   `Pictures/JnnaChat`、引导页动画（由内置 MP4 改为 Compose 绘制）、关于页（0.6.0 起为
@@ -134,13 +161,14 @@
   `user_profile` 增加 `altContent`/`altUpdatedAt`（44 → 45）；1.3.0 为群表增加
   `avatarUri`/`imageGenModel`/`maxImagesPerTurn`、成员表增加 `sortOrder`/`imageGeneration`
   （45 → 46），为 `conversations` 增加 `isArchived`（46 → 47），均纯增量。
-- 设置导航仅保留：服务（提供商、模型）、回复（系统指令、生成、上下文、标题生成）、多模态（图像转述）、
-  记忆与数据（记忆、数据控制）、外观与语言、开发者（隐藏）、关于。
+- 设置导航仅保留：服务（提供商、模型、网络与代理）、回复（系统指令、生成、上下文、标题生成）、
+  多模态（语音转写、生图/生视频）、记忆与数据（记忆、数据控制）、外观与语言、开发者（隐藏）、关于。
 - `AndroidManifest.xml` 不再声明 WebUI 服务、自动化/开机/Shell/询问用户等接收器、沙箱文档提供者及相关权限。
 - 应用不再发起任何遥测、评分、崩溃上传或更新检查请求。
 - 引导页不再播放上游内置的四段 MP4，改为代码绘制；提供商列表以 DeepSeek 与国产预设为主。
 - 0.5.0 起应用**不含任何本地推理**：Ollama 与本机 llama.cpp 推理整体移除，所有模型输出统一经
-  云端服务方处理与审核监管；APK 不再包含原生库，构建不再依赖 NDK/CMake。
+  云端服务方处理与审核监管；APK 不再包含原生库，构建不再依赖 NDK/CMake
+  （1.5 起含唯一例外：可选隧道引擎 `libbox.aar`，见 3.2 与第 5 节；仍无任何本机推理）。
 - 0.5.1 起移除**自建自定义提供商入口**：可用提供商收敛为 DeepSeek 内置与国产预设
   （预设底层仍创建自定义提供商记录）；聊天背景新增选图后的裁剪选择步骤。
 - 0.5.2 起聊天背景改为「选图后直接保存 + 比例提示」，不再提供裁剪步骤。
@@ -165,6 +193,18 @@
   只认接口地址域名；**兼容模式不再提供联网**（请求不发联网字段、界面不显示开关）。
   MiniMax 不再提供推理档位（官方未文档化 `reasoning_effort`）；千问/豆包/MiniMax 长度字段
   改用 `max_completion_tokens`；思考模式下按厂商剥离采样参数。
+- 1.3.1 起**海外预设开放**（GPT / Grok / Gemini / Claude / MiMo），供应商统一为一份内置列表；
+  自定义供应商可选协议（OpenAI 兼容 / Google 原生 / Anthropic 原生）；方言判断行保留手动选择，
+  存储值永不迁移，解析结果并列展示。
+- 1.3.3 起**生视频接入**（OpenAI / xAI / Veo 异步作业），媒体模型三分类（聊天/生图/生视频），
+  会话选择器与手动压缩只列聊天模型；生图新增聊天内嵌范式（Gemini）。
+- 1.4 起**本地代理设置真正生效**：仅作用于本应用自身请求，回环与私网段强制 bypass；
+  视频轮询上限 10 → 30 分钟，超时保留厂商作业号、重开会话只续查一次绝不重复提交；
+  视频时长 1–60 秒透传厂商；视频生成每次先确认，独立每日额度（默认 20 可调）。
+- 1.5 起 **APK 含唯一原生库** `libbox.aar`（可选隧道引擎，仅 arm64-v8a）：引擎只在用户启用
+  节点时启动，仅在本机回环 SOCKS 端口转发本应用自身请求；不使用 VpnService / TUN、不申请
+  VPN 权限、不接管其他应用流量；启动失败即回直连，冷启动不静默恢复节点；无前台保活，
+  进程被杀隧道即断。32 位设备上引擎不可用，行为是提示不支持并保持直连。
 
 ### 3.4 协议与署名
 
@@ -197,6 +237,7 @@
 | kotlinx.serialization / coroutines | Apache-2.0 | JSON 与并发 |
 | Coil | Apache-2.0 | 图片加载 |
 | BouncyCastle | MIT | 加密辅助 |
+| **sing-box / libbox**（`app/libs/libbox.aar`） | GPL-3.0 | Copyright (C) 2022-2026 SagerNet (<https://github.com/SagerNet/sing-box>)。1.5（2026-12-09）引入的可选隧道引擎：由本项目从锁定 tag **v1.12.9** 源码自行构建（`scripts/build-libbox.ps1`），仅在用户启用节点时启动，只在本机回环 SOCKS 端口上转发**本应用自身**的请求；不使用 `VpnService` / TUN，不接管其他应用流量，不含任何遥测。构建参数：`gomobile bind -target=android/arm64 -androidapi=24 -tags=with_utls,with_grpc -ldflags="-s -w -checklinkname=0" ./experimental/libbox`（`with_utls` 为 REALITY / uTLS 指纹所必需，`with_grpc` 为完整 gRPC 传输）。供应链记录：模块 `github.com/sagernet/sing-box@v1.12.9` 的 `h1:` 校验和 `h1:g6xLuM27NJR74ZQECveAKPyGDdhW2N1OR5cbDMurSQ8=`；产物 `libbox.aar` SHA-256 `8233FF09092AE206E8FC639DCD496DF6A9D125B72DD9B58B0AEAA93F26BC70A3`（10,544,982 字节，仅 `arm64-v8a`）。上游许可证全文随 APK 收录于 `assets/licenses/LICENSE-GPL-3.0.txt`（与本仓库 `LICENSE` 同一份文本） |
 | **Inter**（拉丁/数字字形） | SIL Open Font License 1.1 | Copyright 2016 The Inter Project Authors（<https://github.com/rsms/inter>）。内置为应用默认字体的拉丁部分 |
 | **MiSans**（汉字/全角标点字形） | MiSans 字体知识产权许可协议（小米，免费商用） | Copyright © 2020-2025 Beijing Xiaomi Mobile Software Co.,Ltd. All Rights Reserved. 本应用在软件中明示使用了 MiSans 字体；字体以 GB2312 子集嵌入，未改变字形外观，版权声明保留在字体文件与本节中 |
 | 其余 Gradle 依赖 | 各自 | 全文见 `app/src/main/assets/licenses/`，应用内「关于 → 开源许可」可查看 |
@@ -239,10 +280,25 @@ flow, the fullscreen media viewer gained one-tap save for images and videos, con
 archived, group chats gained avatars, member ordering and opt-in per-member image generation with a
 group-level model and per-turn cap, six glass materials live in one spec table with 12 colour
 schemes and a third bubble style, and the memory content page became a fixed-card puzzle layout
-with a type-driven write protocol (legacy format still accepted). The full list is in section 3 above.
+with a type-driven write protocol (legacy format still accepted). As of 1.3.1–1.3.2, five overseas
+presets (GPT / Grok / Gemini / Claude / MiMo) joined one flat built-in provider list, with native
+Anthropic Messages and Google generateContent providers (prompt caching, hosted web search /
+grounding) alongside the OpenAI-compatible path, and a protocol choice for custom endpoints.
+As of 1.3.3, image generation supports both standalone endpoints and chat-inline models, and
+text-to-video runs as a unified async job model across OpenAI / xAI / Veo with automatic download.
+As of 1.4, the stored local-proxy settings actually apply to this app's own HTTP requests (loopback
+and private ranges always bypassed), tunnel share-URIs (VLESS / Shadowsocks / Trojan) can be
+imported and managed, video jobs survive the local poll ceiling and are resumed exactly once,
+clip length is a 1–60 s pass-through, and every video submission is confirmed against a separate
+daily quota. As of 1.5, an embedded sing-box libbox engine carries this app's own requests through
+a user-enabled node with custom routing rules (fail-direct on any error, no silent cold-start
+reconnect). The full list is in section 3 above.
 
 Upstream's name, logo and screenshots are not covered by the code licence and are not used as a
-claim of origin or endorsement. This build carries no native code and no bundled model runtime;
-dependencies keep their respective Apache-2.0 / MIT licences, listed in-app under About →
-open-source licences.
+claim of origin or endorsement. This build carries one native library and no bundled model runtime:
+the optional sing-box `libbox` tunnel engine (GPL-3.0, built from source at tag v1.12.9, arm64-v8a
+only), which starts only when the user enables a node, forwards only this app's own requests over a
+loopback SOCKS port, and uses no VpnService / TUN and no VPN permission. There is still no on-device
+inference. Dependencies keep their respective Apache-2.0 / MIT / GPL-3.0 licences, listed in-app
+under About → open-source licences.
 

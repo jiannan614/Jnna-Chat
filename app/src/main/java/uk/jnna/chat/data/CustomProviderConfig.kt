@@ -20,12 +20,14 @@ enum class CustomEndpointProtocol(val wireValue: String) {
         /**
          * Protocols a user can pick for a new custom provider.
          *
-         * Only OpenAI-compatible is offered because it is the only adapter this build implements:
-         * [createCustomProvider] returns null for Google and Anthropic, so offering them produced a
-         * dialog that silently did nothing. They stay in the enum so already-persisted configs keep
-         * decoding; they just can no longer be chosen.
+         * OpenAI-compatible is the adapter that has existed all along. Google and Anthropic are the
+         * vendors' **native** protocols: a config, its keys and its base URL can be stored for them,
+         * and their providers are wired later in this same batch (G11 / G12). Until those land,
+         * [createCustomProvider] still returns null for both, so a native-protocol record cannot
+         * chat or sync models yet — the entry exists so a user can prepare the endpoint instead of
+         * being told the vendor is unsupported.
          */
-        val selectable: List<CustomEndpointProtocol> = listOf(OPENAI)
+        val selectable: List<CustomEndpointProtocol> = listOf(OPENAI, GOOGLE, ANTHROPIC)
 
         fun fromWireValue(value: String): CustomEndpointProtocol = when (value.trim().lowercase()) {
             "openai" -> OPENAI
@@ -98,6 +100,15 @@ fun isAnthropicProtocolProvider(
 ): Boolean = providerName == Constants.PROVIDER_ANTHROPIC || customProviders.any {
     (it.name == providerName || it.ownsIdentity(providerName)) &&
         it.protocol == CustomEndpointProtocol.ANTHROPIC
+}
+
+/** True for a provider that speaks Gemini's native `generateContent` protocol. */
+fun isGoogleProtocolProvider(
+    providerName: String,
+    customProviders: List<CustomProviderConfig>,
+): Boolean = providerName == Constants.PROVIDER_GOOGLE || customProviders.any {
+    (it.name == providerName || it.ownsIdentity(providerName)) &&
+        it.protocol == CustomEndpointProtocol.GOOGLE
 }
 fun isAnthropicCacheEnabledForProvider(
     providerName: String,

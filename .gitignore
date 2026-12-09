@@ -21,6 +21,7 @@ build_*.log
 # Personal tooling
 /.gemini/
 build*.ps1
+!scripts/build-libbox.ps1
 deploy.ps1
 logs/
 
@@ -38,3 +39,8 @@ signing.properties
 # Claude Code
 /.claude/
 AGENTS.md
+
+# Root-level transient build/test outputs (not covered by the patterns above)
+release-build.log
+junit-args.txt
+test-classpath.txt

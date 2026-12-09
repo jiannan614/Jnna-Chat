@@ -10,9 +10,11 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -26,10 +28,14 @@ import uk.jnna.chat.data.CustomProviderNamePolicy
 import uk.jnna.chat.data.DomesticProviderPreset
 import uk.jnna.chat.data.DomesticProviderPresets
 import uk.jnna.chat.data.LocalProviderPresets
+import uk.jnna.chat.data.OverseasProviderPreset
+import uk.jnna.chat.data.OverseasProviderPresets
 import uk.jnna.chat.data.ProviderPresets
 import uk.jnna.chat.data.providerRequiresApiKey
 import uk.jnna.chat.data.ThinkingDialect
 import uk.jnna.chat.data.VendorFlavor
+import uk.jnna.chat.ui.components.AgoraDropdownMenu
+import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
 import uk.jnna.chat.ui.components.providerIcon
 import uk.jnna.chat.util.Constants
 import uk.jnna.chat.viewmodel.ChatViewModel
@@ -82,18 +88,27 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 // Built-ins are limited to the endpoints this build actually registers. Every
                 // other vendor is covered by a preset, each of which creates an ordinary custom
                 // provider with its base URL, reasoning dialect and vendor flavor filled in.
-                val presetNames = ProviderPresets.displayNames
+                val presetNames = ProviderPresets.displayNames + OverseasProviderPresets.displayNames
                 // Hand-added endpoints: custom records that no preset owns.
                 val manualProviders = customProviders.filter { it.name !in presetNames }
 
                 fun keyCountFor(name: String): Int = apiKeys.count { it.provider == name }
 
+                fun configuredFor(name: String, baseUrl: String, existing: CustomProviderConfig?): Boolean =
+                    existing != null &&
+                        !providerBaseUrls[name].isNullOrBlank() &&
+                        (keyCountFor(name) > 0 || !providerRequiresApiKey(
+                            name,
+                            providerBaseUrls[name] ?: baseUrl,
+                        ))
+
                 fun openPreset(preset: DomesticProviderPreset, existing: CustomProviderConfig?) {
                     if (existing == null) {
+                        // Every domestic preset is OpenAI-compatible Chat Completions: the protocol
+                        // and Responses defaults of `addProvider` are exactly that.
                         viewModel.customModelConfiguration.addProvider(
                             name = preset.displayName,
                             baseUrl = preset.baseUrl,
-                            protocol = CustomEndpointProtocol.OPENAI,
                             thinkingDialect = preset.thinkingDialect,
                             vendorFlavor = preset.flavor,
                         )
@@ -106,6 +121,30 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     selectedProvider = preset.displayName
                 }
 
+                fun openOverseasPreset(
+                    preset: OverseasProviderPreset,
+                    existing: CustomProviderConfig?,
+                ) {
+                    // A preset whose protocol has no provider class yet must not create a record:
+                    // `createCustomProvider` returns null and the row would silently do nothing.
+                    if (!preset.available) return
+                    if (existing == null) {
+                        viewModel.customModelConfiguration.addProvider(
+                            name = preset.displayName,
+                            baseUrl = preset.baseUrl,
+                            protocol = preset.protocol,
+                            thinkingDialect = preset.thinkingDialect,
+                            vendorFlavor = preset.flavor,
+                            responsesApiEnabled = preset.responsesApiEnabled,
+                        )
+                        viewModel.viewModelScope.launch {
+                            viewModel.customModelConfiguration
+                                .seedDefaultModels(preset.displayName, preset.defaultModels)
+                        }
+                    }
+                    selectedProvider = preset.displayName
+                }
+
                 CollapsingSettingsScaffold(
                     title = stringResource(R.string.settings_provider),
                     onBack = onBack,
@@ -114,6 +153,10 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 ) {
                         SettingsGroupColumn {
                             // Cloud providers: the one built-in adapter plus every vendor preset.
+                            // One flat list (design decision, 2026-12-09): the app ships to a global audience,
+                            // so splitting vendors by region told users nothing they needed and made
+                            // a preset look like a different kind of thing from its neighbours. Every
+                            // preset here creates the same kind of record and behaves the same way.
                             SettingsGroup(
                                 title = stringResource(R.string.provider_built_in),
                                 items = buildList {
@@ -126,23 +169,50 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                             onClick = { selectedProvider = Constants.PROVIDER_DEEPSEEK },
                                         )
                                     }
-                                    DomesticProviderPresets.all.forEach { preset ->
+                                    DomesticProviderPresets.all
+                                        .forEach { preset ->
                                         add {
                                             val existing = customProviders.firstOrNull {
                                                 it.name == preset.displayName
                                             }
                                             val keyCount = keyCountFor(preset.displayName)
-                                            val configured = existing != null &&
-                                                !providerBaseUrls[preset.displayName].isNullOrBlank() &&
-                                                (keyCount > 0 || !providerRequiresApiKey(
-                                                    preset.displayName,
-                                                    providerBaseUrls[preset.displayName] ?: preset.baseUrl,
-                                                ))
                                             ProviderRow(
                                                 name = preset.displayName,
-                                                configured = configured,
+                                                configured = configuredFor(
+                                                    preset.displayName,
+                                                    preset.baseUrl,
+                                                    existing,
+                                                ),
                                                 keyCount = keyCount,
                                                 onClick = { openPreset(preset, existing) },
+                                            )
+                                        }
+                                    }
+                                    // The five presets that carry their own protocol / transport.
+                                    // Same group, same row design; a preset whose protocol has no
+                                    // provider class yet stays visible but non-tappable, with the
+                                    // reason, and must never create a record that cannot answer.
+                                    OverseasProviderPresets.all.forEach { preset ->
+                                        add {
+                                            val existing = customProviders.firstOrNull {
+                                                it.name == preset.displayName
+                                            }
+                                            val keyCount = keyCountFor(preset.displayName)
+                                            ProviderRow(
+                                                name = preset.displayName,
+                                                configured = configuredFor(
+                                                    preset.displayName,
+                                                    preset.baseUrl,
+                                                    existing,
+                                                ),
+                                                keyCount = keyCount,
+                                                enabled = preset.available,
+                                                disabledNote = if (preset.available) {
+                                                    null
+                                                } else {
+                                                    stringResource(R.string.provider_preset_native_pending)
+                                                },
+                                                onClick = { openOverseasPreset(preset, existing) },
                                             )
                                         }
                                     }
@@ -225,11 +295,11 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         AddCustomProviderDialog(
             existingNames = customProviders.map { it.name },
             onDismiss = { showAddCustom = false },
-            onAdd = { name, baseUrl ->
+            onAdd = { name, baseUrl, protocol ->
                 viewModel.customModelConfiguration.addProvider(
                     name = name,
                     baseUrl = baseUrl,
-                    protocol = CustomEndpointProtocol.OPENAI,
+                    protocol = protocol,
                     thinkingDialect = ThinkingDialect.AUTO,
                     // AUTO, not a pinned GENERIC: the resolver decides from the endpoint host alone, so
                     // a hand-added endpoint that really is a vendor's own API gets that vendor's
@@ -251,14 +321,25 @@ private fun ProviderRow(
     configured: Boolean,
     keyCount: Int,
     onClick: () -> Unit,
+    enabled: Boolean = true,
+    disabledNote: String? = null,
 ) {
-    val tint = if (configured) MaterialTheme.colorScheme.primary
+    val tint = if (configured && enabled) MaterialTheme.colorScheme.primary
     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
     SettingsItem(
-        headlineContent = { Text(name) },
+        headlineContent = {
+            Text(
+                name,
+                color = if (enabled) {
+                    Color.Unspecified
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                },
+            )
+        },
         supportingContent = {
             Text(
-                when {
+                disabledNote ?: when {
                     !configured -> stringResource(R.string.not_configured)
                     keyCount > 0 -> stringResource(R.string.provider_keys_summary, keyCount)
                     // A custom record can be usable without a key (Ollama, a LAN box), so
@@ -275,27 +356,30 @@ private fun ProviderRow(
                 modifier = Modifier.size(24.dp),
             )
         },
-        modifier = Modifier.iosClickable(onClick = onClick),
+        modifier = Modifier.iosClickable(enabled = enabled, onClick = onClick),
     )
 }
 
 /**
- * Creates a hand-added OpenAI-compatible provider.
+ * Creates a hand-added provider.
  *
- * There is no protocol picker: the OpenAI-compatible adapter is the only one this build
- * implements. The dialog states the compatibility contract up front so the caveat is not a
- * surprise when a vendor rejects an optional field.
+ * The protocol picker offers every protocol in [CustomEndpointProtocol.selectable]; the default is
+ * OpenAI-compatible, which is what almost every relay and every adapted vendor speaks. The dialog
+ * states the compatibility contract up front so the caveat is not a surprise when a vendor rejects
+ * an optional field.
  */
 @Composable
 private fun AddCustomProviderDialog(
     existingNames: List<String>,
     onDismiss: () -> Unit,
-    onAdd: (name: String, baseUrl: String) -> Unit,
+    onAdd: (name: String, baseUrl: String, protocol: CustomEndpointProtocol) -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
     var baseUrl by remember { mutableStateOf("") }
     var nameError by remember { mutableStateOf(false) }
     var urlError by remember { mutableStateOf(false) }
+    var protocol by remember { mutableStateOf(CustomEndpointProtocol.OPENAI) }
+    var protocolMenuExpanded by remember { mutableStateOf(false) }
 
     AgoraDialog(
         containerColor = Color.Transparent,
@@ -329,6 +413,64 @@ private fun AddCustomProviderDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.provider_protocol_label),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Box {
+                        Text(
+                            text = stringResource(protocolLabel(protocol)),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clickable { protocolMenuExpanded = true }
+                                .padding(horizontal = 4.dp, vertical = 8.dp),
+                        )
+                        AgoraDropdownMenu(
+                            expanded = protocolMenuExpanded,
+                            onDismissRequest = { protocolMenuExpanded = false },
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            tonalElevation = 16.dp,
+                        ) {
+                            CustomEndpointProtocol.selectable.forEach { candidate ->
+                                AgoraDropdownMenuItem(
+                                    text = { Text(stringResource(protocolLabel(candidate))) },
+                                    leadingIcon = {
+                                        if (candidate == protocol) {
+                                            Icon(
+                                                Icons.Default.Check,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                    },
+                                    onClick = {
+                                        protocol = candidate
+                                        protocolMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                // Design decision (2026-12-09): the protocol stays a user choice. It is a fact about the
+                // endpoint — what language it speaks — not a preference, and a relay that proxies
+                // Anthropic behind a host the app cannot recognise is exactly the case where guessing
+                // wrong breaks every request with no way for the user to fix it. What is added here
+                // is the sentence that makes the choice safe for someone who does not know: when in
+                // doubt, pick OPENAI, because that is what almost every compatible endpoint speaks.
+                Text(
+                    text = stringResource(R.string.provider_protocol_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = stringResource(R.string.vendor_flavor_desc),
                     style = MaterialTheme.typography.bodySmall,
@@ -347,7 +489,7 @@ private fun AddCustomProviderDialog(
                 urlError = !trimmedUrl.startsWith("http://") &&
                     !trimmedUrl.startsWith("https://")
                 if (!nameError && !urlError) {
-                    onAdd(trimmedName, trimmedUrl)
+                    onAdd(trimmedName, trimmedUrl, protocol)
                 }
             }) {
                 Text(stringResource(R.string.provider_add))
@@ -359,4 +501,11 @@ private fun AddCustomProviderDialog(
             }
         },
     )
+}
+
+private fun protocolLabel(protocol: CustomEndpointProtocol): Int = when (protocol) {
+    CustomEndpointProtocol.OPENAI -> R.string.provider_protocol_openai
+    CustomEndpointProtocol.GOOGLE -> R.string.provider_protocol_google
+    CustomEndpointProtocol.ANTHROPIC -> R.string.provider_protocol_anthropic
+    CustomEndpointProtocol.UNKNOWN -> R.string.provider_protocol_openai
 }

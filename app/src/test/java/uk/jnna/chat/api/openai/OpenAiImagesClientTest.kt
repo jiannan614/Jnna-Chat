@@ -435,4 +435,117 @@ class OpenAiImagesClientTest {
         assertEquals("bad size", error.message.substringBefore(" (POST"))
         assertTrue(error.message.contains("(POST $baseUrl/images/generations)"))
     }
+
+    // ---- xAI: geometry is an aspect ratio, and `size` is rejected ----------------------------
+
+    private fun xaiRequest(size: String = "1024x1024") = OpenAiImagesRequest(
+        modelId = "grok-imagine-image",
+        prompt = "a red bicycle",
+        count = 1,
+        size = size,
+        owner = owner,
+        streamKey = "image_test",
+    )
+
+    @Test
+    fun `an xai host sends aspect_ratio and resolution instead of size`() = runBlocking {
+        val transport = FakeTransport(
+            onPost = { ok("""{"data":[{"b64_json":"${b64(imageBytes)}"}]}""") },
+            onDownload = { null },
+        )
+
+        val events = client(transport, baseUrl = "https://api.x.ai/v1")
+            .generate(xaiRequest(size = "1024x1792"))
+            .toList()
+
+        assertEquals(1, events.filterIsInstance<StreamEvent.ImageGenerated>().size)
+        val body = transport.postedBodies.single()
+        assertFalse("xAI rejects `size` outright", body.contains("\"size\""))
+        assertTrue(body.contains("\"aspect_ratio\":\"9:16\""))
+        assertTrue(body.contains("\"resolution\":\"1k\""))
+        assertTrue(body.contains("\"response_format\":\"b64_json\""))
+    }
+
+    @Test
+    fun `a square xai request stays square and a landscape one stays landscape`() = runBlocking {
+        val transport = FakeTransport(
+            onPost = { ok("""{"data":[{"b64_json":"${b64(imageBytes)}"}]}""") },
+            onDownload = { null },
+        )
+        val xai = client(transport, baseUrl = "https://api.x.ai/v1")
+
+        xai.generate(xaiRequest(size = "1024x1024")).toList()
+        xai.generate(xaiRequest(size = "1792x1024")).toList()
+
+        assertTrue(transport.postedBodies[0].contains("\"aspect_ratio\":\"1:1\""))
+        assertTrue(transport.postedBodies[1].contains("\"aspect_ratio\":\"16:9\""))
+    }
+
+    @Test
+    fun `an xai moderation block is reported as an error, not as a missing image`() = runBlocking {
+        val transport = FakeTransport(
+            onPost = { ok("""{"block_reason":"SAFETY"}""") },
+            onDownload = { null },
+        )
+
+        val events = client(transport, baseUrl = "https://api.x.ai/v1")
+            .generate(xaiRequest())
+            .toList()
+
+        assertTrue(events.none { it is StreamEvent.ImageGenerated })
+        val error = events.filterIsInstance<StreamEvent.Error>().single().error as GenerationError.Api
+        assertEquals("image_blocked", error.type)
+        assertTrue(error.message.contains("SAFETY"))
+        assertEquals(0, folder.root.listFiles()?.size ?: 0)
+    }
+
+    // ---- Design decision: the vendor's own error text, plus one Chinese note for the account gate -----
+
+    @Test
+    fun `the verification gate keeps the vendor wording and adds the Chinese note`() = runBlocking {
+        val transport = FakeTransport(
+            onPost = {
+                HttpClient.TextResponse(
+                    code = 403,
+                    body = """{"error":{"message":"Your organization must be verified to use this model.",""" +
+                        """"code":"invalid_request_error","type":"invalid_request_error"}}""",
+                    isSuccessful = false,
+                )
+            },
+            onDownload = { null },
+        )
+
+        val events = client(transport).generate(request()).toList()
+
+        val error = events.filterIsInstance<StreamEvent.Error>().single().error as GenerationError.Api
+        assertEquals("invalid_request_error", error.code)
+        assertTrue(
+            "vendor wording stays first: ${error.message}",
+            error.message.startsWith("Your organization must be verified"),
+        )
+        assertTrue(
+            "the Chinese note is appended, never substituted: ${error.message}",
+            error.message.contains("organization verification"),
+        )
+        assertTrue(error.message.contains("未验证"))
+    }
+
+    @Test
+    fun `an unrelated error gains no note`() = runBlocking {
+        val transport = FakeTransport(
+            onPost = {
+                HttpClient.TextResponse(
+                    code = 400,
+                    body = """{"error":{"message":"bad size","code":"invalid_size"}}""",
+                    isSuccessful = false,
+                )
+            },
+            onDownload = { null },
+        )
+
+        val events = client(transport).generate(request()).toList()
+
+        val error = events.filterIsInstance<StreamEvent.Error>().single().error as GenerationError.Api
+        assertFalse(error.message.contains("organization verification"))
+    }
 }

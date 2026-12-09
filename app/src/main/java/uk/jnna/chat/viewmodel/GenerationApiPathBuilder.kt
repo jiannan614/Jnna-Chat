@@ -65,6 +65,11 @@ internal class GenerationApiPathBuilder(
             val searchEffective = config.deepseekWebSearchEnabled &&
                 (
                     tools.isNotEmpty() ||
+                        // A native Anthropic request declares its own server tool from this flag, so
+                        // the OpenAI-shaped capability gate must not decide the switch is inert.
+                        config.protocol == uk.jnna.chat.data.CustomEndpointProtocol.ANTHROPIC ||
+                        // The same holds for Gemini's googleSearch grounding tool.
+                        config.protocol == uk.jnna.chat.data.CustomEndpointProtocol.GOOGLE ||
                         uk.jnna.chat.api.DomesticRequestAdapter.webSearchModelSupported(
                             flavor = searchFlavor,
                             modelId = config.modelId,
@@ -170,6 +175,8 @@ internal class GenerationApiPathBuilder(
                     deepseekWebSearchEnabled = searchEffective,
                     thinkingDialect = config.thinkingDialect,
                     vendorFlavor = config.vendorFlavor,
+                    anthropicCacheEnabled = config.anthropicCacheEnabled,
+                    anthropicCacheTtl = config.anthropicCacheTtl,
                     userPrepend = config.userPrepend,
                     userPostpend = config.userPostpend,
                     temperature = config.temperature,

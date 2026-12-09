@@ -172,10 +172,11 @@ class ConversationSettingsWorkspaceTest {
                 baseUrl = dashScope,
             ),
         )
-        // Without a base URL the same selection falls back to the model id, exactly as the request
-        // layer does when the endpoint has no stored URL.
+        // Without a base URL there is no host to prove identity, and resolution is host-only on
+        // purpose (a relay may rename models to anything): the same selection falls back to
+        // GENERIC, exactly as the request layer does when the endpoint has no stored URL.
         assertEquals(
-            VendorFlavor.DEEPSEEK,
+            VendorFlavor.GENERIC,
             resolveSearchFlavor(providerName = "Relay", modelId = "relay:deepseek-v4.1-flash"),
         )
     }

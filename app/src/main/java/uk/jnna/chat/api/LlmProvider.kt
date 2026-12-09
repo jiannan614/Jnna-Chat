@@ -185,6 +185,14 @@ data class ProviderConfig(
     val sessionId: String? = null,
     /** Resolves ordinary-generation prompt variables and rollout immediately before dispatch. */
     val requestResolver: ProviderRequestResolver? = null,
+    /**
+     * Where a chat-integrated image model (Gemini "Nano Banana") writes the pictures that arrive
+     * inside its own reply. Null for every text request, and for the standalone image endpoints,
+     * which own their store already.
+     */
+    val inlineImageStore: uk.jnna.chat.api.util.GeneratedImageStore? = null,
+    /** Ownership token for [inlineImageStore]; released by the caller when the Run ends. */
+    val inlineImageOwner: Any? = null,
 )
 
 @Serializable(with = ToolDefinitionSerializer::class)

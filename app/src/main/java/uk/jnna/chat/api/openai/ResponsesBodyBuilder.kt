@@ -9,6 +9,18 @@ import uk.jnna.chat.api.util.resolvedThinking
 import uk.jnna.chat.data.VendorFlavor
 
 /**
+ * Flavors whose own documentation covers OpenAI's `reasoning.summary` control.
+ *
+ * Everything else gets no `summary` at all: an undocumented field on a Responses request is either
+ * ignored or a 400, and this app cannot tell which without a live key.
+ */
+private val SUMMARIZED_REASONING_FLAVORS = setOf(
+    VendorFlavor.AUTO,
+    VendorFlavor.GENERIC,
+    VendorFlavor.OPENAI,
+)
+
+/**
  * Builds the Responses-transport body for one generation.
  *
  * Extracted from [BaseOpenAiProvider] because the file is capped at 800 lines and this block is
@@ -27,8 +39,12 @@ internal fun buildResponsesRequestBody(
     apiMessages: List<OpenAiMessage>,
     providerName: String,
 ): OpenAiResponsesRequest {
-    val hostedSearchRequested = config.openAiWebSearchEnabled ||
-        (config.deepseekWebSearchEnabled && config.vendorFlavor == VendorFlavor.MINIMAX)
+    // The switch defaults to on, so a vendor whose dialect declares no search transport at all
+    // (MiMo: field shape unverified) must be withheld here as well as in the composer — otherwise
+    // every request would carry a `web_search` tool the endpoint may reject.
+    val hostedSearchRequested =
+        (config.openAiWebSearchEnabled && config.vendorFlavor.supportsResponsesWebSearch) ||
+            (config.deepseekWebSearchEnabled && config.vendorFlavor == VendorFlavor.MINIMAX)
     val responsesThinking = config.resolvedThinking(
         config.vendorFlavor.thinkingCapability(config.modelId),
     )
@@ -50,9 +66,12 @@ internal fun buildResponsesRequestBody(
             responsesThinking.effort?.let {
                 OpenAiReasoning(
                     effort = it,
-                    // `summary` is OpenAI's own reasoning-summary control; a MiniMax endpoint
-                    // does not document it and need not accept it.
-                    summary = if (config.vendorFlavor == VendorFlavor.MINIMAX) null else "auto",
+                    // `summary` is OpenAI's own reasoning-summary control, and only OpenAI
+                    // documents it. MiniMax, xAI and MiMo do not, and an undocumented field on a
+                    // Responses request is a 400 waiting to happen — so it is withheld for every
+                    // flavor whose own docs are silent. A vendor without a dialect entry (the
+                    // built-in OpenAI provider, a relay) keeps the OpenAI-standard value.
+                    summary = if (config.vendorFlavor in SUMMARIZED_REASONING_FLAVORS) "auto" else null,
                 )
             }
         },

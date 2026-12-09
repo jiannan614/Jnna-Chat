@@ -67,6 +67,17 @@ internal class ConversationComposerSubmissionController(
     ) -> Unit = { _, _ -> },
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
+
+    /**
+     * Design decision: the last chance to hold a submission before anything is frozen or sent.
+     *
+     * The gate lives here rather than at the call site so that **no** submission path can forget it:
+     * a video send is confirmed first, always, and there is no "allow without asking" switch. The UI
+     * host reads [pending] and calls [VideoSendConfirmationGate.confirm] to re-submit the stored
+     * request.
+     */
+    val videoConfirmation = VideoSendConfirmationGate()
+
     private class OwnerSubmission {
         val state = MutableStateFlow(ConversationComposerSubmissionSnapshot())
         var request: FrozenRequest? = null
@@ -137,6 +148,7 @@ internal class ConversationComposerSubmissionController(
         attachmentIds: List<String>,
     ): Boolean {
         val target = captureTarget(ownerId) ?: return false
+        if (!videoConfirmation.gate(target, text, attachmentIds)) return false
         val owner = owner(ownerId)
         val request = synchronized(owner) {
             if (owner.request != null) return false

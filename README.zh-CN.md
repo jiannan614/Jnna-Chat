@@ -4,7 +4,7 @@
 
 **一个只接云端大模型的 BYOK 安卓聊天客户端，衍生自 [newo-ether/Agora](https://github.com/newo-ether/Agora)。**
 
-- 包名 `uk.jnna.chat` · 版本 1.3.0 · Android 8.0+（API 26）· 目标 API 36
+- 包名 `uk.jnna.chat` · 版本 1.5 · Android 8.0+（API 26）· 目标 API 36
 - 许可证 **GNU GPL-3.0**（[LICENSE](LICENSE)）· 修改声明见 [NOTICE.md](NOTICE.md)
 
 > 本项目是 Agora 的独立衍生作品，**不是** Agora 官方版本，与上游项目及其作者无隶属关系，也未获其背书。上游名称、图标与截图不随代码许可证授权；本应用使用自有名称、图标、包名与签名密钥，可与上游版本并存安装。
@@ -23,10 +23,12 @@
 |---|---|---|
 | 定位 | 智能体平台 | 纯聊天客户端 |
 | 工具层 | 工具调用、MCP、多轮工具循环 | 无。请求不带任何客户端工具声明 |
-| 云提供商 | 8 家内置 | 内置列表：DeepSeek + 9 家国产预设（千问/豆包/混元/智谱 GLM/Kimi/文心/星火/MiniMax/阶跃）+ Ollama；其余厂商用自定义端点接入（兼容模式） |
+| 云提供商 | 8 家内置 | 内置列表：DeepSeek + 9 家国产预设（千问/豆包/混元/智谱 GLM/Kimi/文心/星火/MiniMax/阶跃）+ 5 家海外预设（GPT/Grok/Gemini/Claude/MiMo）+ Ollama；自定义端点可选 OpenAI 兼容 / Google 原生 / Anthropic 原生协议 |
 | 国产模型 | 无专门适配 | 9 家预设深度适配：思考挡位与联网开关按各厂商官方字段逐模型注入；其余走兼容模式 |
+| 海外模型 | — | Claude 走 Anthropic 原生 Messages 协议（提示缓存、托管联网）；Gemini 走 Google 原生 generateContent（按家族思考档位、接地联网带引用）；GPT / Grok / MiMo 走 Responses API 联网 |
 | 本地推理 | — | 无。不含 llama.cpp / JNI / GGUF；Ollama 仅以 OpenAI 兼容端点接入，模型输出仍经模型服务方监管 |
-| 联网搜索 | 自建搜索服务商 + 抓取工具 | 服务端联网按厂商协议分流：DeepSeek flash 托管工具（附引用）、GLM/星火嵌套工具、千问/混元/文心请求体开关、MiniMax Responses；兼容模式端点不提供联网 |
+| 联网搜索 | 自建搜索服务商 + 抓取工具 | 服务端联网按厂商协议分流：DeepSeek flash 托管工具（附引用）、GLM/星火嵌套工具、千问/混元/文心请求体开关、MiniMax/GPT/Grok Responses、Anthropic `web_search`、Gemini `googleSearch` 接地；兼容模式端点不提供联网 |
+| 网络代理 | 整机代理装配 | 只作用于本应用：真正生效的本地代理 + 内嵌隧道引擎（sing-box libbox）与自定义分流——不申请 VPN 权限、不接管整机流量 |
 | 自动化 / 沙箱 / WebUI / 远程 | 有 | 全部移除 |
 | 记忆 / 语义检索 | 智能体记忆 + RAG | 上游系统移除；自研轻量长期记忆（本地、默认关，见「功能」），无语义检索 |
 | 包名 | `com.newoether.agora` | `uk.jnna.chat` |
@@ -68,15 +70,37 @@
 - 记忆整群共享并标注「由 ×× 记下」；@成员追问含指代词（它/这个等）时自动继承上一成员回复的实体
 - BETA 功能不保证完善，交互与行为可能调整
 
-**生图与媒体**
+**生图与生视频**
 
+- 生图两种范式：**独立生图端点**（OpenAI / xAI）与**聊天内嵌出图**（Gemini Nano Banana 家族，
+  provider 自行落盘）；xAI 改发它支持的 `aspect_ratio`，内容被厂商拦截时明确报「图片被拦截」
 - 文本模型申请生图时**即时弹出确认窗**（标题 + 模型提示词 + 模型·尺寸）：确认才发起请求，
   忽略/点外面/返回键都不发送、不扣额度；多个请求排队依次弹
 - 已确认的请求在飞时发送按钮锁定并给出原因（待确认不锁，卡片可随时取消）；出图后卡片下方
   常驻「已生成 · 模型 · 尺寸 · 耗时」，耗时为真实毫秒数
 - 生成的图落在消息图片列：视觉模型下一轮自动带图，图转文模型转写缓存
+- **生视频**支持 OpenAI `/videos`、xAI 与 Google Veo 三家，统一异步作业：提交 → 轮询 →
+  自动下载落盘。本地轮询上限 30 分钟，超时**不判失败**——卡片保留厂商作业号，重开会话只续查
+  一次、绝不重复提交；时长 1–60 秒透传（快捷档位只是建议）；每次提交先确认，受独立每日额度
+  限制（默认 20 可调）
 - 全屏看图器支持图片与视频，右上角一键下载：图片存 `Pictures/Jnna`、视频存 `Movies/Jnna`，
   按真实格式落盘，保存结果在窗口内提示
+
+**网络：代理与隧道**
+
+- 本地代理设置（类型 / host / 端口 / 用户名 / 密码 / bypass）**真正生效**于本应用自身请求；
+  回环与私网段强制 bypass——本机 Ollama 不会被塞进代理
+- 隧道分享链接批量导入：**VLESS / Shadowsocks（SIP002 与 legacy）/ Trojan**，支持 REALITY、
+  uTLS 指纹、ALPN、WS Host、gRPC 服务名与 SS 插件参数；解析不了的字段明确标出、不静默丢弃，
+  原文可复制回外部客户端
+- **内嵌隧道引擎**（sing-box libbox，锁定 tag 源码自建）：节点卡一键「启用此节点」，应用自身
+  请求即走隧道。引擎只监听本机回环 SOCKS 端口——**不用 VpnService / TUN、不申请 VPN 权限、
+  不接管整机流量**
+- **自定义分流**：域名后缀 / 关键词 / IP 段 / 端口匹配，动作代理 / 直连 / 拦截，可增删 / 排序 /
+  开关；内置国产厂商端点直连规则可关不可删，私网与回环强制直连
+- **失败即直连**：引擎任何失败都把代理槽位还给原设置，联网立即回到原状；冷启动不偷偷自动连，
+  上次节点只提示「恢复」由你点。无后台保活：隧道与应用进程同生共死
+- 引擎**仅支持 arm64 设备**；32 位设备上提示不支持并保持直连
 
 **输入区与「+」抽屉**
 
@@ -92,15 +116,23 @@
 
 - **DeepSeek**（内置）：含 `deepseek_web_search` 服务端联网搜索与引用来源
 - **内置提供商一份清单**：DeepSeek、通义千问、豆包、腾讯混元、智谱 GLM、Kimi、文心一言、讯飞星火、
-  MiniMax、阶跃星辰、Ollama，每家一个图标；硅基流动等聚合站用自定义端点接入
+  MiniMax、阶跃星辰、**GPT、Grok、Gemini、Claude、MiMo**、Ollama，每家一个图标；
+  硅基流动等聚合站用自定义端点接入
 - **9 家国产预设**（深度适配）：思考开关、推理强度、联网与长度字段按各家官方文档逐模型注入，
   一张方言表是唯一真相；豆包 `auto` 第三态请求侧已就绪（UI 开关待做）
-- **自定义供应商**：方言**只认接口地址域名**——命中厂商官方域名才启用该厂商方言，其余一律兼容模式；
-  详情页可手动指定 13 种方言之一。兼容模式只发标准 OpenAI 请求体、**不提供联网**，
-  被中转站改名的模型不会被误判成厂商方言
+- **海外原生协议**：Claude 走 Anthropic Messages（提示缓存 5 分钟 / 1 小时、托管 `web_search`）；
+  Gemini 走 Google generateContent（思考按家族 `thinkingBudget` / `thinkingLevel` 二选一、
+  `googleSearch` 接地联网，引用来源与厂商搜索词一并展示）；GPT / Grok 走 Responses API 联网；
+  MiMo 联网字段形状未见官方文档，开关隐藏（失败关闭）
+- **自定义供应商**：协议可选（OpenAI 兼容 / Google 原生 / Anthropic 原生）。OpenAI 兼容路径上
+  方言**只认接口地址域名**——命中厂商官方域名才启用该厂商方言，其余一律兼容模式；也可手动
+  指定完整枚举中的任意方言，存储值永不迁移，解析结果与存储值并列展示。兼容模式只发标准
+  OpenAI 请求体、**不提供联网**，被中转站改名的模型不会被误判成厂商方言
 - **Ollama（兼容模式）**：默认 `http://127.0.0.1:11434/v1`，无需 API Key，模型以 `/models` 同步结果为准
 - 思考挡位按各模型官方枚举夹紧（如 DeepSeek low/high/max、GLM 5.2 七档而 5.3 系三档、MiniMax 无档位），
   映射为厂商认的字段；思考模式下按厂商要求剥离采样参数
+- 媒体模型三分类（聊天 / 生图 / 生视频）：会话选择器与手动压缩只列聊天模型；「+」抽屉有
+  专门的「生成视频」入口
 
 **数据**
 
@@ -131,7 +163,10 @@
 
 ## 构建
 
-需要 **JDK 17+** 与 Android SDK 36。无子模块、无 NDK/CMake 依赖（0.5.0 起不含任何原生代码）。
+需要 **JDK 17+** 与 Android SDK 36。无子模块；应用本体不需要 NDK/CMake。**唯一原生依赖**是可选
+隧道引擎，以预编译 AAR 入库（`app/libs/libbox.aar`，仅 arm64-v8a），普通 Gradle 构建无需 Go
+工具链与网络。引擎由 sing-box 锁定 tag 源码自建，构建脚本（`scripts/build-libbox.ps1`）、构建
+参数与校验和均入库——见 [NOTICE.md](NOTICE.md)。仍无任何本机推理。
 
 ```bash
 git clone https://github.com/jiannan614/Jnna-Chat.git
@@ -160,8 +195,11 @@ Gitee 镜像（最新代码优先推送）：<https://gitee.com/jiannan614/Jnna-
 
 ```
 app/src/main/java/uk/jnna/chat/
-├── api/           提供商适配（openai/）、HTTP、流式解析
-├── data/          Room 数据库、设置、导入导出、备份、默认提示词、国产预设
+├── api/           提供商适配（openai/ anthropic/ google/ video/）、HTTP、流式解析
+├── data/          Room 数据库、设置、导入导出、备份、默认提示词、厂商预设、隧道节点/分流存储
+├── di/            手动容器、代理设置同步器
+├── tunnel/        内嵌隧道引擎：libbox 桥接、生命周期控制器
+├── model/         模型级能力表（思考档位、媒体三分类、生图范式）
 ├── viewmodel/     会话运行时：命令邮箱、生成管线、上下文装配、Compact、分支
 ├── ui/            chat/（列表、输入框、侧边栏）、settings/、onboarding/、theme/、common/
 ├── diagnostics/   本地诊断事件缓冲（开发者模式）
@@ -182,7 +220,12 @@ app/src/main/java/uk/jnna/chat/
   `tasks` / `loops` / `embeddings` 表结构保留但不再写入。
 - 群聊为 BETA 实验性功能：不保证完善，不进主卖点。
 - MiniMax 不提供推理档位（官方未文档化该字段）；豆包 `auto` 思考态的 UI 开关待做。
-  海外厂商预设（GPT / Grok / Gemini / Claude / MiMo）尚未提供。
+- **海外预设与生成链路为「已接入、未实测」**：五家海外厂商、生图与生视频按官方文档快照实现，
+  尚未用真实 API Key 做过端到端验证；表述请用「支持」，不要用「稳定 / 全面兼容」。
+- **隧道引擎**：仅 arm64 设备（32 位保持直连）；无后台保活（进程被杀隧道即断）；无连接级
+  「命中哪条规则」可解释性（锁定版本的 sing-box 无该接口）；分流规则暂无 JSON 导入导出。
+  引擎已通过 JVM 单测与编译，**尚未在真机上运行验证**。
+- 生视频暂不支持图生视频，也没有按厂商计费展示视频用量。
 
 ---
 
@@ -194,6 +237,7 @@ app/src/main/java/uk/jnna/chat/
 - 本分支对源码的修改、删除与行为变化，按 GPL-3.0 §5(a) 逐项列在 [NOTICE.md](NOTICE.md)。
 - 上游版权声明与许可证全文完整保留；本仓库即对应的完整源代码。
 - AndroidX、Compose、Room、OkHttp 等依赖各自保留其 Apache-2.0 / MIT 许可，全文见应用内「关于 → 开源许可」。
+- 可选隧道引擎为 **sing-box / libbox**（Copyright SagerNet，**GPL-3.0**），从锁定 tag v1.12.9 源码自建；构建脚本、参数与校验和见 [NOTICE.md](NOTICE.md)。
 
 如果你再分发本应用或其修改版，请同样保留上述声明、注明修改，并以 GPL-3.0 提供完整源码。
 

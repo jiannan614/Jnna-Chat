@@ -153,6 +153,10 @@ internal fun ComposerFunctionDrawer(
     imageGenerationVisible: Boolean = false,
     imageGenerationModelLabel: String = "",
     onImageGenerationClick: () -> Unit = {},
+    /** True only when at least one video model is enabled (design decision: the video config slot). */
+    videoGenerationVisible: Boolean = false,
+    videoGenerationModelLabel: String = "",
+    onVideoGenerationClick: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -268,6 +272,16 @@ internal fun ComposerFunctionDrawer(
                         labelRes = R.string.image_gen_drawer_entry,
                         supporting = imageGenerationModelLabel.takeIf(String::isNotBlank),
                         onClick = onImageGenerationClick,
+                    ),
+                )
+            }
+            if (videoGenerationVisible) {
+                add(
+                    DrawerCell(
+                        icon = Icons.Default.Videocam,
+                        labelRes = R.string.video_gen_drawer_entry,
+                        supporting = videoGenerationModelLabel.takeIf(String::isNotBlank),
+                        onClick = onVideoGenerationClick,
                     ),
                 )
             }

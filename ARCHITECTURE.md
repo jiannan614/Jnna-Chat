@@ -1,6 +1,6 @@
 # Jnna 架构说明
 
-**适用版本：1.3.0（`uk.jnna.chat`）**
+**适用版本：1.5（`uk.jnna.chat`）**
 本文描述**当前代码**的结构与所有权边界，不描述上游 Agora 的智能体平台。上游遗留的架构说明已随
 `docs/` 与相关模块契约一并清理；需要追溯上游设计时请查阅上游仓库。
 
@@ -20,10 +20,14 @@
 | 并发 | kotlinx.coroutines，结构化作用域 + 单会话命令邮箱 |
 
 只有远端 API 提供商：DeepSeek 内置、9 家国产预设（千问/豆包/混元/智谱 GLM/Kimi/文心/星火/MiniMax/阶跃）、
-Ollama（本机 HTTP 端点）与用户自建的 OpenAI 兼容端点。0.5.0 移除了本机 llama.cpp 推理；0.6.0 起 Ollama
-仅作为 OpenAI 兼容端点接入，应用本体仍不含任何本地推理与原生代码。
+5 家海外预设（GPT/Grok/Gemini/Claude/MiMo）、Ollama（本机 HTTP 端点）与用户自建端点
+（可选 OpenAI 兼容 / Google 原生 / Anthropic 原生协议）。0.5.0 移除了本机 llama.cpp 推理；0.6.0 起
+Ollama 仅作为 OpenAI 兼容端点接入，应用本体不含任何本地推理。**唯一的原生依赖**为可选网络隧道
+引擎 sing-box libbox（`app/libs/libbox.aar`，仅源码构建、构建方式入库，见 §11）；除此之外无
+NDK/CMake/JNI 源码。
 
-请求层有两条投影路径，二者互斥：
+请求层有两条投影路径，二者互斥（仅适用于 OpenAI 兼容协议；Anthropic / Google 原生 provider
+自带请求体投影，不经方言表）：
 
 - **厂商方言**（`api/DomesticRequestAdapter.kt` 读 `data/VendorDialectTable.kt`）：方言表是请求体
   改写的唯一真相——思考开关形状、推理强度枚举、联网字段、长度字段（`max_tokens` /
@@ -56,8 +60,14 @@ uk.jnna.chat
 ├── api/                     提供商协议层
 │   ├── LlmProvider.kt       Provider 接口与 StreamEvent 定义
 │   ├── openai/              OpenAI 兼容实现：BaseOpenAiProvider、DeepSeekProvider、CustomOpenAiProvider
+│   ├── anthropic/           Anthropic 原生 Messages 协议（端点/转换/请求体/SSE 四文件）
+│   ├── google/              Google 原生 generateContent 协议（同构四文件，含内嵌生图落盘）
+│   ├── video/               生视频统一异步作业：三方言 wire 表、提交/轮询/下载客户端
 │   └── util/tokens/bpe/     o200k 分词表解析（云端上下文估算）
-├── data/                    Room 实体与 DAO、设置、导入导出、备份、内置提示词、厂商预设（云 + 本机）
+├── data/                    Room 实体与 DAO、设置、导入导出、备份、内置提示词、厂商预设（云 + 本机）、隧道节点/分流规则存储
+├── di/                      手动容器与代理设置同步器（存储键 → HttpClient 代理槽）
+├── tunnel/                  内嵌隧道引擎：libbox 桥接、生命周期控制器、进程级单例
+├── model/                   模型级能力表（思考档位、媒体三分类、生图范式）
 ├── group/                   群聊纯策略：路由、打标、事实卡、上下文装配、转录去污染、串行驱动
 ├── viewmodel/              会话运行时：邮箱、生成管线、上下文、Compact、分支、标题生成、记忆与群回合协调
 ├── ui/
@@ -144,6 +154,12 @@ uk.jnna.chat
 - **生图桥**：文本模型在正文写 `<image_ops>` 申请生图，`ImageBridgeDispatcher` 把申请发布到
   进程级状态流，界面即时弹确认窗（不写消息卡片）；确认后才发起生图作业（`ImageJobRegistry`），
   结果落进消息图片列。申请展示前与群转录渲染前都剥离生图标记，避免协议泄漏进历史。
+  生图模型分两种范式：独立端点（OpenAI / xAI）与聊天内嵌（Gemini，provider 自己落盘后经
+  既有 `StreamEvent.ImageGenerated` 发图，不换 provider）。
+- **生视频**：视频模型占用普通 provider 槽（`VideoGenerationProvider`），提交 → 15s 轮询 →
+  下载落盘（`GeneratedVideoStore`，512MB 上限）；本地轮询上限 30 分钟，超时**不判失败**——
+  卡片保留厂商作业号，重开会话只续查一次、绝不重复提交。每次提交先经确认闸门
+  （`VideoSendConfirmationGate`）与独立每日额度（默认 20 可调）；时长 1–60 秒透传厂商。
 - **取消与 Stop**：`GenerationStopAdapter` 与 `StreamScope` 保证取消信号先到流、再到持久化；
   终态写入是幂等的，重复回调不会产生第二条 Run。
 
@@ -162,6 +178,13 @@ uk.jnna.chat
 |---|---|---|
 | DeepSeek | `DeepSeekProvider` | 内置，默认 `https://api.deepseek.com`；flash 系模型支持服务端托管联网工具 |
 | 国产预设 | `CustomOpenAiProvider` | 9 家国产预设（`data/DomesticProviders.kt`）选中即创建底层 custom 记录（官方 baseUrl + 方言 + 文本模型种子清单）；自建任意端点默认按接口地址域名判定方言，非官方域名走兼容模式（只发标准 OpenAI 字段、不提供联网） |
+| 海外预设 | `CustomOpenAiProvider` / `AnthropicMessagesProvider` / `GeminiGenerateContentProvider` | GPT / Grok / MiMo 走 OpenAI 兼容 + Responses 联网（各自 pin 方言）；Claude 走 Anthropic 原生 Messages（`api/anthropic/`，提示缓存 `cache_control` 5m/1h）；Gemini 走 Google 原生 generateContent（`api/google/`，思考按家族 `thinkingBudget` / `thinkingLevel` 二选一）。五条预设与国产预设同列一份内置列表（`data/OverseasProviders.kt`） |
+
+**原生协议 provider** 直接实现 `LlmProvider`，不改 `BaseOpenAiProvider`：Anthropic 四文件分工
+（端点与请求头 / 消息转换 / 请求体投影 / SSE 解析，完成判定只认 `message_stop`）；Google 同构
+（`x-goog-api-key`、顶层 `systemInstruction`、`role:"model"`、完成判定只认 `finishReason`，
+内嵌生图模型发 `responseModalities:["TEXT","IMAGE"]` 并逐帧 drain `inlineData` 落盘）。
+自定义供应商的协议是用户选择（OpenAI 兼容 / Google 原生 / Anthropic 原生），不按域名猜测。
 
 **注册表**：`viewmodel/ProviderRegistry.kt` 持有内置提供商实例；custom 提供商按持久化记录动态构造，
 记录来源于国产预设与用户自建的兼容模式端点。`Constants` 中的 `PROVIDER_LOCAL` / `PROVIDER_OLLAMA`
@@ -179,6 +202,11 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
 能力判断（UI 可点性、请求声明、提示词附注）读同一张能力表，不支持的模型与兼容模式端点一律按
 「联网关」呈现且不显示开关，不会出现「开关亮着但请求没带工具」。`ChatCitationEvents` 把响应
 `delta.annotations` 里的 `url_citation` 转成 `StreamEvent.CitationUpdate`，由消息层渲染来源列表。
+原生协议自带 server tool，不经 OpenAI 形状的能力门：Anthropic 声明
+`web_search_20250305`（`max_uses:5`），`server_tool_use` / `web_search_tool_result` 帧渲染为
+托管工具段并产出引用；Gemini 声明 `googleSearch` 接地，`groundingChunks[].web` 按 URL 去重
+成引用，`webSearchQueries` 原文透出（Google 条款要求展示搜索建议）。MiMo 联网字段形状未见
+官方文档，失败关闭（隐藏开关、不发任何搜索字段）。
 
 ## 8. 持久化与数据
 
@@ -251,7 +279,36 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
   「群设置」页（侧边栏群会话长按菜单进入）。「+」面板与侧边栏互斥：拉侧边栏自动收起面板，
   展开面板时侧边栏手势不生效。
 
-## 11. UI 层
+## 11. 网络代理与隧道
+
+**代理槽位只有一个所有者**：手动代理设置或内嵌隧道引擎，二者互斥。
+
+- **手动代理**（`di/ProxySettingsSynchronizer.kt`）：设置里的七个代理键经 `resolve()` 纯函数
+  交给 `HttpClient.setProxy`；关闭 / host 为空 / 端口越界一律 `setProxy(null)`（失败关闭）。
+  回环与三个私网段**强制 bypass**（本机 Ollama 不会被绕进代理），用户 bypass 列表按
+  `,` / 换行 / `;` / 空格切分去重合并。应用失败只记日志，不影响进程。
+- **节点与解析**（`data/TunnelUriParser.kt` / `TunnelNodeStore.kt`）：VLESS / Shadowsocks
+  （SIP002 与 legacy 全 base64）/ Trojan 分享链接批量导入；端口不可用直接判失败，其余缺字段
+  记入 `unparsableFields` 并保留 `raw` 原文。节点存独立 DataStore `tunnel_nodes`，按
+  `dedupeKey` 去重。REALITY（公钥 / short id）、uTLS 指纹、ALPN、WS Host、gRPC 服务名、
+  SS 插件参数均结构化收敛，未知 query 键进 `unparsableFields` 而非静默丢弃。
+- **引擎**（`tunnel/LibboxTunnelEngine.kt`）：sing-box v1.12.9 源码自建的 `libbox.aar`
+  （仅 arm64-v8a，构建脚本与校验和见 NOTICE）。只起**本地 SOCKS inbound（127.0.0.1:动态端口）**，
+  不使用 VpnService / TUN / `BIND_VPN_SERVICE`，只服务本应用自身请求。32 位设备先查
+  `Build.SUPPORTED_ABIS`，不支持则报本地化的「仅支持 arm64 设备」，保持直连。
+- **生命周期**（`tunnel/TunnelEngineController.kt`）：停旧引擎 → `ServerSocket(0)` 探端口 →
+  `TunnelConfigBuilder` 生成配置 → 启引擎 → `HttpClient.setProxy(SOCKS)`。**任何失败都停引擎
+  并把代理槽位还给手动代理设置（失败即直连）**。启用中节点持久化在 `TunnelSelectionStore`，
+  冷启只提示恢复、不静默启动。无前台 Service：隧道与进程同生共死，不存在代理残留中间态。
+- **分流**（`data/TunnelRoutingRule.kt` / `TunnelRuleStore.kt`）：独立 DataStore `tunnel_rules`；
+  `mergeRules` 纯函数，内置 12 个国产厂商端点直连规则**可关不可删**；私网段 / loopback 与
+  `.local` 后缀强制前插 direct；`route.final = proxy`。端口规则解析失败整条丢弃（空 matcher
+  会被引擎读成「匹配全部」）。用户规则可加 / 删 / 排序 / 开关，UI 在
+  `ui/settings/SettingsTunnelRulesPage.kt`。
+- **已知边界**：无连接级「命中哪条规则」可解释性（v1.12.9 经典 BoxService 无该接口）；
+  规则导入导出（JSON）未做；引擎真机验证待完成（见 CHANGELOG 1.5 验证节）。
+
+## 12. UI 层
 
 - `ChatApp` 是会话页的根：消息列表 + 输入框 + 侧边栏 + 覆盖层。输入框不再是可展开的全屏模式，
   高度上限为窗口的 1/3，超出后在框内滚动。
@@ -271,6 +328,12 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
   `bubble`）；AI 操作条为「复制/分享/更多」，分支/重新生成/耗时收进「更多」。
 - 生图与媒体：生图申请即时弹窗（进程级状态流，见 §5）；`FullScreenMediaViewer` 支持图片与视频，
   下载按钮把图片存 `Pictures/Jnna`、视频存 `Movies/Jnna`，按真实类型落盘，提示画在看图器窗口内。
+  生视频卡片（`GeneratedVideoCard`）不做缩略图，显示真实状态 / 厂商状态词 / 时长与体积，
+  超时未决态保留厂商作业号；「+」抽屉新增「生成视频」入口（`VideoModelPickerDialog`），
+  会话选择器与手动压缩只列聊天模型（媒体三分类）。
+- 网络与代理页（`SettingsNetworkProxyPage`）：本地代理段逐项编辑；隧道段节点卡含协议、地址、
+  SNI、传输层与 `unparsableFields` 警示，「启用此节点」单选互斥；引擎状态卡显示
+  未启用 / 启动中 / 运行中（节点名 + 端口）/ 失败原因，附「停用」「恢复上次节点」。
 - 侧边栏：归档区置顶（归档 → 置顶 → 日期分组）；「新建群聊」「新对话」按钮压暗以适配深色抽屉。
 - 动效：`LocalAgoraMotionPolicy` 统一控制空间过渡与连续动画，系统「移除动画」时自动降级；
   页面级切换统一走 `GuardedAnimatedContent`（弹簧滑动 + 缩放 + 300ms 淡入）。
@@ -278,15 +341,20 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
   视觉效果材质选择为单行下拉；宽屏走 `SettingsTwoPane` 双栏。返回键统一返回上层
   （群设置/记忆子页均有拦截，不再穿透退出 App）。
 
-## 12. 构建与验证
+## 13. 构建与验证
 
 - `./gradlew :app:assembleFdroidRelease` 产出 release APK；`:app:compileFdroidReleaseKotlin` 可单独做编译检查。
+- **原生依赖仅一处**：`app/libs/libbox.aar`（预编译入库，普通 Gradle 构建无需网络与 Go 工具链）；
+  重建方式见 `scripts/build-libbox.ps1`（锁定 tag v1.12.9，gomobile bind，android/arm64）。
+  应用本体仍无 NDK/CMake/JNI 源码。
 - `verifyKotlinFileSize`：手写 Kotlin 单文件上限 **800 行**，超限按职责拆分（基线见 `config/kotlin-source-size-baseline.txt`）。
 - 单元测试覆盖状态机、分支、导入导出、请求组装、源码合约（如启动路径无阻塞调用）。
+  当前基线：2561 条，5 条历史遗留失败（群迁移合约 / 消息来源 / 记忆操作卡 / 数据控制导入策略），
+  隧道引擎的真机项（启停 / 切换节点 / 实际生效 / 分流命中）未验。
 - CI：`.github/workflows/build.yml` 先跑 `build-logic` 与 `:app` 单测，再构建 F-Droid release；
   `v*` 标签触发 Release 附件上传。
 
-## 13. 架构不变量
+## 14. 架构不变量
 
 以下约束仍然有效，修改代码时必须同时满足：
 
@@ -300,8 +368,10 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
 8. 用户数据优先：不丢失、不重复、不乱序、不扩大删除范围、不静默覆盖消息与附件。
 9. 锁只保护有界决策，不跨网络、Provider、JNI 或长时间挂起持有。
 10. 不为单个功能新建并行的生成、队列、Stop、结算、上下文或分支管线。
+11. HttpClient 的代理槽位只有一个所有者（手动代理设置或隧道引擎）；引擎任何失败都停引擎
+    并归还槽位，失败即直连，不留「代理挂着但引擎没了」的中间态。
 
-## 14. 遗留代码说明
+## 15. 遗留代码说明
 
 上游的若干结构被保留但已不参与主流程，修改时不要误以为它们仍然生效：
 

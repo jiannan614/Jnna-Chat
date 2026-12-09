@@ -109,6 +109,14 @@ enum class ImagesWireDialect(
     ARK_SEEDREAM("n", "size", "response_format"),
 
     /**
+     * xAI `grok-imagine-image-*` — same endpoint and same `n` / `response_format`, but the output
+     * geometry is `aspect_ratio` + `resolution` and **`size` is explicitly unsupported**, so the
+     * app's `WxH` size is translated instead of forwarded. `b64_json` is requested on purpose: the
+     * `url` form is a temporary link that would need a second download.
+     */
+    XAI("n", null, "response_format"),
+
+    /**
      * DashScope / Qwen — same `n` + `size`, but no `response_format`: the compatible endpoint
      * answers with `data[].url`, and asking for `b64_json` is not part of its documented shape.
      */
@@ -126,6 +134,7 @@ enum class ImagesWireDialect(
             VendorFlavor.QWEN -> DASHSCOPE
             VendorFlavor.GLM -> ZHIPU_COGVIEW
             VendorFlavor.SILICONFLOW -> SILICONFLOW
+            VendorFlavor.XAI -> XAI
             else -> OPENAI
         }
     }
@@ -300,7 +309,13 @@ class OpenAiImagesClient(
             val response = transport.post(endpointUrl, body, headers, callTimeoutMillis)
             if (response.isSuccessful) return response
             if (response.code != HTTP_NOT_FOUND) {
-                emit(StreamEvent.Error(providerHttpError(response.code, response.body).withAttempt(endpointUrl)))
+                emit(
+                    StreamEvent.Error(
+                        providerHttpError(response.code, response.body)
+                            .withAttempt(endpointUrl)
+                            .withVerificationHint(),
+                    ),
+                )
                 return null
             }
         }
@@ -366,6 +381,17 @@ class OpenAiImagesClient(
     private fun GenerationError.Api.withAttempt(url: String): GenerationError.Api =
         copy(message = "$message (POST $url)")
 
+    /**
+     * Design decision：the vendor's own text stays first and untranslated; a one-line Chinese note is appended
+     * only when the failure is the documented OpenAI account gate, because that one is otherwise
+     * indistinguishable from a wrong key or a bad prompt.
+     */
+    private fun GenerationError.Api.withVerificationHint(): GenerationError.Api {
+        val haystack = listOfNotNull(code, type, message).joinToString(" ").lowercase()
+        if (!haystack.contains("verif") && !haystack.contains("organization")) return this
+        return copy(message = "$message\n$OPENAI_VERIFICATION_HINT")
+    }
+
     private suspend fun parseImagePayloads(
         rawBody: String,
         requestedCount: Int,
@@ -386,8 +412,21 @@ class OpenAiImagesClient(
                         message = errorObject?.stringOrNull("message")
                             ?: errorObject?.stringOrNull("detail")
                             ?: root["error"].toString(),
-                    )
+                    ).withVerificationHint(),
                 )
+            )
+            return null
+        }
+        // xAI reports a moderation refusal on a 200: there is no image to show and no error status.
+        root.stringOrNull("block_reason")?.takeIf { it.isNotBlank() }?.let { reason ->
+            emit(
+                StreamEvent.Error(
+                    GenerationError.Api(
+                        code = null,
+                        type = "image_blocked",
+                        message = "The image request was blocked by moderation (block_reason=$reason).",
+                    ),
+                ),
             )
             return null
         }
@@ -544,7 +583,24 @@ class OpenAiImagesClient(
         dialect.countField?.let { put(it, request.count) }
         dialect.sizeField?.let { put(it, request.size) }
         dialect.responseFormatField?.let { put(it, DEFAULT_RESPONSE_FORMAT) }
+        if (dialect == ImagesWireDialect.XAI) {
+            // xAI rejects `size`; geometry is an aspect ratio plus a resolution tier.
+            put("aspect_ratio", xaiAspectRatio(request.size))
+            put("resolution", XAI_RESOLUTION_TIER)
+        }
     }.toString()
+
+    /**
+     * The app's three protocol sizes expressed as an xAI aspect ratio.
+     *
+     * `1024x1792` and `1792x1024` are the closest documented ratios `9:16` / `16:9`; anything else
+     * (including a size a caller invented) falls back to square rather than being rejected.
+     */
+    private fun xaiAspectRatio(size: String): String = when (size.trim().lowercase()) {
+        "1024x1792", "9:16" -> "9:16"
+        "1792x1024", "16:9" -> "16:9"
+        else -> "1:1"
+    }
 
     private fun invalidResponse(message: String): GenerationError.Api = GenerationError.Api(
         code = null,
@@ -575,6 +631,20 @@ class OpenAiImagesClient(
         const val IMAGES_PATH: String = "images/generations"
         const val MAX_IMAGES_PER_REQUEST: Int = 4
         const val DEFAULT_RESPONSE_FORMAT: String = "b64_json"
+
+        /**
+         * xAI's output tier. The app never asks for more than `1024` on its longest edge, so `1k` is
+         * the tier that matches it; sending `2k` would silently raise the bill.
+         */
+        const val XAI_RESOLUTION_TIER: String = "1k"
+
+        /**
+         * Design decision: appended — never substituted — to the vendor's own error text when the failure is
+         * OpenAI's documented organization-verification gate for the image models.
+         */
+        const val OPENAI_VERIFICATION_HINT: String =
+            "（提示：OpenAI 生图模型要求账号完成 organization verification，未验证的 key 会返回该错误；" +
+                "原始错误见上。）"
 
         /** DashScope's OpenAI-compatible prefix, added for any DashScope host. */
         const val DASHSCOPE_COMPATIBLE_PREFIX: String = "/compatible-mode/v1"

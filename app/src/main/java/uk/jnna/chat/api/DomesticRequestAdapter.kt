@@ -127,8 +127,13 @@ internal object DomesticRequestAdapter {
      *
      * The five shapes are the whole point of the table: an object switch, a boolean plus a budget,
      * an effort-only field whose off value means "off", a nested output config, and nothing at all.
+     *
+     * `internal` rather than `private` so a test can project a hand-built dialect: the defensive
+     * branches of [ThinkingSpec.EffortPlain] ("off omits the field", "no effort omits the field")
+     * are unreachable through the shipped entries, whose capabilities forbid disabling thinking and
+     * always resolve an effort.
      */
-    private fun OpenAiChatRequest.projectThinking(
+    internal fun OpenAiChatRequest.projectThinking(
         config: ProviderConfig,
         dialect: VendorDialect,
         resolved: ResolvedThinking,
@@ -173,6 +178,10 @@ internal object DomesticRequestAdapter {
             }
             if (value == null) this else withEffort(spec.effortField, value)
         }
+        // No off value exists: "thinking off" and "no effort selected" both omit the field, so the
+        // vendor default stands. OpenAI's reasoning models reject an invented off string.
+        is ThinkingSpec.EffortPlain ->
+            if (disabled || effort == null) this else withEffort(EffortField.REASONING_EFFORT, effort)
         is ThinkingSpec.OutputConfig -> copy(
             outputConfig = buildJsonObject { put(spec.key, effort ?: "low") },
         )

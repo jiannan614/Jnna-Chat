@@ -4,7 +4,7 @@ English | [简体中文](README.zh-CN.md)
 
 **A cloud-only, BYOK Android chat client, derived from [newo-ether/Agora](https://github.com/newo-ether/Agora).**
 
-- `uk.jnna.chat` · 1.3.0 · Android 8.0+ (API 26) · target API 36
+- `uk.jnna.chat` · 1.5 · Android 8.0+ (API 26) · target API 36
 - Licensed **GNU GPL-3.0** ([LICENSE](LICENSE)) · modification notice in [NOTICE.md](NOTICE.md)
 
 > This is an independent derivative of Agora. It is **not** an official Agora build and is not
@@ -30,10 +30,12 @@ Key differences from upstream (full list in [NOTICE.md](NOTICE.md)):
 |---|---|---|
 | Scope | agent platform | chat client |
 | Tool layer | tool calling, MCP, multi-round loop | none; requests declare no client tools |
-| Cloud providers | 8 built in | one built-in list: DeepSeek + 9 Chinese vendor presets (Qwen, Doubao, Hunyuan, GLM, Kimi, ERNIE, Spark, MiniMax, StepFun) + Ollama; every other vendor is added as an OpenAI-compatible endpoint |
+| Cloud providers | 8 built in | one built-in list: DeepSeek + 9 Chinese vendor presets (Qwen, Doubao, Hunyuan, GLM, Kimi, ERNIE, Spark, MiniMax, StepFun) + 5 overseas presets (GPT, Grok, Gemini, Claude, MiMo) + Ollama; custom endpoints choose OpenAI-compatible, Google-native or Anthropic-native protocol |
 | Chinese vendors | — | 9 presets with deep adaptation: thinking levels and search switches map onto each vendor's official fields, per model; other endpoints run in compatibility mode |
+| Overseas vendors | — | Claude speaks the native Anthropic Messages protocol (prompt caching, hosted web search); Gemini speaks native generateContent (family-specific thinking, grounding search with citations); GPT / Grok / MiMo use the Responses API for search |
 | On-device inference | — | none. No llama.cpp, JNI or GGUF; Ollama is reached only as an OpenAI-compatible endpoint, and model output is still moderated by the provider |
-| Web search | pluggable search providers + fetch tools | server-side search routed by vendor protocol: DeepSeek flash hosted tool (with citations), GLM/Spark nested tools, Qwen/Hunyuan/ERNIE body switches, MiniMax Responses; compatibility-mode endpoints get no search |
+| Web search | pluggable search providers + fetch tools | server-side search routed by vendor protocol: DeepSeek flash hosted tool (with citations), GLM/Spark nested tools, Qwen/Hunyuan/ERNIE body switches, MiniMax/GPT/Grok Responses, Anthropic `web_search`, Gemini `googleSearch` grounding; compatibility-mode endpoints get no search |
+| Network proxy | system-wide proxy assembly | app-scoped only: a local proxy that actually applies, plus an embedded tunnel engine (sing-box libbox) with custom routing rules — no VPN permission, no device-wide traffic |
 | Automation / sandbox / WebUI / remote | yes | removed |
 | Memory / semantic index | agent memory + RAG | upstream systems removed; a lightweight long-term memory of our own (local, off by default — see Features), no semantic index |
 | Application id | `com.newoether.agora` | `uk.jnna.chat` |
@@ -89,8 +91,11 @@ written into prose is stripped in both the display layer and the request replay 
   inherit entities from the previous member's reply.
 - BETA: rough edges expected, interaction and behaviour may change.
 
-**Image generation and media**
+**Image and video generation**
 
+- Two image paradigms: **standalone endpoints** (OpenAI, xAI) and **chat-inline models** (Gemini
+  Nano Banana family, the provider saves the image itself). xAI receives `aspect_ratio` instead of
+  the `size` it does not support; vendor content blocks surface as an explicit "image blocked" error.
 - When a text model asks to draw, an **instant confirmation dialog** pops up (title, the model's
   prompt, model · size). Confirm to start the job; ignore — or tap outside / press Back — and
   nothing is sent and no quota is spent. Multiple requests queue one at a time.
@@ -99,9 +104,33 @@ written into prose is stripped in both the display layer and the request replay 
   line shows "generated · model · size · elapsed" with real milliseconds.
 - Generated images land in the message's image column: vision models automatically receive the
   latest one with your next message; image-to-text models transcribe and cache it.
+- **Text-to-video** across OpenAI `/videos`, xAI and Google Veo as one async job model: submit →
+  poll → automatic download. The local poll ceiling (30 min) is **not a failure** — the card keeps
+  the vendor job id, and reopening the conversation checks it exactly once, never resubmitting.
+  Clip length is a 1–60 s pass-through (quick picks are suggestions only). Every submission is
+  confirmed first and charged against a separate daily quota (default 20, adjustable).
 - The fullscreen viewer plays images **and videos** and has a one-tap download button: images save
   to `Pictures/Jnna`, videos to `Movies/Jnna`, with the real format/extension and an in-window
   success/failure toast.
+
+**Network: proxy and tunnel**
+
+- The local proxy settings (type / host / port / user / password / bypass) **actually apply** to
+  this app's own requests. Loopback and private ranges are always bypassed — a local Ollama is
+  never pushed through a proxy.
+- Import tunnel share links in bulk: **VLESS / Shadowsocks (SIP002 and legacy) / Trojan**, with
+  REALITY, uTLS fingerprints, ALPN, WS host, gRPC service name and SS plugin parameters. Fields
+  that cannot be parsed are flagged, never silently dropped; the raw URI stays copyable.
+- **Embedded tunnel engine** (sing-box libbox, built from source at a locked tag): enable a node
+  with one tap and this app's requests go through it. The engine only listens on a loopback SOCKS
+  port — **no VpnService / TUN, no VPN permission, no device-wide traffic**.
+- **Custom routing rules**: domain suffix / keyword / IP range / port matchers with proxy / direct /
+  block actions; add, delete, reorder, toggle. Built-in direct rules for Chinese vendor endpoints
+  can be disabled but not deleted; private ranges and loopback are always direct.
+- **Fail-direct**: any engine failure hands the proxy slot back and connectivity returns to normal.
+  Cold start never reconnects silently — the last node is offered as an explicit "restore" action.
+  No background keep-alive: the tunnel lives and dies with the app process.
+- Engine is **arm64-v8a only**; on 32-bit devices it reports "unsupported" and stays direct.
 
 **Composer and the "+" drawer**
 
@@ -121,19 +150,28 @@ written into prose is stripped in both the display layer and the request replay 
 
 - **DeepSeek** (built in): server-side `deepseek_web_search` with citation sources.
 - **One built-in provider list**: DeepSeek, Qwen, Doubao, Hunyuan, GLM, Kimi, ERNIE, Spark, MiniMax,
-  StepFun and Ollama, each with its own icon; SiliconFlow and other aggregators are added as custom
-  endpoints.
+  StepFun, **GPT, Grok, Gemini, Claude, MiMo** and Ollama, each with its own icon; SiliconFlow and
+  other aggregators are added as custom endpoints.
 - **9 Chinese vendor presets** (deep adaptation): thinking switches, effort enums, search fields and
   length fields follow each vendor's official documentation, per model — a single dialect table is
   the source of truth. Doubao's `auto` third state is wired on the request side (UI switch pending).
-- **Custom providers**: dialect is inferred **only from the endpoint's domain** (official vendor
-  domains get their dialect; everything else runs in compatibility mode), and can be set manually
-  among 13 dialects. Compatibility mode sends the standard OpenAI body only and **offers no web
+- **Native overseas protocols**: Claude uses the Anthropic Messages API (prompt caching 5 m / 1 h,
+  hosted `web_search`); Gemini uses Google generateContent (thinking budget vs level by model
+  family, `googleSearch` grounding with citation sources and the vendor's search queries shown).
+  GPT / Grok use the Responses API for search; MiMo's search field shape is undocumented, so its
+  search switch is hidden (fail-closed).
+- **Custom providers**: choose the protocol (OpenAI-compatible / Google-native / Anthropic-native).
+  On the OpenAI-compatible path, dialect is inferred **only from the endpoint's domain** (official
+  vendor domains get their dialect; everything else runs in compatibility mode) and can also be
+  picked manually from the full list — the stored pick is never migrated, and the resolved dialect
+  is shown next to it. Compatibility mode sends the standard OpenAI body only and **offers no web
   search** — renamed relay models are never mistaken for a vendor's own.
 - **Ollama (compatibility mode)** at `http://127.0.0.1:11434/v1`, no API key, model list from `/models`.
 - Thinking levels are clamped to each model's documented enum (e.g. DeepSeek low/high/max, GLM 5.2
   seven levels vs 5.3 three, MiniMax none) and mapped to the fields the vendor accepts; sampling
   parameters are stripped in thinking mode where the vendor requires it.
+- Media models are classified chat / image / video: the conversation picker and manual compaction
+  list chat models only; the "+" drawer has a dedicated "Generate video" entry.
 
 **Data**
 
@@ -174,8 +212,11 @@ written into prose is stripped in both the display layer and the request replay 
 
 ## Build
 
-JDK 17+ and Android SDK 36 only. No submodules, no NDK/CMake — the project contains no native code
-since 0.5.0.
+JDK 17+ and Android SDK 36. No submodules; the app itself needs no NDK/CMake. The single native
+dependency is the optional tunnel engine, shipped as a prebuilt AAR (`app/libs/libbox.aar`,
+arm64-v8a only) so a normal Gradle build needs no Go toolchain or network. It is built from sing-box
+source at a locked tag; the build script (`scripts/build-libbox.ps1`), build parameters and
+checksums are committed — see [NOTICE.md](NOTICE.md). There is still no on-device inference.
 
 ```bash
 git clone https://github.com/jiannan614/Jnna-Chat.git
@@ -212,8 +253,11 @@ oversized files must be split by responsibility, not compressed into fewer lines
 
 ```
 app/src/main/java/uk/jnna/chat/
-├── api/           provider adapters (openai/), HTTP, stream parsing
-├── data/          Room database, settings, import-export, backup, default prompts, CN presets
+├── api/           provider adapters (openai/ anthropic/ google/ video/), HTTP, stream parsing
+├── data/          Room database, settings, import-export, backup, default prompts, vendor presets, tunnel stores
+├── di/            manual container, proxy-settings synchronizer
+├── tunnel/        embedded tunnel engine: libbox bridge, lifecycle controller
+├── model/         model-level capability tables (thinking, media kind, image paradigm)
 ├── viewmodel/     conversation runtime: command mailbox, generation pipeline, context, compact, branches
 ├── ui/            chat/ (list, composer, sidebar), settings/, onboarding/, theme/, common/
 ├── diagnostics/   local diagnostic event buffer (developer mode)
@@ -245,8 +289,16 @@ release history.
   structures are kept for the migration chain but no longer written.
 - Group chat is BETA and experimental: not guaranteed complete, not a headline feature.
 - MiniMax offers no effort levels (the field is undocumented on its OpenAI-compatible API); Doubao's
-  `auto` thinking state has no UI switch yet. Overseas vendor presets (GPT / Grok / Gemini / Claude /
-  MiMo) are not shipped yet.
+  `auto` thinking state has no UI switch yet.
+- **Overseas presets and generation paths are integrated, not field-verified**: the five overseas
+  vendors, image generation and video generation were implemented against official documentation
+  snapshots; no real API key has exercised them end-to-end yet. Expect wording like "supported",
+  not "stable".
+- **Tunnel engine**: arm64-v8a only (32-bit devices stay direct); no background keep-alive (the
+  tunnel dies with the process); no per-connection "which rule matched" visibility (the locked
+  sing-box version lacks that interface); routing rules have no JSON import/export yet. The engine
+  has passed JVM unit tests and compilation but **has not run on a real device yet**.
+- Video: no image-to-video, and no per-vendor billing display for video usage.
 
 ---
 
@@ -262,6 +314,8 @@ Released under the **GNU General Public License v3.0**, full text in [LICENSE](L
   corresponding source.
 - AndroidX, Compose, Room, OkHttp and other dependencies keep their own Apache-2.0 / MIT terms,
   listed in-app under About → open-source licences.
+- The optional tunnel engine is **sing-box / libbox** (Copyright SagerNet, **GPL-3.0**), built from
+  source at tag v1.12.9; build script, parameters and checksums are in [NOTICE.md](NOTICE.md).
 
 If you redistribute this app or a modified version, keep these notices, state your changes, and
 provide the complete source under GPL-3.0.

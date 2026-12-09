@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import uk.jnna.chat.R
 import uk.jnna.chat.data.CustomProviderConfig
+import uk.jnna.chat.data.ModelMediaKindResolver
 import uk.jnna.chat.data.modelDisplayName
 import uk.jnna.chat.ui.components.clearFocusOnTap
 import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
@@ -105,7 +106,10 @@ internal fun ChatManualCompactDialog(
                         expanded = modelMenu,
                         onDismissRequest = { modelMenu = false },
                     ) {
-                        enabledModels.sorted().forEach { candidate ->
+                        // Design decision: compaction is a text task. A standalone image model or a pure video
+                        // model answers a turn with no text at all, so offering one here would produce
+                        // an empty summary and look like a broken dialog.
+                        ModelMediaKindResolver.chatSelectable(enabledModels).sorted().forEach { candidate ->
                             AgoraDropdownMenuItem(
                                 text = {
                                     Text(modelDisplayName(candidate, modelAliases, customProviders, modelProviderNames[candidate] != false))

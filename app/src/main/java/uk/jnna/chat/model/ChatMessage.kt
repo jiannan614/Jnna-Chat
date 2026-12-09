@@ -38,6 +38,19 @@ data class ToolImageAttachment(
     val sha256: String,
 )
 
+/**
+ * Private-file metadata for a generated video. No width/height: the app never decodes a video to
+ * measure it, and a wrong dimension on a card is worse than none.
+ */
+@Serializable
+data class ToolVideoAttachment(
+    val path: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+    val sha256: String,
+    val durationSeconds: Double? = null,
+)
+
 /** Disposable image presentation; an absent attachment is pending unless the read failed. */
 @Immutable
 data class MarkdownImage(
@@ -81,6 +94,8 @@ data class MessageSegment(
     val toolStructuredResult: String? = null,
     /** Private-file metadata for image content returned by a tool. */
     val toolImages: List<ToolImageAttachment> = emptyList(),
+    /** Private-file metadata for a generated video; empty for every non-video segment. */
+    val toolVideos: List<ToolVideoAttachment> = emptyList(),
     /** Opaque revision for a demand-loaded preview; never persisted or sent to a Provider. */
     @Transient
     val toolImageRequestKey: String? = null,
@@ -133,6 +148,13 @@ object MessageSegmentTypes {
      * [MessageSegment.toolCallId] carries the job identity used for idempotent late patches.
      */
     const val GENERATED_IMAGE = "image"
+
+    /**
+     * One model-returned video, or the live placeholder of a job that has not produced one yet.
+     * Same contract as [GENERATED_IMAGE]: bytes live in app-private files, [MessageSegment.toolVideos]
+     * carries the metadata and [MessageSegment.toolCallId] the job identity.
+     */
+    const val GENERATED_VIDEO = "video"
 }
 
 object ThinkingSegmentDisplayModes {

@@ -36,6 +36,9 @@ internal object VendorDialectTable {
         VendorFlavor.SPARK to spark(),
         VendorFlavor.MINIMAX to minimax(),
         VendorFlavor.STEP to step(),
+        VendorFlavor.OPENAI to openAi(),
+        VendorFlavor.XAI to xAi(),
+        VendorFlavor.MIMO to mimo(),
     )
 
     /**
@@ -508,6 +511,83 @@ internal object VendorDialectTable {
         },
         search = SearchSpec.None,
         token = TokenSpec(TokenField.MAX_TOKENS),
+        sampling = { SamplingSpec.Unrestricted },
+    )
+
+    // ── OpenAI ───────────────────────────────────────────────────────────────
+    // developers.openai.com/api/docs/guides/tools-web-search (hosted `web_search` tool, Responses)
+    // developers.openai.com/api/reference/resources/chat (reasoning_effort, max_completion_tokens)
+
+    private fun openAi() = VendorDialect(
+        flavor = VendorFlavor.OPENAI,
+        // reasoning_effort carries the level and has no off value: an unknown string is a 400, so
+        // "thinking off" omits the field and leaves the model default in charge.
+        thinking = { ThinkingSpec.EffortPlain() },
+        thinkingCapability = {
+            ModelThinkingCapability(
+                // The documented enum is none / low / medium / high plus the GPT-5-family `minimal`;
+                // no value turns reasoning off, so the switch is withheld.
+                canDisableThinking = false,
+                supportedEfforts = listOf("minimal", "low", "medium", "high"),
+                supportsThinkingBudget = false,
+                supportsEffortWithBudget = false,
+            )
+        },
+        // Search exists only as a hosted tool on /v1/responses — Chat Completions documents no
+        // search field, which is why the Chat-side switch stays hidden for this flavor.
+        search = SearchSpec.ResponsesApi,
+        // `max_tokens` is deprecated for the reasoning models and incompatible with
+        // `max_completion_tokens`, so the newer field replaces it.
+        token = TokenSpec(TokenField.MAX_COMPLETION_TOKENS),
+        sampling = { SamplingSpec.Unrestricted },
+    )
+
+    // ── xAI / Grok ───────────────────────────────────────────────────────────
+    // docs.x.ai/developers/tools/web-search (hosted `web_search`, Responses)
+
+    private fun xAi() = VendorDialect(
+        flavor = VendorFlavor.XAI,
+        thinking = { ThinkingSpec.EffortPlain() },
+        thinkingCapability = {
+            ModelThinkingCapability(
+                // docs.x.ai documents reasoning_effort low / high only. **Unverified against a live
+                // key** (batch §7): the model coverage of this enum is not published, so the two
+                // documented levels are offered and nothing is invented.
+                canDisableThinking = false,
+                supportedEfforts = listOf("low", "high"),
+                supportsThinkingBudget = false,
+                supportsEffortWithBudget = false,
+            )
+        },
+        // Live Search `search_parameters` is retired and deliberately never sent.
+        search = SearchSpec.ResponsesApi,
+        // **Unverified**: xAI's OpenAI-compatible reference still documents `max_tokens`; kept as
+        // the legacy field until a live key confirms `max_completion_tokens` is accepted.
+        token = TokenSpec(TokenField.MAX_TOKENS),
+        sampling = { SamplingSpec.Unrestricted },
+    )
+
+    // ── Xiaomi MiMo ──────────────────────────────────────────────────────────
+    // mimo.mi.com/docs/zh-CN/api/chat/responses-post
+
+    private fun mimo() = VendorDialect(
+        flavor = VendorFlavor.MIMO,
+        // MiMo's Responses request takes `reasoning.effort`, and `none` is the documented off
+        // value — so this is the effort-carries-on/off shape, not EffortPlain.
+        thinking = { ThinkingSpec.EffortOnly(offValue = "none") },
+        thinkingCapability = {
+            ModelThinkingCapability(
+                canDisableThinking = true,
+                // One documented level, which renders as an on/off pair rather than a fake slider.
+                supportedEfforts = listOf("low"),
+                supportsThinkingBudget = false,
+                supportsEffortWithBudget = false,
+            )
+        },
+        // The search field shape is unverified (batch §7), so no switch and no body field.
+        search = SearchSpec.None,
+        // The official request example sends `max_completion_tokens`.
+        token = TokenSpec(TokenField.MAX_COMPLETION_TOKENS),
         sampling = { SamplingSpec.Unrestricted },
     )
 }

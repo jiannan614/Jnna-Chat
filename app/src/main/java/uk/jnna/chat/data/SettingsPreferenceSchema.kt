@@ -77,6 +77,11 @@ internal val IMAGE_GEN_MODEL = stringPreferencesKey("image_gen_model")
 internal val IMAGE_GEN_SIZE = stringPreferencesKey("image_gen_size")
 /** §10.5: true = ask before every bridged image request (default); false = allow. */
 internal val IMAGE_GEN_ASK_BEFORE = booleanPreferencesKey("image_gen_ask_before")
+/**
+ * Design decision: the user's daily video cap. There is deliberately **no** "allow without asking" key for
+ * video — a clip is a multi-minute job on the user's own money, so every one is confirmed first.
+ */
+internal val VIDEO_GEN_DAILY_CAP = intPreferencesKey("video_gen_daily_cap")
 internal val SEARCH_CONTEXT_WINDOW = intPreferencesKey("search_context_window")
 internal val SEARCH_MATCH_LIMIT = intPreferencesKey("search_match_limit")
 internal val RAG_THRESHOLD = stringPreferencesKey("rag_threshold")

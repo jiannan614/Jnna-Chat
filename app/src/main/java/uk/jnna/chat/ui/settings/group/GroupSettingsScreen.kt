@@ -83,7 +83,7 @@ fun GroupSettingsScreen(
     val modelAliases by viewModel.settings.modelAliases.collectAsState()
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val imageModels = remember(enabledModels) {
-        enabledModels.filter { ModelImageCapabilityResolver.isImageModel(it) }
+        ModelImageCapabilityResolver.bridgeImageModels(enabledModels)
     }
 
     var editing by remember { mutableStateOf<GroupMemberEntity?>(null) }

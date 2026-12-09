@@ -67,6 +67,25 @@ enum class VendorFlavor(val wireValue: String) {
     /** StepFun — reasoning_effort; web search needs the independent /v1/search API. */
     STEP("step"),
 
+    /**
+     * api.openai.com — `reasoning_effort` with no off value at all, and hosted search only on the
+     * Responses transport (`tools: [{"type": "web_search"}]`).
+     */
+    OPENAI("openai"),
+
+    /**
+     * api.x.ai — `reasoning_effort` low/high, and hosted search only on the Responses transport.
+     * The retired Live Search `search_parameters` is deliberately never sent.
+     */
+    XAI("xai"),
+
+    /**
+     * api.xiaomimimo.com — Responses `reasoning.effort`, where `none` is the documented off value.
+     * Search is declared [WebSearchTransport.NONE] on purpose: the field shape is unverified, and a
+     * switch that silently does nothing is worse than no switch.
+     */
+    MIMO("mimo"),
+
     /** SiliconFlow aggregator — enable_thinking, no vendor web search. */
     SILICONFLOW("siliconflow");
 
@@ -85,8 +104,13 @@ enum class VendorFlavor(val wireValue: String) {
         get() = when (this) {
             DEEPSEEK, GLM, SPARK -> WebSearchTransport.CHAT_TOOLS
             HUNYUAN, QWEN, ERNIE -> WebSearchTransport.CHAT_BODY
-            MINIMAX -> WebSearchTransport.RESPONSES_API
+            // OpenAI and xAI have no Chat-side search field at all: both document search as a
+            // hosted tool on /v1/responses, exactly like MiniMax.
+            MINIMAX, OPENAI, XAI -> WebSearchTransport.RESPONSES_API
             KIMI -> WebSearchTransport.CLIENT_SIDE
+            // MiMo's search field shape is unverified (see the batch §7 blockers), so it fails
+            // closed: no switch, no body field.
+            MIMO -> WebSearchTransport.NONE
             // A hand-added endpoint gets the OpenAI-standard body and nothing else: no web search
             // is offered, so no `web_search_options` is sent and the composer shows no switch. A
             // relay that happens to implement OpenAI's own search field is not something this app
@@ -104,6 +128,21 @@ enum class VendorFlavor(val wireValue: String) {
     val supportsChatWebSearch: Boolean
         get() = supportsHostedWebSearch &&
             webSearchTransport != WebSearchTransport.RESPONSES_API
+
+    /**
+     * Whether a Responses-transport request may declare the hosted `web_search` tool.
+     *
+     * A vendor with a dialect entry answers for itself: search is declared only when its transport
+     * is [WebSearchTransport.RESPONSES_API]. MiMo's search field shape is unverified, so its
+     * transport is [WebSearchTransport.NONE] and the tool is withheld — a tool the endpoint may
+     * reject is worse than no search at all.
+     *
+     * A flavor with **no** dialect entry cannot answer, and must not be silenced: the built-in
+     * OpenAI provider and hand-added relays resolve to [GENERIC] and keep the OpenAI-native switch.
+     */
+    val supportsResponsesWebSearch: Boolean
+        get() = VendorDialectTable.of(this) == null ||
+            webSearchTransport == WebSearchTransport.RESPONSES_API
 
     /**
      * Thinking capability used by the UI (which stops the slider offers) and by effort clamping.
@@ -134,11 +173,22 @@ enum class VendorFlavor(val wireValue: String) {
             SPARK -> "讯飞星火"
             MINIMAX -> "MiniMax"
             STEP -> "阶跃星辰"
+            OPENAI -> "OpenAI"
+            XAI -> "xAI"
+            MIMO -> "小米 MiMo"
             SILICONFLOW -> "SiliconFlow"
             AUTO, GENERIC -> ""
         }
 
     companion object {
+        /**
+         * Every flavor, in declaration order.
+         *
+         * This is the picker's list (design decision, 2026-12-09): the whole enumeration, so a flavor added
+         * later shows up without touching the settings screen. It is deliberately not a curated
+         * subset — a user whose relay really does speak a vendor dialect needs to be able to say so,
+         * and the cost of a wrong pick is a 4xx they can undo from the same row.
+         */
         val selectable: List<VendorFlavor> = entries.toList()
 
         fun fromWireValue(value: String): VendorFlavor =
@@ -221,6 +271,9 @@ object VendorFlavorResolver {
         "api.minimaxi.com" to VendorFlavor.MINIMAX,
         "api.stepfun.com" to VendorFlavor.STEP,
         "api.siliconflow.cn" to VendorFlavor.SILICONFLOW,
+        // xAI. Without this a bridged image request against Grok would resolve to GENERIC and send
+        // the OpenAI `size` field, which xAI rejects outright.
+        "api.x.ai" to VendorFlavor.XAI,
     )
 
     /**
@@ -232,8 +285,9 @@ object VendorFlavorResolver {
         Regex("""^ark\.[a-z0-9-]+\.volces\.com$""") to VendorFlavor.DOUBAO,
         // DashScope: dashscope.aliyuncs.com, dashscope-us.aliyuncs.com, dashscope-intl.aliyuncs.com
         Regex("""^dashscope[a-z0-9-]*\.aliyuncs\.com$""") to VendorFlavor.QWEN,
-        // DashScope Token Plan: token-plan.cn-beijing.maas.aliyuncs.com
-        Regex("""^[a-z0-9-]+\.maas\.aliyuncs\.com$""") to VendorFlavor.QWEN,
+        // DashScope Token Plan: token-plan.cn-beijing.maas.aliyuncs.com — the region label is its
+        // own label, so one or more labels may precede `maas`.
+        Regex("""^([a-z0-9-]+\.)+maas\.aliyuncs\.com$""") to VendorFlavor.QWEN,
     )
 }
 

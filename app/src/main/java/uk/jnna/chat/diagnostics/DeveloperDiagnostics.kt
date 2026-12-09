@@ -1,6 +1,9 @@
 package uk.jnna.chat.diagnostics
 
 import uk.jnna.chat.api.StreamEvent
+import uk.jnna.chat.api.VideoGenerated
+import uk.jnna.chat.api.VideoJobUnsettled
+import uk.jnna.chat.api.VideoProgress
 import uk.jnna.chat.model.ConversationRuntimeTrace
 import uk.jnna.chat.model.ConversationRuntimeTraceEntry
 import kotlinx.coroutines.CoroutineScope
@@ -279,6 +282,33 @@ object DeveloperDiagnostics {
                 "streamKey" to DiagnosticRedactor.safeIdentifier(streamKey),
                 "elapsedMs" to elapsedMs.toString(),
             ),
+        )
+        is VideoGenerated -> ParsedEventDetails(
+            eventType = "VideoGenerated",
+            attributes = buildMap {
+                put("streamKey", DiagnosticRedactor.safeIdentifier(streamKey))
+                put("mimeType", DiagnosticRedactor.safeIdentifier(mimeType))
+                put("sizeBytes", sizeBytes.toString())
+                put("index", index.toString())
+                put("sha256", DiagnosticRedactor.safeIdentifier(sha256.take(SHA256_ATTRIBUTE_CHARS)))
+                durationSeconds?.let { put("durationSeconds", it.toString()) }
+            },
+        )
+        is VideoProgress -> ParsedEventDetails(
+            eventType = "VideoProgress",
+            attributes = buildMap {
+                put("streamKey", DiagnosticRedactor.safeIdentifier(streamKey))
+                put("elapsedMs", elapsedMs.toString())
+                status?.let { put("status", DiagnosticRedactor.safeIdentifier(it)) }
+            },
+        )
+        is VideoJobUnsettled -> ParsedEventDetails(
+            eventType = "VideoJobUnsettled",
+            attributes = buildMap {
+                put("streamKey", DiagnosticRedactor.safeIdentifier(streamKey))
+                put("elapsedMs", elapsedMs.toString())
+                status?.let { put("status", DiagnosticRedactor.safeIdentifier(it)) }
+            },
         )
     }
 

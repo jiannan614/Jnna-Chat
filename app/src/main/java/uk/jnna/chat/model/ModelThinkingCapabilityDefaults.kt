@@ -103,15 +103,44 @@ object ModelThinkingCapabilityDefaults {
         supportsThinkingBudget = false,
     )
 
-    // Gemini: thinkingLevel is MINIMAL/LOW/MEDIUM/HIGH only; thinkingBudget is the budget form and 0
-    // disables thinking.
-    private val gemini = ModelThinkingCapability(
+    // Gemini 2.5 and older: thinking_budget only (thinking_level is an error on these models), and
+    // `0` turns thinking off on Flash / Flash-Lite.
+    private val geminiBudget = ModelThinkingCapability(
         canDisableThinking = true,
-        supportedEfforts = listOf("minimal", "low", "medium", "high"),
+        supportedEfforts = emptyList(),
         supportsThinkingBudget = true,
         minBudgetTokens = 1,
+        maxBudgetTokens = 24576,
         supportsEffortWithBudget = false,
     )
+    // 2.5 Pro documents a 128-token floor and cannot disable thinking at all: budget 0 is a 400.
+    private val gemini25Pro = geminiBudget.copy(
+        canDisableThinking = false,
+        minBudgetTokens = 128,
+        maxBudgetTokens = 32768,
+    )
+    private val gemini25FlashLite = geminiBudget.copy(minBudgetTokens = 512)
+
+    // Gemini 1.x predates the thinking parameters entirely; sending a thinkingConfig is rejected.
+    private val geminiNoThinking = ModelThinkingCapability(
+        canDisableThinking = true,
+        supportedEfforts = emptyList(),
+        supportsThinkingBudget = false,
+    )
+
+    // Gemini 3 and 4: thinking_level only. thinking_budget is deprecated (intermittent 400 on 3,
+    // hard 400 on 4), MINIMAL is absent on 4 and on the 3.x ids that document it away, and none of
+    // these models can turn thinking off — the cheapest accepted level is what "off" resolves to.
+    private val geminiLevel = ModelThinkingCapability(
+        canDisableThinking = false,
+        supportedEfforts = listOf("minimal", "low", "medium", "high"),
+        supportsThinkingBudget = false,
+        supportsEffortWithBudget = false,
+    )
+    private val geminiLevelNoMinimal = geminiLevel.copy(
+        supportedEfforts = listOf("low", "medium", "high"),
+    )
+    private val gemini4XHighModels = setOf("neon", "hydrogen")
 
     fun familyDefault(family: ThinkingProviderFamily): ModelThinkingCapability = when (family) {
         ThinkingProviderFamily.ANTHROPIC -> anthropic
@@ -121,7 +150,7 @@ object ModelThinkingCapabilityDefaults {
         ThinkingProviderFamily.DEEPSEEK -> deepSeek
         ThinkingProviderFamily.QWEN -> qwenHybrid
         ThinkingProviderFamily.GROQ -> groq
-        ThinkingProviderFamily.GEMINI -> gemini
+        ThinkingProviderFamily.GEMINI -> geminiBudget
     }
 
     /**
@@ -139,7 +168,48 @@ object ModelThinkingCapabilityDefaults {
             }
             ThinkingProviderFamily.QWEN -> qwenCapability(model)
             ThinkingProviderFamily.GROQ -> groqCapability(model)
+            ThinkingProviderFamily.GEMINI -> geminiCapability(model)
             else -> familyDefault(family)
+        }
+    }
+
+    /**
+     * Gemini generations disagree on which thinking parameter exists at all:
+     *  - 1.x predates thinking and rejects a `thinkingConfig`;
+     *  - 2.5 takes `thinking_budget` (0 disables it on Flash / Flash-Lite, Pro has a 128 floor and
+     *    cannot disable it) and rejects `thinking_level`;
+     *  - 3.x takes `thinking_level`, where MINIMAL exists on Flash but not on the Pro ids or 3.8;
+     *  - 4.x takes `thinking_level` with LOW/MEDIUM/HIGH (XHIGH on the ids that document it) and
+     *    rejects both MINIMAL and `thinking_budget`.
+     * The level families also cannot turn thinking off, and 3.8 removed temperature / top_p / top_k.
+     */
+    private fun geminiCapability(model: String): ModelThinkingCapability {
+        if (model.startsWith("gemini-1") || model.contains("/gemini-1")) return geminiNoThinking
+        val isLevelFamily = model.startsWith("gemini-3") || model.startsWith("gemini-4") ||
+            model.contains("/gemini-3") || model.contains("/gemini-4")
+        if (!isLevelFamily) {
+            return when {
+                model.contains("2.5-pro") -> gemini25Pro
+                model.contains("2.5-flash-lite") -> gemini25FlashLite
+                else -> geminiBudget
+            }
+        }
+        val isGemini4 = model.startsWith("gemini-4") || model.contains("/gemini-4")
+        val withoutMinimal = isGemini4 ||
+            model.contains("3.8") ||
+            model.contains("3.9") ||
+            model.contains("3-pro") ||
+            model.contains("3.1-pro")
+        val base = if (withoutMinimal) geminiLevelNoMinimal else geminiLevel
+        val withXHigh = if (isGemini4 && gemini4XHighModels.any { model.contains(it) }) {
+            base.copy(supportedEfforts = base.supportedEfforts + "xhigh")
+        } else {
+            base
+        }
+        return if (model.contains("3.8")) {
+            withXHigh.copy(supportsSamplingParams = false)
+        } else {
+            withXHigh
         }
     }
 

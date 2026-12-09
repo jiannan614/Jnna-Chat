@@ -200,6 +200,12 @@ internal sealed interface TimelineBlock {
         /** Position among the message's images, for the fullscreen viewer; -1 when none yet. */
         val imageIndex: Int,
     ) : TimelineBlock
+
+    /** One generated video (`type = "video"`), drawn by `GeneratedVideoCard`. */
+    data class GeneratedVideo(
+        val index: Int,
+        val segment: MessageSegment,
+    ) : TimelineBlock
 }
 
 /** The timeline arrangement of [segments]; detail indices count info segments in order. */
@@ -241,6 +247,14 @@ internal fun timelineBlocks(
                     imageIndex = if (hasImage) imageIndex else -1,
                 )
                 if (hasImage) imageIndex++
+                previousVisibleWasAnswer = false
+                index++
+            }
+            MessageSegmentTypes.GENERATED_VIDEO -> {
+                blocks += TimelineBlock.GeneratedVideo(
+                    index = index,
+                    segment = seg,
+                )
                 previousVisibleWasAnswer = false
                 index++
             }

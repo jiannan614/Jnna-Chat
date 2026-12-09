@@ -10,6 +10,8 @@ import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.VendorFlavor
 import uk.jnna.chat.data.VendorFlavorResolver
 import uk.jnna.chat.data.canonicalCustomModelId
+import uk.jnna.chat.data.isAnthropicProtocolProvider
+import uk.jnna.chat.data.isGoogleProtocolProvider
 import uk.jnna.chat.model.ContextBudget
 import uk.jnna.chat.model.ModelId
 import uk.jnna.chat.util.Constants
@@ -150,6 +152,11 @@ internal fun resolveDeepSeekWebSearchAvailability(
     customProviders: List<CustomProviderConfig> = emptyList(),
     baseUrl: String? = null,
 ): Boolean {
+    // A native Anthropic endpoint searches through its own server tool, which has nothing to do
+    // with the OpenAI-shaped flavor gates below.
+    if (isAnthropicProtocolProvider(providerName, customProviders)) return true
+    // A native Gemini endpoint grounds through its own googleSearch tool.
+    if (isGoogleProtocolProvider(providerName, customProviders)) return true
     if (providerName.equals(Constants.PROVIDER_DEEPSEEK, ignoreCase = true) ||
         modelId.contains("deepseek", ignoreCase = true)
     ) return true
@@ -184,11 +191,17 @@ internal fun resolveDeepSeekWebSearchModelSupport(
     modelId: String,
     customProviders: List<CustomProviderConfig> = emptyList(),
     baseUrl: String? = null,
-): Boolean = DomesticRequestAdapter.webSearchModelSupported(
-    explicit = explicitFlavorFor(providerName, customProviders),
-    baseUrl = baseUrl,
-    modelId = canonicalApiModelId(modelId, customProviders),
-)
+): Boolean {
+    // The Anthropic server tool is model-independent: any Messages model accepts the declaration.
+    if (isAnthropicProtocolProvider(providerName, customProviders)) return true
+    // So is Gemini's googleSearch grounding tool.
+    if (isGoogleProtocolProvider(providerName, customProviders)) return true
+    return DomesticRequestAdapter.webSearchModelSupported(
+        explicit = explicitFlavorFor(providerName, customProviders),
+        baseUrl = baseUrl,
+        modelId = canonicalApiModelId(modelId, customProviders),
+    )
+}
 
 /** Flavor the endpoint resolves to, decided exactly as [uk.jnna.chat.data.VendorFlavorResolver.resolve] does for a request. */
 internal fun resolveSearchFlavor(

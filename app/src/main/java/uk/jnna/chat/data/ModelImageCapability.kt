@@ -8,6 +8,24 @@ enum class ModelOutputCapability {
     IMAGE,
 }
 
+/**
+ * How an image model is reached.
+ *
+ * The two are not interchangeable, and routing one as the other fails in a way the user cannot
+ * diagnose: a standalone endpoint has no chat protocol, and a chat-integrated model answers
+ * `/images/generations` with a 404.
+ */
+enum class ImageGenerationParadigm {
+    /** A dedicated `images/generations`-shaped endpoint (OpenAI, xAI, the domestic vendors). */
+    STANDALONE_ENDPOINT,
+
+    /**
+     * A chat model that answers with image parts inside its normal reply (Gemini "Nano Banana").
+     * There is no separate job: the picture arrives in the stream of the turn itself.
+     */
+    CHAT_INLINE,
+}
+
 /** Which rule decided a model's capability — surfaced so the UI can explain an override. */
 enum class ModelImageCapabilitySource {
     /** The user explicitly marked this model. */
@@ -49,10 +67,18 @@ object ModelImageCapabilityResolver {
         "gpt-image-1-mini",
         "dall-e-3",
         "dall-e-2",
-        // Google
+        // xAI
+        "grok-imagine-image",
+        "grok-imagine-image-2.0",
+        // Google — chat-integrated ("Nano Banana"): the picture arrives inside the chat turn.
         "imagen-3.0-generate-002",
         "imagen-4.0-generate-001",
         "gemini-2.5-flash-image",
+        "gemini-3-pro-image",
+        "gemini-3-pro-image-preview",
+        "gemini-3.1-flash-image",
+        "gemini-3.1-flash-lite-image",
+        "gemini-nano-banana-2.1",
         // Volcengine Ark / Seedream
         "doubao-seedream-3-0-t2i-250415",
         "doubao-seedream-4-0-250828",
@@ -84,6 +110,7 @@ object ModelImageCapabilityResolver {
     private val IMAGE_NAME_MARKERS = listOf(
         "dall-e",
         "gpt-image",
+        "grok-imagine-image",
         "seedream",
         "cogview",
         "imagen-",
@@ -96,6 +123,13 @@ object ModelImageCapabilityResolver {
         "qwen-image",
         "hunyuan-image",
     )
+
+    /**
+     * Chat-integrated image models: a Gemini id that names an image tier (`…-image…`) or the
+     * Nano Banana line. Deliberately anchored to `gemini` / `nano-banana` so a relay id that merely
+     * contains "image" stays a text model.
+     */
+    private val CHAT_INLINE_MARKERS = listOf("gemini", "nano-banana")
 
     /**
      * Resolves the output capability of [modelId], which may be bare or "Provider:model".
@@ -125,12 +159,42 @@ object ModelImageCapabilityResolver {
     /** Fallback heuristic. Anything it does not recognise stays a text model. */
     fun inferFromName(modelId: String): ModelOutputCapability {
         val bareName = bareModelName(modelId)
-        return if (IMAGE_NAME_MARKERS.any { bareName.contains(it) }) {
+        return if (IMAGE_NAME_MARKERS.any { bareName.contains(it) } || isChatInlineImageId(bareName)) {
             ModelOutputCapability.IMAGE
         } else {
             ModelOutputCapability.TEXT
         }
     }
+
+    /**
+     * How [modelId] produces its images.
+     *
+     * Only the Gemini image tiers answer inside a chat turn; everything else — including the
+     * `imagen-*` line, which is a separate prediction endpoint — is treated as a standalone job.
+     */
+    fun paradigmOf(modelId: String): ImageGenerationParadigm =
+        if (isChatInlineImageId(bareModelName(modelId))) {
+            ImageGenerationParadigm.CHAT_INLINE
+        } else {
+            ImageGenerationParadigm.STANDALONE_ENDPOINT
+        }
+
+    /** True for a model whose picture arrives in the chat stream instead of from an image endpoint. */
+    fun isChatInlineImageModel(modelId: String): Boolean =
+        isImageModel(modelId) && paradigmOf(modelId) == ImageGenerationParadigm.CHAT_INLINE
+
+    /**
+     * The image models a **bridged** request may use.
+     *
+     * A chat-integrated model is excluded on purpose: the bridge runs after the turn has settled and
+     * cannot open a chat turn of its own, so offering it would only produce a guaranteed failure.
+     */
+    fun bridgeImageModels(modelIds: Collection<String>): List<String> =
+        modelIds.filter { isImageModel(it) && !isChatInlineImageModel(it) }
+
+    private fun isChatInlineImageId(bareName: String): Boolean =
+        CHAT_INLINE_MARKERS.any { bareName.contains(it) } &&
+            (bareName.contains("-image") || bareName.contains("image-") || bareName.contains("banana"))
 
     /** True when [modelId] answers with images under the documented priority. */
     fun isImageModel(modelId: String, explicit: ModelOutputCapability? = null): Boolean =

@@ -509,6 +509,16 @@ class GenerationRequestBuilder(
             deepseekWebSearchEnabled = effectiveSettings.deepseekWebSearchEnabled ?: false,
             thinkingDialect = thinkingDialect,
             vendorFlavor = vendorFlavor,
+            protocol = settings.customProviders.value
+                .firstOrNull { it.name == providerName || it.ownsIdentity(providerName) }
+                ?.protocol
+                ?: uk.jnna.chat.data.CustomEndpointProtocol.OPENAI,
+            anthropicCacheEnabled = isAnthropicCacheEnabledForProvider(
+                providerName,
+                cacheEnabled,
+                cacheProviders,
+            ),
+            anthropicCacheTtl = anthropicCacheTtlForProvider(providerName, cacheTtl, cacheProviders),
             baseUrl = providerRegistry.getEffectiveBaseUrl(providerName),
             userPrepend = resolvedUserPrepend,
             userPostpend = resolvedUserPostpend,

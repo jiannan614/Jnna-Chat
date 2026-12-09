@@ -1,0 +1,137 @@
+package uk.jnna.chat.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** Rrouting rules get their own preferences file, for the same reason nodes do (design decision). */
+internal val Context.tunnelRuleDataStore by preferencesDataStore(name = "tunnel_rules")
+
+/**
+ * The read model of the rule list: the user's rules in order, then the shipped defaults with their
+ * disabled state applied.
+ *
+ * Pure and top-level so the merge — the one piece of logic here that can be wrong in a way the user
+ * would notice (a default that silently comes back, or one that never does) — is unit-testable
+ * without a DataStore.
+ */
+internal fun mergeRules(
+    user: List<TunnelRoutingRule>,
+    disabledDefaults: Set<String>,
+): List<TunnelRoutingRule> =
+    user + TunnelConfigBuilder.defaultRules().map { default ->
+        default.copy(enabled = default.id !in disabledDefaults, locked = true)
+    }
+
+/**
+ * Tthe user's routing rules, plus the state of the ones shipped by default.
+ *
+ * Default rules are **not** copied into storage. They are merged in on read, and a default the user
+ * switched off is remembered by id — copying them in would make "the app updated its vendor list"
+ * a migration problem instead of a one-line change, and a user who deleted a default would silently
+ * get it back on the next update.
+ *
+ * Order is the user's: rules are matched top to bottom, so [move] is the whole editing model. The
+ * forced direct rules from [TunnelConfigBuilder] are not here at all — they are not the user's to
+ * reorder, and putting them in the list would suggest otherwise.
+ */
+class TunnelRuleStore(private val context: Context) {
+
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** User rules in order, followed by the defaults with their enabled state applied. */
+    val rules: Flow<List<TunnelRoutingRule>> = context.tunnelRuleDataStore.data.map { preferences ->
+        merge(decode(preferences[RULES_KEY]), decodeDisabled(preferences[DISABLED_KEY]))
+    }
+
+    suspend fun rulesNow(): List<TunnelRoutingRule> = rules.first()
+
+    /** Appends a rule; ids are generated here so the UI never has to invent one. */
+    suspend fun add(kind: RoutingMatchKind, value: String, action: RoutingAction) {
+        val clean = value.trim()
+        if (clean.isEmpty()) return
+        context.tunnelRuleDataStore.edit { preferences ->
+            val existing = decode(preferences[RULES_KEY])
+            val rule = TunnelRoutingRule(
+                id = "u-${System.currentTimeMillis()}-${existing.size}",
+                kind = kind,
+                value = clean,
+                action = action,
+            )
+            preferences[RULES_KEY] = json.encodeToString(existing + rule)
+        }
+    }
+
+    suspend fun remove(id: String) {
+        // A default rule cannot be removed, only disabled: deleting it would look like it is gone
+        // and then reappear on the next read.
+        if (TunnelConfigBuilder.defaultRules().any { it.id == id }) return
+        context.tunnelRuleDataStore.edit { preferences ->
+            val existing = decode(preferences[RULES_KEY])
+            val next = existing.filterNot { it.id == id }
+            if (next.size == existing.size) return@edit
+            preferences[RULES_KEY] = json.encodeToString(next)
+        }
+    }
+
+    /** Flips a rule on or off, for both user rules and defaults. */
+    suspend fun setEnabled(id: String, enabled: Boolean) {
+        val isDefault = TunnelConfigBuilder.defaultRules().any { it.id == id }
+        context.tunnelRuleDataStore.edit { preferences ->
+            if (isDefault) {
+                val disabled = decodeDisabled(preferences[DISABLED_KEY]).toMutableSet()
+                if (enabled) disabled.remove(id) else disabled.add(id)
+                preferences[DISABLED_KEY] = json.encodeToString(disabled.toList())
+            } else {
+                val existing = decode(preferences[RULES_KEY])
+                val next = existing.map { if (it.id == id) it.copy(enabled = enabled) else it }
+                if (next == existing) return@edit
+                preferences[RULES_KEY] = json.encodeToString(next)
+            }
+        }
+    }
+
+    /** Moves a user rule up (`-1`) or down (`+1`); a default rule is never moved. */
+    suspend fun move(id: String, delta: Int) {
+        if (TunnelConfigBuilder.defaultRules().any { it.id == id }) return
+        context.tunnelRuleDataStore.edit { preferences ->
+            val existing = decode(preferences[RULES_KEY]).toMutableList()
+            val index = existing.indexOfFirst { it.id == id }
+            val target = index + delta
+            if (index < 0 || target !in existing.indices) return@edit
+            val moved = existing.removeAt(index)
+            existing.add(target, moved)
+            preferences[RULES_KEY] = json.encodeToString(existing)
+        }
+    }
+
+    /** Restores the shipped defaults' enabled state; user rules are left alone. */
+    suspend fun resetDefaults() {
+        context.tunnelRuleDataStore.edit { preferences -> preferences.remove(DISABLED_KEY) }
+    }
+
+    private fun merge(user: List<TunnelRoutingRule>, disabled: Set<String>): List<TunnelRoutingRule> =
+        mergeRules(user, disabled)
+
+    private fun decode(raw: String?): List<TunnelRoutingRule> =
+        raw?.takeIf(String::isNotBlank)
+            ?.let { runCatching { json.decodeFromString<List<TunnelRoutingRule>>(it) }.getOrNull() }
+            .orEmpty()
+
+    private fun decodeDisabled(raw: String?): Set<String> =
+        raw?.takeIf(String::isNotBlank)
+            ?.let { runCatching { json.decodeFromString<List<String>>(it) }.getOrNull() }
+            .orEmpty()
+            .toSet()
+
+    private companion object {
+        val RULES_KEY = stringPreferencesKey("tunnel_rules_json")
+        val DISABLED_KEY = stringPreferencesKey("tunnel_rules_disabled_defaults")
+    }
+}

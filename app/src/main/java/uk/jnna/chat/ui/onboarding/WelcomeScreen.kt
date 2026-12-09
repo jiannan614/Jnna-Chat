@@ -78,7 +78,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import uk.jnna.chat.R
-import uk.jnna.chat.data.CustomEndpointProtocol
 import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.modelAliasDisplayName
 import uk.jnna.chat.ui.components.TypewriterMode
@@ -120,17 +119,22 @@ fun WelcomeScreen(
     val motionPolicy = LocalAgoraMotionPolicy.current
 
     // ── Onboarding state ──
-    // Domestic vendors first: this build targets Chinese endpoints, so a new user reaches
-    // the provider they actually have an account with without extra steps.
+    // The built-in adapter first, then every preset, then whatever the user added by hand. One
+    // flat list on purpose (design decision): the build ships to a global audience, so no vendor is
+    // promoted or demoted by where its service happens to be operated.
     val builtInProviders = listOf(Constants.PROVIDER_DEEPSEEK)
     // Same list as Settings → Providers: every adapted vendor plus the local Ollama endpoint.
     // A shorter onboarding list used to hide most of what the build supports, which made the
     // first-run screen disagree with the settings the user would see a minute later.
     val presetProviders = uk.jnna.chat.data.ProviderPresets.all
+    // The overseas batch, minus the vendors whose native protocol has no provider class yet: a
+    // first-run screen must not offer a provider that cannot answer.
+    val overseasPresetProviders = uk.jnna.chat.data.OverseasProviderPresets.all.filter { it.available }
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val allProviders = (
         builtInProviders +
             presetProviders.map { it.displayName } +
+            overseasPresetProviders.map { it.displayName } +
             customProviders.map { it.name }
         ).distinct()
     var selectedProvider by remember { mutableStateOf<String?>(null) }
@@ -295,9 +299,29 @@ fun WelcomeScreen(
                                                     viewModel.customModelConfiguration.addProvider(
                                                         name = preset.displayName,
                                                         baseUrl = preset.baseUrl,
-                                                        protocol = CustomEndpointProtocol.OPENAI,
                                                         thinkingDialect = preset.thinkingDialect,
                                                         vendorFlavor = preset.flavor,
+                                                    )
+                                                    viewModel.viewModelScope.launch {
+                                                        viewModel.customModelConfiguration.seedDefaultModels(
+                                                            preset.displayName,
+                                                            preset.defaultModels,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        // An overseas preset carries its own protocol and Responses
+                                        // transport, which the domestic presets never need.
+                                        ?: overseasPresetProviders.firstOrNull { it.displayName == name }
+                                            ?.let { preset ->
+                                                if (customProviders.none { it.name == name }) {
+                                                    viewModel.customModelConfiguration.addProvider(
+                                                        name = preset.displayName,
+                                                        baseUrl = preset.baseUrl,
+                                                        protocol = preset.protocol,
+                                                        thinkingDialect = preset.thinkingDialect,
+                                                        vendorFlavor = preset.flavor,
+                                                        responsesApiEnabled = preset.responsesApiEnabled,
                                                     )
                                                     viewModel.viewModelScope.launch {
                                                         viewModel.customModelConfiguration.seedDefaultModels(

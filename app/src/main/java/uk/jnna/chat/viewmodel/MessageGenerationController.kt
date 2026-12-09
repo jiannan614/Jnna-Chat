@@ -5,6 +5,7 @@ import android.content.Context
 import uk.jnna.chat.R
 import uk.jnna.chat.automation.ConversationExecutionCoordinator
 import uk.jnna.chat.data.ConversationSettings
+import uk.jnna.chat.data.VideoGenerationSettings
 import uk.jnna.chat.data.local.ChatEntity
 import uk.jnna.chat.data.local.NewChatPersistEntity
 import uk.jnna.chat.data.repository.ConversationRepository
@@ -498,6 +499,15 @@ internal class MessageGenerationController(
         if (imageVerdict is ImageGenerationQuota.Verdict.Rejected) {
             val report: (String) -> Unit = { message -> origin?.showSnackbar(message) ?: onSnackbar(message) }
             report(imageQuotaMessage(appContext, imageVerdict))
+            return null
+        }
+        // Design decision: same shape for video, with its own ledger and the user's own daily cap. Read-only
+        // here; the charge is taken where the job is actually submitted.
+        val videoVerdict = admitVideoSend(appContext, modelId)
+        if (videoVerdict is VideoGenerationQuota.Verdict.Rejected) {
+            val report: (String) -> Unit = { message -> origin?.showSnackbar(message) ?: onSnackbar(message) }
+            val cap = VideoGenerationSettings(appContext).dailyCapNow()
+            report(videoQuotaMessage(appContext, videoVerdict, cap))
             return null
         }
         if (admissionSnapshot == null) {

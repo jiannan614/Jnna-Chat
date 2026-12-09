@@ -18,6 +18,7 @@ import uk.jnna.chat.api.openai.OpenAiImagesRequest
 import uk.jnna.chat.api.util.GeneratedImageStore
 import uk.jnna.chat.data.ImageGenerationSettings
 import uk.jnna.chat.data.ImageGenerationUsage
+import uk.jnna.chat.data.ModelImageCapabilityResolver
 import uk.jnna.chat.data.repository.SettingsRepository
 import uk.jnna.chat.model.MessageSegment
 import uk.jnna.chat.model.MessageSegmentTypes
@@ -252,6 +253,19 @@ internal class ImageBridgeDispatcher(
             ?: provider?.defaultBaseUrl
         if (provider == null || baseUrl.isNullOrBlank() || apiKey.isBlank()) {
             settle(job, ToolExecutionStates.FAILED, null, "Image provider is not configured")
+            return
+        }
+        // A chat-integrated image model has no `images/generations` endpoint at all, so the bridge
+        // could only ever answer with a 404. Refuse before the cap is charged: the user is told to
+        // select the model directly instead, and nothing is spent on a request that cannot succeed.
+        if (ModelImageCapabilityResolver.isChatInlineImageModel(job.modelId)) {
+            settle(
+                job,
+                ToolExecutionStates.FAILED,
+                null,
+                "This model draws inside the chat reply and cannot be used for a bridged request. " +
+                    "Select it as the conversation model and ask there.",
+            )
             return
         }
         // The daily cap is charged here, immediately before the request: a job the user cancels

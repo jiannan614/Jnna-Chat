@@ -4,6 +4,9 @@ import uk.jnna.chat.api.GenerationError
 import uk.jnna.chat.api.LlmProvider
 import uk.jnna.chat.api.ProviderConfig
 import uk.jnna.chat.api.StreamEvent
+import uk.jnna.chat.api.VideoGenerated
+import uk.jnna.chat.api.VideoJobUnsettled
+import uk.jnna.chat.api.VideoProgress
 import uk.jnna.chat.api.util.ProviderStreamNormalizer
 import uk.jnna.chat.api.util.malformedToolCallRequest
 import uk.jnna.chat.api.util.safeWireToolCallId
@@ -99,6 +102,10 @@ internal class ProviderPassRunner(
                 // Image events carry no tool-call bookkeeping; the accumulator owns them.
                 is StreamEvent.ImageGenerated,
                 is StreamEvent.ImageProgress,
+                // Same for the video job events: they are media, not tool calls.
+                is VideoGenerated,
+                is VideoProgress,
+                is VideoJobUnsettled,
                 -> Unit
             }
             try {

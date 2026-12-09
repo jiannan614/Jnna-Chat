@@ -57,6 +57,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.ModelImageCapabilityResolver
+import uk.jnna.chat.data.ModelMediaKindResolver
+import uk.jnna.chat.data.ModelVideoCapabilityResolver
 import uk.jnna.chat.data.thinkingCapabilityForSelectedModel
 import uk.jnna.chat.model.ModelId
 import uk.jnna.chat.model.OpenAiServiceTiers
@@ -177,8 +179,10 @@ internal fun ChatBottomBar(
     }
     // An image model answers with pixels: it has no reasoning switch and no web-search switch, so
     // neither control is offered for it. Hiding beats disabling — a control that cannot do anything
-    // reads as a bug, and the request side would ignore both anyway.
-    val selectedModelIsImageModel = ModelImageCapabilityResolver.isImageModel(selectedModel)
+    // reads as a bug, and the request side would ignore both anyway. A video model is the same case
+    // with a job endpoint instead of an image endpoint.
+    val selectedModelIsImageModel = ModelImageCapabilityResolver.isImageModel(selectedModel) ||
+        ModelVideoCapabilityResolver.isVideoModel(selectedModel)
     val displayedThinking = ThinkingResolution.resolve(
         thinkingCapability,
         thinkingEnabled,
@@ -545,8 +549,17 @@ internal fun ChatBottomBar(
                 } else {
                     // Grouped by provider, then alphabetical: the enabled set is insertion-ordered,
                     // which would otherwise scramble providers together in the picker.
-                    val sortedModels = remember(enabledModels, customProviders) {
-                        enabledModels.sortedWith(
+                    //
+                    // Design decision: the conversation picker offers chat models only. A standalone image
+                    // model or a pure video model answers a turn with no text at all, which reads as
+                    // a broken chat; those two families are reachable from the drawer's own cells.
+                    // The validity check above still reads the full enabled set, so a model picked
+                    // from a media slot stays sendable.
+                    val chatSelectableModels = remember(enabledModels) {
+                        ModelMediaKindResolver.chatSelectable(enabledModels)
+                    }
+                    val sortedModels = remember(chatSelectableModels, customProviders) {
+                        chatSelectableModels.sortedWith(
                             compareBy(
                                 {
                                     providerDisplayName(

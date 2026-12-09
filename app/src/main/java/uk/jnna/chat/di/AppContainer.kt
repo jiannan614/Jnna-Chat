@@ -11,6 +11,8 @@ import uk.jnna.chat.data.repository.SettingsRepository
 import uk.jnna.chat.data.AutoBackupManager
 import uk.jnna.chat.automation.ConversationExecutionCoordinator
 import uk.jnna.chat.service.MaintenanceDebtWorker
+import uk.jnna.chat.tunnel.TunnelEngineController
+import uk.jnna.chat.tunnel.TunnelEngineProvider
 import uk.jnna.chat.viewmodel.ChatRuntime
 import uk.jnna.chat.viewmodel.ChatViewModelFactory
 import uk.jnna.chat.viewmodel.ConversationStateRegistry
@@ -71,6 +73,7 @@ class AppContainer(
     fun startProcessServices() {
         if (processServicesStarted) return
         providerRegistry.ensureStarted()
+        proxySettingsSynchronizer.start()
         processServicesStarted = true
         appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
@@ -99,6 +102,36 @@ class AppContainer(
     }
     val conversationSettingsTransfers: ConversationSettingsTransferCoordinator by lazy {
         ConversationSettingsTransferCoordinator(conversationRepository, settingsRepository)
+    }
+
+    /**
+     * Tthe stored proxy settings → live engine bridge.
+     *
+     * Started at process start rather than from a screen, because a proxy the user configured
+     * yesterday has to be in force for a background generation too — not only while the settings
+     * page happens to be open.
+     *
+     * Design decision adds the other side of the same slot: while the in-app tunnel holds the proxy, a
+     * settings change is stored but not applied, and when the tunnel lets go the stored settings are
+     * applied again — otherwise enabling a node would silently drop a manual proxy the user still
+     * has switched on.
+     */
+    private val proxySettingsSynchronizer: ProxySettingsSynchronizer by lazy {
+        ProxySettingsSynchronizer(
+            settingsRepository,
+            appScope,
+            isSuspended = { TunnelEngineProvider.isSuspendedHook() },
+        )
+    }
+
+    /** Tthe single engine controller; the tunnel outlives any screen that starts it. */
+    val tunnelEngineController: TunnelEngineController by lazy {
+        TunnelEngineProvider.get(appContext).also { controller ->
+            TunnelEngineProvider.restoreProxyHook = { proxySettingsSynchronizer.reapply() }
+            TunnelEngineProvider.isSuspendedHook = {
+                controller.state is uk.jnna.chat.tunnel.TunnelState.Running
+            }
+        }
     }
 
     // ── Generation singletons (process-scoped) ────────────────

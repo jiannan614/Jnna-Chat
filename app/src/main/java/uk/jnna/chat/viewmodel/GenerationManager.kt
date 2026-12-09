@@ -8,9 +8,14 @@ import uk.jnna.chat.api.StreamEvent
 import uk.jnna.chat.api.resolveRequest
 import uk.jnna.chat.api.openai.OpenAiImagesProvider
 import uk.jnna.chat.api.util.GeneratedImageStore
+import uk.jnna.chat.api.util.GeneratedVideoStore
+import uk.jnna.chat.api.video.VideoGenerationProvider
 import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.ImageGenerationUsage
+import uk.jnna.chat.data.VideoGenerationSettings
+import uk.jnna.chat.data.VideoGenerationUsage
 import uk.jnna.chat.data.ModelImageCapabilityResolver
+import uk.jnna.chat.data.ModelVideoCapabilityResolver
 import uk.jnna.chat.data.replaceCustomProviderIdsForDisplay
 
 import uk.jnna.chat.data.local.MessageEntity
@@ -270,6 +275,20 @@ class GenerationManager internal constructor(
                 }
             }
 
+            if (output.currentStatus != MessageStatus.ERROR &&
+                ModelVideoCapabilityResolver.isVideoModel(config.modelId)
+            ) {
+                // Design decision: the video ledger is separate from the image ledger, and this is the one
+                // place a video job is authorised to spend — immediately before submission, because
+                // a job the user stops afterwards still costs the vendor.
+                val cap = VideoGenerationSettings(context).dailyCapNow()
+                val verdict = VideoGenerationUsage(context).tryConsume(dailyCap = cap)
+                if (verdict is VideoGenerationQuota.Verdict.Rejected) {
+                    output.generationErrorMessage = videoQuotaMessage(context, verdict, cap)
+                    output.currentStatus = MessageStatus.ERROR
+                }
+            }
+
             if (output.currentStatus != MessageStatus.ERROR) {
             val (currentPath, rawProviderConfig) = apiPathBuilder.build(
                 GenerationApiPathRequest(
@@ -287,17 +306,44 @@ class GenerationManager internal constructor(
             // A model that answers with images keeps the same mailbox, Run identity and terminal
             // path; only the endpoint behind the provider slot changes. Text models never match,
             // so their request path is byte-for-byte the one that shipped.
-            val provider = if (ModelImageCapabilityResolver.isImageModel(config.modelId)) {
-                OpenAiImagesProvider(
+            //
+            // A chat-integrated image model (Gemini "Nano Banana") is the exception: its picture
+            // arrives inside the ordinary chat stream, so the chat provider stays and is only handed
+            // somewhere to write the image parts.
+            val chatInlineImage = ModelImageCapabilityResolver.isChatInlineImageModel(config.modelId)
+            val videoModel = ModelVideoCapabilityResolver.isVideoModel(config.modelId)
+            val effectiveConfig = if (chatInlineImage) {
+                providerConfig.copy(
+                    inlineImageStore = GeneratedImageStore(app.filesDir),
+                    inlineImageOwner = generatedImageOwner,
+                )
+            } else {
+                providerConfig
+            }
+            val provider = when {
+                videoModel -> VideoGenerationProvider(
                     name = chatProvider.name,
                     defaultBaseUrl = chatProvider.defaultBaseUrl,
                     apiKey = providerConfig.apiKey,
-                    store = GeneratedImageStore(app.filesDir),
+                    store = GeneratedVideoStore(app.filesDir),
                     owner = generatedImageOwner,
                     vendorFlavor = providerConfig.vendorFlavor,
+                    // Design decision: the length the user picked in the confirmation dialog. It is read here,
+                    // at submission time, because the dialog has already written it by then.
+                    seconds = VideoSecondsSelection.seconds,
                 )
-            } else {
-                chatProvider
+
+                ModelImageCapabilityResolver.isImageModel(config.modelId) && !chatInlineImage ->
+                    OpenAiImagesProvider(
+                        name = chatProvider.name,
+                        defaultBaseUrl = chatProvider.defaultBaseUrl,
+                        apiKey = providerConfig.apiKey,
+                        store = GeneratedImageStore(app.filesDir),
+                        owner = generatedImageOwner,
+                        vendorFlavor = providerConfig.vendorFlavor,
+                    )
+
+                else -> chatProvider
             }
             // `deepseekWebSearchEnabled` already holds the capability answer (the builder narrows
             // the raw switch to "this request really searches"), so the diagnostic reuses it
@@ -373,7 +419,7 @@ val providerRequestIndex = providerRequestOrdinal
                             proposedIdentity = proposedIdentity,
                             provider = provider,
                             messages = messages,
-                            config = providerConfig,
+                            config = effectiveConfig,
                             requestTrace = providerRequestTrace,
                         ),
                         callbacks = ProviderPassExecutionCallbacks(

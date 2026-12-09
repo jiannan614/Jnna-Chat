@@ -6,6 +6,7 @@ import uk.jnna.chat.model.MessageSegment
 import uk.jnna.chat.model.MessageSegmentTypes
 import uk.jnna.chat.model.ToolExecutionStates
 import uk.jnna.chat.model.ToolImageAttachment
+import uk.jnna.chat.model.ToolVideoAttachment
 import uk.jnna.chat.model.toCitationRecord
 import uk.jnna.chat.model.toMessageSegment
 
@@ -156,8 +157,85 @@ internal class GenerationToolOverlay(
         }
     }
 
+    /** Live placeholder for one in-flight video job, keyed by the same stable [streamKey] rule. */
+    fun upsertVideoProgress(streamKey: String, elapsedMs: Long, status: String?) {
+        val index = segments.indexOfLast { segment -> segment.isRunningVideoJob(streamKey) }
+        if (index >= 0) {
+            segments[index] = segments[index].copy(
+                toolProgress = elapsedMs.toString(),
+                toolResultText = status?.takeIf(String::isNotBlank),
+            )
+        } else {
+            segments += MessageSegment(
+                type = MessageSegmentTypes.GENERATED_VIDEO,
+                toolCallId = streamKey,
+                toolState = ToolExecutionStates.RUNNING,
+                toolProgress = elapsedMs.toString(),
+                toolResultText = status?.takeIf(String::isNotBlank),
+            )
+        }
+    }
+
+    /** Appends one durable video and drops its placeholder, exactly like the image path. */
+    fun appendGeneratedVideo(streamKey: String, attachment: ToolVideoAttachment) {
+        segments.removeAll { segment -> segment.isRunningVideoJob(streamKey) }
+        segments += MessageSegment(
+            type = MessageSegmentTypes.GENERATED_VIDEO,
+            toolCallId = streamKey,
+            toolState = ToolExecutionStates.SUCCEEDED,
+            toolVideos = listOf(attachment),
+        )
+    }
+
+    /**
+     * Design decision: the local pass ran out of time while the vendor is still rendering.
+     *
+     * The running placeholder is replaced by a card that owns the **vendor job id** — not the local
+     * stream key — so the row can be found again after a restart, and [resumeArgs] carries what a
+     * later pass needs to poll that job once without ever submitting a second one. The state is
+     * [ToolExecutionStates.BACKGROUND_RUNNING], which is terminal for the pass: nothing downstream
+     * may turn it into a failure.
+     */
+    fun upsertUnsettledVideoJob(
+        streamKey: String,
+        jobId: String,
+        resumeArgs: String,
+        elapsedMs: Long,
+        status: String?,
+    ) {
+        segments.removeAll { segment -> segment.isRunningVideoJob(streamKey) }
+        segments.removeAll { segment ->
+            segment.type == MessageSegmentTypes.GENERATED_VIDEO && segment.toolCallId == jobId
+        }
+        segments += MessageSegment(
+            type = MessageSegmentTypes.GENERATED_VIDEO,
+            toolCallId = jobId,
+            toolState = ToolExecutionStates.BACKGROUND_RUNNING,
+            toolArgs = resumeArgs,
+            toolProgress = elapsedMs.toString(),
+            toolResultText = status?.takeIf(String::isNotBlank),
+        )
+    }
+
+    /** Settles video placeholders for jobs that never produced a clip. */
+    fun settleVideoPlaceholders(settledState: String) {
+        for (index in segments.indices) {
+            val segment = segments[index]
+            if (segment.type == MessageSegmentTypes.GENERATED_VIDEO &&
+                segment.toolState == ToolExecutionStates.RUNNING
+            ) {
+                segments[index] = segment.copy(toolState = settledState)
+            }
+        }
+    }
+
     private fun MessageSegment.isRunningImageJob(streamKey: String): Boolean =
         type == MessageSegmentTypes.GENERATED_IMAGE &&
+            toolCallId == streamKey &&
+            toolState == ToolExecutionStates.RUNNING
+
+    private fun MessageSegment.isRunningVideoJob(streamKey: String): Boolean =
+        type == MessageSegmentTypes.GENERATED_VIDEO &&
             toolCallId == streamKey &&
             toolState == ToolExecutionStates.RUNNING
 }

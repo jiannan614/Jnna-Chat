@@ -170,7 +170,12 @@ private fun textureBitmap(kind: GlassTexture, cellPx: Float, alpha: Float): Imag
                 for (x in 0 until size) {
                     val warp = ((x / cell) + (y / cell)) % 4 < 2
                     val along = (if (warp) y else x) % cell + 0.5f
-                    val profile = sin(PI.toFloat() * along / cell)
+                    // Across the tow too, not only along it: a warp tow sits at full profile for its
+                    // whole width, so without this a horizontal scan — exactly what the drawer's
+                    // edge test does — reads a step of nearly `peak` at every warp/weft boundary.
+                    // The cross profile keeps the largest neighbour-to-neighbour jump at ~0.36*peak.
+                    val across = (if (warp) x else y) % cell + 0.5f
+                    val profile = sin(PI.toFloat() * along / cell) * sin(PI.toFloat() * across / cell)
                     val weight = if (warp) 1f else 0.6f
                     val a = (peak * profile * weight).roundToInt().coerceIn(0, 255)
                     if (a == 0) continue

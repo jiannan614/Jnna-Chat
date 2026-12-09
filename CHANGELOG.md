@@ -7,6 +7,286 @@
 
 ---
 
+## [1.5] — 2026-12-09
+
+> 内嵌隧道引擎 + 自定义分流批次。本批次**推翻早先「只解析管理、不承载流量」的设计**，
+> 改为内嵌社区引擎、由 App 自己承载隧道流量。1.3.1–1.4 为同日内迭代，未单独公开分发；
+> 对外发布以 1.5 为准。
+> **已出包**：`jnna.apk`，versionCode 39 / versionName 1.5，44,094,217 字节，
+> SHA-256 `AD6255077CB6F6C811697E8A18B60585160F5E8FCEA69E48C2F0440EAFEFA743`。
+> ⚠️ 出包 ≠ 真机验证：**引擎从未在真机上跑过一次**（启停 / 切换节点 / 隧道是否真正生效 /
+> 分流是否命中均未验），仅有 JVM 单测 + 编译通过。体积由 18.0 MB → 44.1 MB（+26.1 MB）。
+
+### 新增
+
+- **内嵌隧道引擎（sing-box libbox）**：`app/libs/libbox.aar` 由 `sing-box v1.12.9` 源码自建
+  （gomobile bind，arm64-v8a，`-s -w` 剥离符号），SHA-256
+  `8233FF09092AE206E8FC639DCD496DF6A9D125B72DD9B58B0AEAA93F26BC70A3`；
+  构建脚本 `scripts/build-libbox.ps1`、许可证与校验和写入 `NOTICE.md`。
+  `tunnel/LibboxTunnelEngine.kt` 只起**本地 SOCKS inbound（127.0.0.1:动态端口）**，
+  **不使用 VpnService / TUN / `BIND_VPN_SERVICE`**——只服务本应用自身请求。
+- **配置生成 `data/TunnelConfigBuilder.kt`**（纯函数）：节点 + 规则 → sing-box JSON。
+  私网段 / loopback 与 `.local` 后缀强制前插 direct（延续既有设计）；`route.final = proxy`；
+  端口规则解析失败**整条丢弃**（空 matcher 会被引擎读成「匹配全部」）。golden 单测逐字段断言。
+- **自定义分流 `data/TunnelRoutingRule.kt` + `TunnelRuleStore.kt`**：独立 DataStore
+  `tunnel_rules`（仍不碰 `SettingsManager`）；`mergeRules` 纯函数，内置规则**可关不可删**；
+  内置 12 个国产厂商端点直连规则；用户规则可加 / 删 / 排序 / 开关。
+- **生命周期 `tunnel/TunnelEngineController.kt`**：停旧引擎 → `ServerSocket(0)` 探端口 →
+  生成配置 → 启引擎 → `HttpClient.setProxy(SOCKS)`；**任何失败都停引擎并把代理槽位还给手动
+  代理设置（失败即直连）**。`TunnelSelectionStore` 持久化启用中节点，冷启**只提示恢复、不静默启动**。
+- **设置 → 网络与代理 · 引擎状态卡**：未启用 / 启动中 / 运行中（节点名 + 端口）/ 失败原因 +
+  「停用」「恢复上次节点」；节点行「启用此节点」单选互斥；新增分流规则子页
+  `ui/settings/SettingsTunnelRulesPage.kt`。12 个 values 目录共追加 24 个键。
+- **解析器扩展**：`pbk / sid / fp / alpn / host / serviceName / pluginMethod /
+  pluginOpts / allowInsecure` 结构化收敛；未知 query 键进 `unparsableFields`（`query:<key>`）
+  而非静默丢弃。单测扩至 20 条。
+
+### 变更
+
+- **`ARCHITECTURE.md` 架构声明修订**：由「应用本体不含任何原生代码」改为
+  「唯一的原生依赖为可选网络隧道引擎 sing-box libbox（仅源码构建，构建方式入库）」。
+- **`NOTICE.md`**：新增 sing-box / libbox 依赖行（GPL-3.0、tag、构建参数、模块校验和、
+  AAR SHA-256、仅 arm64-v8a）；英文摘要改为「carries one native library」。
+- **`tunnel_external_note` 文案改写**：早先「只解析不承载流量」的措辞作废，
+  改为引擎事实描述（`proxy_disclaimer` 合规原文未动）。
+
+### 验证
+
+- 全量单测 **2561 completed / 5 failed**，5 条均为历史遗留基线（`GroupMigrationContractTest`×1、
+  `MessageSourceTest`×1、`MemoryOpsCardTest`×1、`DataControlImportStrategySourceContractTest`×2），
+  零新增失败；`verifyKotlinFileSize` 通过；12 语言字符串契约测试全绿。
+- `aapt2` 核验 versionCode 39 / versionName 1.5；APK 内仅 `lib/arm64-v8a/libgojni.so`，其余 ABI 无原生库。
+- **真机项全部未验**：引擎启停、节点切换、隧道实际生效、分流命中、杀进程恢复，仅有 JVM 单测 + 编译通过。
+
+### 已知限制
+
+- **仅 arm64-v8a**：32 位设备上引擎不可用，行为是「失败即直连」，UI 显示本地化提示。
+- **无前台 Service**：隧道生命周期与进程一致，系统杀进程即断（不存在代理残留中间态）。
+- **无连接级「命中哪条规则」可解释性**：v1.12.9 经典 `BoxService` 无该接口（v1.14+ 的
+  CommandServer 才有），升版后可补。
+- **规则导入导出（JSON）未做**。
+- **F-Droid 可复现构建说明**待补（预编译 AAR 入库，提审材料需附构建记录）。
+
+---
+
+## [1.4] — 2026-12-09
+
+> 网络代理与隧道 URI 批次，另含视频续查 / 秒数透传 / 额度闸门 / 媒体模型可见性，
+> 以及供应商列表不再分海外/国产两段、方言行保留手选并并列展示解析结果。
+> **已出包**：`jnna.apk`，versionCode 38 / versionName 1.4，18,013,170 字节，
+> SHA-256 `30B080B47C09CE81905B4C82764B2B955481EBB73E4B7758D897D2D5BF959784`。
+> ⚠️ 出包 ≠ 真机验证：**代理引擎从未在真机上验证过代理真正生效**（需一个本地代理环境自测）；
+> 隧道 URI 格式依据 Xray / v2rayNG 生态标准，**未用真实节点验证**。本批次同样没有任何真实 API 调用。
+
+### 新增
+
+- **本地代理生效路径**：设置里早就存着七个代理键，却从来没有任何代码把它们交给
+  `HttpClient`。新增 `di/ProxySettingsSynchronizer.kt`：七个键 → `resolve()` 纯函数 →
+  `HttpClient.setProxy`；关闭 / host 为空 / 端口越界一律 `setProxy(null)`（失败关闭）；
+  `MANDATORY_BYPASS` 强制 loopback + 三个私网段，**防止本机 Ollama 被绕进代理**；
+  `mergeBypass` 按 `,` / 换行 / `;` / 空格切分去重；应用失败只记日志、绝不崩进程。
+  `AppContainer.startProcessServices()` 内启动。单测 8 条。
+- **隧道 URI 解析**：`data/TunnelUriParser.kt` 支持 VLESS / Shadowsocks（SIP002 与
+  legacy 全 base64 两种）/ Trojan。**端口不可用直接判失败**，其余缺字段记入
+  `unparsableFields` 并保留 `raw` 原文——不崩、不静默丢弃、原文可复制回外部客户端。
+  `parseAll` 跳过空行与注释。单测 13 条（含 JSON 往返）。
+- **隧道节点存储**：`data/TunnelNodeStore.kt` 用独立 `preferencesDataStore("tunnel_nodes")`，
+  **不碰已顶格 800 行的 `SettingsManager`**；`import` 按 `dedupeKey` 去重并返回真正新增的节点
+  （UI 报「新增 N 个，M 行无法解析」而不是假装全部是新的）；`remove` / `clear` / `uriOf`。
+  `TunnelNode` / `TunnelType` 补 `@Serializable`。
+- **设置页「网络与代理」**：两段式。本地代理段（开关 / 类型 / host / port / 用户名 /
+  密码 / bypass 逐项编辑）；隧道段（批量粘贴导入 → 节点卡含协议、地址、SNI、传输层、
+  `unparsableFields` 警示 → 复制 URI / 分享 / 删除 / 清空）。入口落在设置第一组。
+  12 个 values 目录各追加 29 个键。
+
+### 变更
+
+- **视频超时不判失败 + 续查**：轮询上限 10min → 30min；新增
+  `VideoJobState.Unsettled` 与 `VideoJobUnsettled` 事件；卡片把**厂商作业 id** 写进 segment
+  `toolCallId`、`toolState = BACKGROUND_RUNNING`、`toolArgs` 存续查 JSON（无新列、无 Room 迁移）。
+  `VideoJobResumer` 打开会话时对未完成作业**只轮询一次、绝不提交**。
+- **视频秒数透传**：删除 `SUPPORTED_SECONDS` 本地白名单拒绝，改为 1–60 透传，
+  厂商 4xx 原文透出；白名单降级为 `SUGGESTED_SECONDS`（仅 UI 快捷档位建议）。
+- **视频额度闸门 + 永远先确认**：独立 DataStore 键（不与图片共用计数）；
+  一次请求 1 条 / 一次 Run 1 条 / 每日上限默认 20 且可调；确认闸门挂在
+  `ConversationComposerSubmissionController.submit()` 内部，返回 false 即完全不提交。
+- **媒体模型三分类可见性**：`ModelMediaKind{CHAT,IMAGE,VIDEO}`，未知 id 恒为 CHAT；
+  会话选择器与手动压缩只列 CHAT；抽屉新增「生成视频」入口。
+- **供应商列表与方言行调整**：供应商不再分海外 / 国产两段，统一「内置供应商」单列表；
+  方言判断行最终保留为可手动选择（完整枚举），存储值永不迁移，解析结果与存储值并列展示，
+  兼容模式端点始终可解释。
+
+### 随包说明
+
+- 本批全部功能随本包编译。
+- 全量单测 **2518 completed / 5 failed**（5 条为历史遗留基线，与本批次无关）。
+- 隧道节点流量当时**经外部客户端转发**，Jnna 自身不承载（1.5 起改为内嵌引擎承载，见 1.5 段）。
+
+---
+## [1.3.3] — 2026-12-09
+
+> 海外供应商批次：生图挂接 + 生视频挂接。
+> **已出包**：`jnna.apk`，versionCode 37 / versionName 1.3.3，17,935,174 字节，
+> SHA-256 `B7A137E98DC865E889934FAB754F9AE6A8D6B838E33C1C565B561B99C3721F79`。
+> ⚠️ 出包 ≠ 真机验证：生图与生视频链路**没有做过任何一次真实 API 调用**（本批次仍无 key），
+> 视频三端点本轮未联网复核，依据是 2026-12-09 的官方文档快照。
+> 首轮真机若报 4xx，先怀疑 wire 字段名（`VideoWire.kt` 的方言表、xAI 生图的 `aspect_ratio`），不是解析逻辑。
+
+### 新增
+
+- **生图范式分流**（`ModelImageCapability`）：新增 `ImageGenerationParadigm`
+  （`STANDALONE_ENDPOINT` 独立端点 / `CHAT_INLINE` 聊天一体）与 `paradigmOf` /
+  `isChatInlineImageModel` / `bridgeImageModels`；补 `grok-imagine-image(-2.0)` 与 Gemini
+  Nano Banana 家族模型识别；内嵌判定不误伤 `a-model-with-image-in-its-name`。
+- **xAI 生图方言**（`OpenAiImagesClient`）：`size` 不发（xAI 明确不支持），改发 `aspect_ratio`
+  （`1024x1792`→`9:16`、`1792x1024`→`16:9`、其余 `1:1`）+ `resolution=1k`；仍走 `b64_json`
+  避免临时 URL 二次下载；200 响应里的 `block_reason` 判为 `image_blocked` 错误；
+  `VendorFlavorResolver` 补 `api.x.ai → XAI`（否则桥接请求会带 `size` 被 400）。
+- **Gemini 内嵌生图**：`ProviderConfig` 增可选 `inlineImageStore` / `inlineImageOwner`，
+  provider 自己落盘——不改 `StreamEvent`、不动管线穷尽 `when`、不引入跨 Run 共享状态。
+  `GeminiBodyBuilder` 对内嵌模型发 `responseModalities:["TEXT","IMAGE"]`；
+  `GeminiStreamParser` 收集 `inlineData` 并 `drainInlineImages()`，有图即 `producedContent=true`
+  （防重放重复出图）；`GeminiGenerateContentProvider` 逐帧 drain → 落盘 → 发既有
+  `StreamEvent.ImageGenerated`。
+- **生视频统一异步轮询作业模型**（`api/video/`，从零新建）：
+  `VideoWire` 三方言表（OpenAI `POST /videos` multipart → `GET /videos/{id}` →
+  `/videos/{id}/content`；xAI `POST /videos/generations` → `GET /videos/{id}` → `video.url`；
+  Veo `predictLongRunning` → `GET /v1beta/{operation}` → `generatedSamples[].video.uri`，
+  用 `x-goog-api-key`）；`VideoGenerationClient` submit → 轮询（15s 间隔 / 10 分钟上限）→
+  下载 → 落盘；`VideoGenerationProvider` 占普通 provider 槽，复用 mailbox / Run /
+  Accumulator 全链路；`GeneratedVideoStore` mp4 落盘 + 所有权登记，512MB 上限。
+- **视频管线与 UI**：`api/VideoEvents.kt`（`VideoGenerated` / `VideoProgress`）、
+  `ToolVideoAttachment` + `MessageSegment.toolVideos` + `MessageSegmentTypes.GENERATED_VIDEO`
+  （字符串型 segment，零 Room 迁移）、`GeneratedVideoCard`（不做缩略图，只显示真实状态 /
+  厂商状态词 / 时长与体积，点击走既有 `FullScreenMediaViewer`）。
+- **设置页 OpenAI 生图提示**：新增 `image_gen_openai_verification_note`
+  （org verification 未完成的账号调用 `gpt-image-*` 会报错），12 个 values 目录落齐。
+- 5 个视频字符串（`video_gen_waiting_hint` / `video_gen_card_label` / `video_gen_play` /
+  `video_gen_failed` / `video_gen_missing`）× 12 个 values 目录。
+- 新增单测：`ImageParadigmRoutingTest`（5）、`GeminiInlineImageTest`（7）、
+  `VideoWireTest`（11）、`VideoGenerationClientTest`（11）、`ModelVideoCapabilityTest`（4）；
+  `OpenAiImagesClientTest` 补 5 条。
+
+### 变更
+
+- 错误透出：4xx 与错误体的厂商原文 + 官方 `error.code` / `type` 原样透出到进度 /
+  结果卡片，verification 类错误**追加**一句中文提示（原文在前，不替换、不美化）。
+- `ImageBridgeDispatcher.runJob` 对内嵌生图模型失败关闭且**不扣额度**；三处桥接模型选择器
+  （`ComposerDrawerHost` / `SettingsImageGenerationPage` / `GroupSettingsScreen`）改用
+  `bridgeImageModels`。
+- `GenerationManager`：内嵌生图模型**不换 provider**，只 `providerConfig.copy(inlineImageStore=…,
+  inlineImageOwner=…)`；视频模型换 `VideoGenerationProvider`（store / owner 复用图片侧）。
+- `ChatBottomBar`：视频模型与图片模型同样隐藏思考 / 联网开关。
+- `StreamTermination.carriesModelOutput` 补视频分支：视频同图片——已落盘即已计费，重放会二次扣费。
+- `ProviderPassRunner`、`DeveloperDiagnostics` 的穷尽 `when` 补视频分支；
+  `GenerationToolOverlay` / `GenerationOutputAccumulator` 增视频占位、落卡与失败结算。
+- `HttpClient` 新增 `postTextResponse(url, bodyText, headers, callTimeoutMillis, contentType)`
+  重载（原四参版委托给它，JSON 默认不变），供 multipart 提交复用。
+- 版本号 `versionCode 36 → 37`、`versionName 1.3.2 → 1.3.3`。
+
+### 随包说明
+
+- 全量单测 **2473 tests completed, 5 failed**——5 条为 1.3.0 之前的历史遗留
+  （`GroupMigrationContractTest` 1 / `MessageSourceTest` 1 / `MemoryOpsCardTest` 1 /
+  `DataControlImportStrategySourceContractTest` 2），本批次无新增失败。
+- `verifyKotlinFileSize`：976 个文件，最大 800 行，未超。
+- **本轮未做**：视频每日额度闸门（图片有 `ImageGenerationUsage` 日额，视频当前**无任何额度限制**，
+  只有失败关闭与用户取消）、视频桥接（文本模型申请生视频的 `<video_ops>` 协议不存在，未造）、
+  图生视频、三家视频计费展示。均已记入待确认清单。
+
+---
+
+## [1.3.2] — 2026-12-09
+
+> 海外供应商批次：Gemini 原生协议。至此五条海外预设（GPT / Grok / Gemini / Claude / MiMo）全部可用。
+> **已出包**：`jnna.apk`，versionCode 36 / versionName 1.3.2，17,911,366 字节，
+> SHA-256 `94C5F0A0F1DE8E7E85CD0F9ED73F80C06DA08F9F6CC5FC33796C5E7F9011EC22`。
+> ⚠️ 出包 ≠ 真机验证：本次全部海外厂商**没有可用 API key**，请求体与帧形状按官方文档快照实现，
+> 真机验收项待后续核实。
+
+### 新增
+
+- **Gemini 原生 `generateContent` Provider**（`api/google/`）：`GeminiGenerateContentProvider`
+  直接实现 `LlmProvider`，不改动 `BaseOpenAiProvider`。四文件分工——端点与认证
+  （`x-goog-api-key` 头、五形态端点候选、`pageToken` 分页）、消息转换（顶层 `systemInstruction`、
+  `role:"model"`、`inlineData` 图片、工具轮降级为文本、历史思考不重放、model 开头补前导 user）、
+  请求体投影（思考按家族二选一、`includeThoughts`、采样门控、`googleSearch` 接地工具）、
+  SSE 解析（每帧一个完整 `GenerateContentResponse` → 既有 `StreamEvent`，完成判定只认
+  `finishReason`）。
+- **Gemini 思考能力按模型家族分家**（`ModelThinkingCapabilityDefaults.geminiCapability`）：
+  1.x 不发 `thinkingConfig`；2.5 走 `thinkingBudget`（Flash 1–24576 可关、Flash-Lite 下限 512、
+  Pro 128–32768 且不可关）；3.x / 4.x 走 `thinkingLevel`（3 Pro / 3.1 Pro / 3.8 / 3.9 / 4 无
+  `MINIMAL`，4 的 neon / hydrogen 有 `XHIGH`），两者绝不同时发。
+- **Gemini 预设开放**：设置页与引导页的 Gemini 卡片从禁用态解除；模型同步走
+  `GET /v1beta/models`，丢弃非 `generateContent` 的模型。
+- **Gemini 接地联网**：`tools:[{"googleSearch":{}}]`；`groundingChunks[].web` → 引用（按 URL
+  去重），`webSearchQueries` 原文透出（Google 条款要求展示搜索建议）。
+
+### 变更
+
+- `GenerationApiPathBuilder.searchEffective` 补 GOOGLE 协议分支：原生协议自带的 server tool
+  不经 OpenAI 形状的能力门，否则联网开关会被判成无效而永远不发工具。
+- 联网可用性新增 `isGoogleProtocolProvider` 判定（与 Anthropic 原生协议同构）。
+- Gemini 3.8 起 `temperature` / `top_p` / `top_k` 已移除，请求体按能力门控不再发送。
+
+### 测试
+
+- 新增 51 条单测（`GeminiWireTest` 13 / `GeminiMessageConverterTest` 11 /
+  `GeminiBodyBuilderTest` 14 / `GeminiStreamParserTest` 15）；
+  目标批 `google.*` + `OverseasProvidersTest` 62 tests completed, 0 failed。
+- 新单测抓出两处会导致静默 404 的真实 wire bug 并修复：`substringBefore(':')` 切掉 URL scheme、
+  模型路径漏拼 `:streamGenerateContent`。
+- 全量 **2431 tests completed, 5 failed**（5 条为批次前即存在的历史遗留）；
+  `verifyKotlinFileSize` 964 文件通过（单文件 800 行硬限）。
+
+---
+
+## [1.3.1] — 2026-12-09
+
+> 海外供应商批次：基线收尾 + 预设与协议下拉 + **Anthropic 原生协议**。
+> **已出包**：`jnna.apk`，versionCode 35 / versionName 1.3.1，17,894,982 字节，
+> SHA-256 `F032E31ED1A989CC4145C2CA42C0350E0AF88D0E69226525967D3CE00C564CBB`。
+> ⚠️ 出包 ≠ 真机验证：本次全部海外厂商**没有可用 API key**，请求体与帧形状按官方文档快照实现，
+> 真机验收项待后续核实。
+
+### 新增
+
+- **Anthropic 原生 Messages Provider**（`api/anthropic/`）：`AnthropicMessagesProvider` 直接实现
+  `LlmProvider`，不改动 `BaseOpenAiProvider`。四文件分工——端点与请求头（`x-api-key` +
+  `anthropic-version`）、消息转换（顶层 `system`、`tool_use`/`tool_result` 配对、同角色合并、
+  assistant 开头补前导 user、图片内联 base64、历史思考不重放）、请求体投影（思考三态、
+  `max_tokens` 抬升、采样门控、server tool 与 `input_schema`）、SSE 解析（全帧映射到既有
+  `StreamEvent`，完成判定只认 `message_stop`）。
+- **Claude 预设开放**：设置页与引导页的 Claude 卡片从禁用态解除，创建出真正的原生协议供应商；
+  模型同步走 `GET /v1/models`（`after_id` 分页）。
+- **Anthropic 提示缓存接线**：`settings.anthropicCacheEnabled` / `anthropicCacheTtl` 此前在生成
+  路径上是死变量（读了不传），现已随 `GenerationConfig` → `ProviderConfig` 贯通，注入
+  `cache_control`（`5m` / `1h`，`1h` 附带 `extended-cache-ttl` beta 头）。
+- **Anthropic 联网**：`tools:[{type:"web_search_20250305", name:"web_search", max_uses:5}]`；
+  `server_tool_use` + `web_search_tool_result` 帧渲染为托管工具段并产出引用。
+
+### 变更
+
+- **海外预设（GPT / Grok / MiMo）**：三条各自 pin 方言条目（`OPENAI` / `XAI` / `MIMO`），统一
+  `responsesApiEnabled=true` 走 Responses 联网；GPT 不再显示思考预算滑块（OpenAI 无 budget 参数）。
+- **协议下拉放开**：新建自定义供应商可选 `OpenAI 兼容 / Google 原生 / Anthropic 原生`；
+  Google 与未知协议仍不创建可对话的供应商（Gemini 原生随后开放）。
+- **MiMo 联网失败关闭**：字段形状未见于官方文档，联网开关隐藏，不发任何搜索字段。
+
+### 修复
+
+- `ResponsesBodyBuilder` 不再对 xAI / MiMo 硬发 OpenAI 专属的 `reasoning.summary`。
+- 基线收尾：`VendorFlavor` 的 maas 域名正则（源码 bug，Token Plan 用户会静默丢通义方言）、
+  `ResponsesBodyBuilderTest` 两条口径、MiniMax Responses 与 Chat 路径同口径、
+  `DrawerEdgeMaterialMatrixTest` ×4 的碳纤维纹理带内亮度。
+
+### 测试
+
+- 全量 **2380 tests completed, 5 failed**（5 条为 批次前即存在的历史遗留，与本批次无关）；
+  `verifyKotlinFileSize` 955 文件通过（单文件 800 行硬限）。
+
+---
+
 ## [1.3.0] — 2026-12-09
 
 > 四条并行工作线合流：厂商请求方言按官方文档逐家落地、生图桥与媒体查看重做、GUI 与主题打磨、

@@ -31,9 +31,9 @@ class ResponsesBodyBuilderTest {
     fun minimaxSearchAddsTheHostedWebSearchTool() {
         val body = buildResponsesRequestBody(minimax(search = true), messages(), "MiniMax")
         assertEquals(listOf("web_search"), body.tools.orEmpty().map { it.type })
-        // `summary` is OpenAI's own field; MiniMax does not document it.
-        assertEquals("high", body.reasoning?.effort)
-        assertNull(body.reasoning?.summary)
+        // MiniMax's OpenAI-compatible reference documents no `reasoning_effort` at all, so the
+        // Responses path must not project one either — same policy as the Chat path.
+        assertNull(body.reasoning)
         assertEquals("MiniMax-M3.1-Flash", body.model)
         assertTrue(body.input.isNotEmpty())
     }
@@ -45,14 +45,16 @@ class ResponsesBodyBuilderTest {
     }
 
     @Test
-    fun effortIsClampedToTheVendorEnum() {
+    fun minimaxResponsesPathSendsNoReasoningObject() {
         val body = buildResponsesRequestBody(
             minimax(search = false).copy(thinkingLevel = "minimal"),
             messages(),
             "MiniMax",
         )
-        // MiniMax accepts low/medium/high/xhigh/max; the app's `minimal` clamps upward.
-        assertEquals("low", body.reasoning?.effort)
+        // No effort enum is documented for MiniMax, so nothing is sent — not even a clamped value.
+        // If the vendor later documents `reasoning.effort` on the Responses endpoint, tighten this
+        // into an enum-clamping assertion instead of a null one.
+        assertNull(body.reasoning)
     }
 
     @Test
@@ -69,6 +71,67 @@ class ResponsesBodyBuilderTest {
             "OpenAI",
         )
         assertEquals("auto", body.reasoning?.summary)
+        assertNull(body.tools)
+    }
+
+    @Test
+    fun theOpenAiPresetKeepsTheSummaryButXaiAndMiMoNeverSendIt() {
+        // `reasoning.summary` is OpenAI's own control. xAI and MiMo document no such field, and an
+        // undocumented field on a Responses request is a 400 waiting to happen — so the effort is
+        // sent and the summary is withheld.
+        val openAi = buildResponsesRequestBody(
+            ProviderConfig(
+                apiKey = "key",
+                modelId = "gpt-6.2-astra",
+                vendorFlavor = VendorFlavor.OPENAI,
+                thinkingEnabled = true,
+                thinkingLevel = "high",
+            ),
+            messages(),
+            "OpenAI GPT",
+        )
+        assertEquals("high", openAi.reasoning?.effort)
+        assertEquals("auto", openAi.reasoning?.summary)
+
+        listOf(
+            // xAI documents low/high, so `high` passes through; MiMo documents one level only, so
+            // anything clamps to `low`.
+            VendorFlavor.XAI to ("grok-4.7" to "high"),
+            VendorFlavor.MIMO to ("mimo-v2.6-pro" to "low"),
+        ).forEach { (flavor, modelAndEffort) ->
+            val (modelId, expectedEffort) = modelAndEffort
+            val body = buildResponsesRequestBody(
+                ProviderConfig(
+                    apiKey = "key",
+                    modelId = modelId,
+                    vendorFlavor = flavor,
+                    thinkingEnabled = true,
+                    thinkingLevel = "high",
+                ),
+                messages(),
+                flavor.name,
+            )
+            assertEquals("$flavor effort", expectedEffort, body.reasoning?.effort)
+            assertNull("$flavor must not send reasoning.summary", body.reasoning?.summary)
+        }
+    }
+
+    @Test
+    fun mimoNeverDeclaresTheHostedSearchTool() {
+        // The switch defaults to on, so without the transport gate every MiMo request would carry
+        // a `web_search` tool whose field shape was never verified.
+        val body = buildResponsesRequestBody(
+            ProviderConfig(
+                apiKey = "key",
+                modelId = "mimo-v2.6-pro",
+                vendorFlavor = VendorFlavor.MIMO,
+                openAiWebSearchEnabled = true,
+                thinkingEnabled = true,
+                thinkingLevel = "low",
+            ),
+            messages(),
+            "小米 MiMo",
+        )
         assertNull(body.tools)
     }
 }

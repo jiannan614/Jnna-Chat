@@ -344,7 +344,7 @@ class ChatViewModel(
         override fun failTreeMutation(requestId: Long?) = selectionController.failTreeMutation(requestId)
         override fun showSnackbar(message: String) = emitSnackbar(message)
         override fun openConversation(conversationId: String) {
-            viewModelScope.launch { selectionController.selectConversation(conversationId) }
+            viewModelScope.launch { selectConversation(conversationId) }
         }
         override fun showShareText(text: String) {
             _conversationShareText.tryEmit(text)
@@ -501,6 +501,7 @@ class ChatViewModel(
             memoryDao = { database.memoryDao() }, profileDao = { database.userProfileDao() }, chatDao = { database.chatDao() },
         )
     }
+    /** Design decision: video is always confirmed first; the gate runs before anything is frozen or sent. */
     internal val conversationComposerSubmission by lazy {
         ConversationComposerSubmissionController(
             scope = viewModelScope,
@@ -695,10 +696,8 @@ class ChatViewModel(
     internal fun restoreNewChatDestination(onFailure: (() -> Unit)? = null) =
         selectionController.restoreNewChatDestination(onFailure)
 
-    fun selectConversation(
-        id: String,
-        hapticOnCompletion: Boolean = true,
-    ) = selectionController.selectConversation(id, hapticOnCompletion)
+    fun selectConversation(id: String, hapticOnCompletion: Boolean = true) =
+        selectionController.selectConversation(id, hapticOnCompletion).also { chatRuntime.resumeVideoJobs(id) }
 
     internal fun restoreConversationDestination(id: String, onFailure: (() -> Unit)? = null) =
         selectionController.restoreConversationDestination(id, onFailure)

@@ -214,13 +214,18 @@ object LocalProviderPresets {
 }
 
 /**
- * Every provider preset this build can offer: the domestic cloud vendors plus the local Ollama
- * endpoint. The settings screen and onboarding both read this list, so a new vendor only has to be
- * declared once.
+ * Every provider preset this build can offer as an OpenAI-compatible custom provider: the domestic
+ * cloud vendors and the local Ollama endpoint. The settings screen and onboarding both read this
+ * list, so a new vendor only has to be declared once.
+ *
+ * The overseas batch is deliberately **not** mixed in: [OverseasProviderPresets] is its own list
+ * with its own type, and a preset that needs a native protocol or a Responses transport must not
+ * change what this list asserts.
  */
 object ProviderPresets {
 
-    val all: List<DomesticProviderPreset> = DomesticProviderPresets.all + LocalProviderPresets.all
+    val all: List<DomesticProviderPreset> =
+        DomesticProviderPresets.all + LocalProviderPresets.all
 
     fun byId(id: String): DomesticProviderPreset? = all.firstOrNull { it.id == id }
 

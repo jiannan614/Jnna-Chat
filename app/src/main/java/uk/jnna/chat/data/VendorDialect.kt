@@ -95,6 +95,21 @@ internal sealed interface ThinkingSpec {
     /** StepFun: `output_config: {"effort": ...}`; there is no separate switch. */
     data class OutputConfig(val key: String = "effort") : ThinkingSpec
 
+    /**
+     * The effort field alone, with **no off value at all**: an enabled request with an effort sends
+     * it, and both "thinking off" and "no effort selected" send nothing, leaving the vendor default
+     * in charge.
+     *
+     * This is the difference from [EffortOnly], which writes an `offValue` string to turn thinking
+     * off. OpenAI's reasoning models document no such value — an unknown effort string is a 400 —
+     * so "off" has to mean "omit the field".
+     *
+     * [field] names the wire field the projection writes. Only the OpenAI-standard
+     * `reasoning_effort` exists today; the projection is keyed on it, and a future vendor that
+     * needs another name must add its branch there.
+     */
+    data class EffortPlain(val field: String = "reasoning_effort") : ThinkingSpec
+
     /** The vendor exposes no reasoning control at all. */
     data object None : ThinkingSpec
 }

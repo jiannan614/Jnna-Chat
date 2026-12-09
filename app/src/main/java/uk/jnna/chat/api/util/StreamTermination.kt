@@ -2,6 +2,9 @@ package uk.jnna.chat.api.util
 
 import uk.jnna.chat.api.GenerationError
 import uk.jnna.chat.api.StreamEvent
+import uk.jnna.chat.api.VideoGenerated
+import uk.jnna.chat.api.VideoJobUnsettled
+import uk.jnna.chat.api.VideoProgress
 
 /**
  * How a streaming provider response actually ended.
@@ -154,4 +157,12 @@ internal fun StreamEvent.carriesModelOutput(): Boolean = when (this) {
     is StreamEvent.ImageGenerated -> true
     // A heartbeat carries no visible output of its own.
     is StreamEvent.ImageProgress -> false
+    // Same rule for a video: the clip is on disk and already billed, so a replay would charge the
+    // owner twice for a file the user can already play.
+    is VideoGenerated -> true
+    is VideoProgress -> false
+    // An unsettled job is also not replayable: replaying the pass would submit a *second* job and
+    // bill the owner twice while the first one is still rendering at the vendor. The card keeps the
+    // job id instead, and a later pass checks on that job rather than starting a new one.
+    is VideoJobUnsettled -> true
 }

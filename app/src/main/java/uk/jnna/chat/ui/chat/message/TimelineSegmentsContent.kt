@@ -211,6 +211,19 @@ internal fun TimelineSegmentsContent(
                         )
                     }
                 }
+                is TimelineBlock.GeneratedVideo -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp)
+                    ) {
+                        GeneratedVideoCard(
+                            segment = block.segment,
+                            onMediaClick = onMediaClick,
+                            runActive = generationActive,
+                        )
+                    }
+                }
                 is TimelineBlock.InfoCard -> {
                     val seg = block.segment
                     val currentDetailIndex = block.detailIndex

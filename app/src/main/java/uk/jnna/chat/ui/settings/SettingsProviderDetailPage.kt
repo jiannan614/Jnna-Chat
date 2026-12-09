@@ -158,73 +158,77 @@ fun SettingsProviderDetailPage(
                                 }
                             }
                         }
-                        // Vendor dialect picker. AUTO is the default and resolves from the endpoint
-                        // host alone; pinning a vendor is the escape hatch for an endpoint the
-                        // resolver cannot recognise — a relay that really does forward one vendor's
-                        // private fields, or a vendor domain that is not in the list yet.
+                        // Vendor dialect (2026-12-09; supersedes the earlier read-only row).
+                        //
+                        // The picker is back, and that is the whole point: a stored pin is the user's
+                        // data, so the fix for "a pin I cannot change" is a control, never a silent
+                        // rewrite to AUTO (which would also change behaviour without being asked —
+                        // AUTO re-infers from the host and may land somewhere else). Nothing here
+                        // migrates anything: the row shows what is stored, and only a tap writes.
+                        //
+                        // The list is [VendorFlavor.selectable] — the full enumeration, so a flavor
+                        // added later appears without touching this screen.
                         if (customConfig != null) {
                             add {
-                                var flavorMenuExpanded by remember(customConfig.providerId) {
-                                    mutableStateOf(false)
-                                }
-                                val flavor = customConfig.vendorFlavor
-                                SettingsItem(
-                                    headlineContent = {
-                                        Text(stringResource(R.string.vendor_flavor_label))
-                                    },
-                                    supportingContent = {
-                                        Text(
-                                            stringResource(R.string.vendor_flavor_desc),
-                                            style = MaterialTheme.typography.bodySmall,
-                                        )
-                                    },
-                                    leadingContent = {
-                                        Icon(
-                                            Icons.Default.DataObject,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                        )
-                                    },
-                                    trailingContent = {
-                                        Box {
+                                var flavorMenuExpanded by remember { mutableStateOf(false) }
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    SettingsItem(
+                                        modifier = Modifier.clickable { flavorMenuExpanded = true },
+                                        headlineContent = {
+                                            Text(stringResource(R.string.vendor_flavor_label))
+                                        },
+                                        supportingContent = {
                                             Text(
-                                                vendorFlavorLabel(flavor),
+                                                stringResource(R.string.vendor_flavor_desc),
+                                                style = MaterialTheme.typography.bodySmall,
+                                            )
+                                            Text(
+                                                vendorFlavorLabel(effectiveFlavor),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        },
+                                        leadingContent = {
+                                            Icon(
+                                                Icons.Default.DataObject,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.primary,
+                                            )
+                                        },
+                                        trailingContent = {
+                                            Text(
+                                                vendorFlavorLabel(customConfig.vendorFlavor),
                                                 style = MaterialTheme.typography.labelLarge,
-                                                color = MaterialTheme.colorScheme.primary,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 modifier = Modifier.padding(end = 4.dp),
                                             )
-                                            AgoraDropdownMenu(
-                                                expanded = flavorMenuExpanded,
-                                                onDismissRequest = { flavorMenuExpanded = false },
-                                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                                tonalElevation = 16.dp,
-                                            ) {
-                                                VendorFlavor.selectable.forEach { candidate ->
-                                                    AgoraDropdownMenuItem(
-                                                        text = { Text(vendorFlavorLabel(candidate)) },
-                                                        leadingIcon = {
-                                                            if (candidate == flavor) {
-                                                                Icon(
-                                                                    Icons.Default.Check,
-                                                                    contentDescription = null,
-                                                                    tint = MaterialTheme.colorScheme.primary,
-                                                                )
-                                                            }
-                                                        },
-                                                        onClick = {
-                                                            viewModel.settings.setCustomProviderVendorFlavor(
-                                                                currentName,
-                                                                candidate,
-                                                            )
-                                                            flavorMenuExpanded = false
-                                                        },
+                                        },
+                                    )
+                                    AgoraDropdownMenu(
+                                        expanded = flavorMenuExpanded,
+                                        onDismissRequest = { flavorMenuExpanded = false },
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                        tonalElevation = 16.dp,
+                                    ) {
+                                        VendorFlavor.selectable.forEach { flavor ->
+                                            AgoraDropdownMenuItem(
+                                                text = { Text(vendorFlavorLabel(flavor)) },
+                                                leadingIcon = {
+                                                    if (flavor == customConfig.vendorFlavor) {
+                                                        Icon(Icons.Default.Check, null)
+                                                    }
+                                                },
+                                                onClick = {
+                                                    flavorMenuExpanded = false
+                                                    viewModel.settings.setCustomProviderVendorFlavor(
+                                                        currentName,
+                                                        flavor,
                                                     )
-                                                }
-                                            }
+                                                },
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier.clickable { flavorMenuExpanded = true },
-                                )
+                                    }
+                                }
                             }
                         }
                         // MiniMax has no Chat-side search switch: the request moves to its

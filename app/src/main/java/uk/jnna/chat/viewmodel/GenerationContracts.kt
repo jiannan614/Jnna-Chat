@@ -42,6 +42,18 @@ data class GenerationConfig(
         uk.jnna.chat.data.ThinkingDialect.AUTO,
     /** Explicit domestic vendor dialect; AUTO infers it from the endpoint host and model id. */
     val vendorFlavor: uk.jnna.chat.data.VendorFlavor = uk.jnna.chat.data.VendorFlavor.AUTO,
+    /**
+     * Persisted wire protocol of the selected provider.
+     *
+     * Only the native protocols consult it: an Anthropic request declares its own server tools and
+     * prompt-cache breakpoints, so "search is on" must survive the OpenAI-shaped capability gates
+     * that would otherwise decide the request carries no tool at all.
+     */
+    val protocol: uk.jnna.chat.data.CustomEndpointProtocol =
+        uk.jnna.chat.data.CustomEndpointProtocol.OPENAI,
+    /** Prompt-cache switch and TTL for an Anthropic-protocol provider. */
+    val anthropicCacheEnabled: Boolean = true,
+    val anthropicCacheTtl: String = "1h",
     val baseUrl: String?,
     val userPrepend: String? = null,
     val userPostpend: String? = null,

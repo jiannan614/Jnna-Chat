@@ -33,7 +33,7 @@ class ChatRuntime(
     registry: ConversationStateRegistry,
     providerRegistry: ProviderRegistry,
     executionCoordinator: ConversationExecutionCoordinator,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val memoryDao: uk.jnna.chat.data.local.MemoryDao? = null,
     private val userProfileDao: uk.jnna.chat.data.local.UserProfileDao? = null,
     private val chatDao: uk.jnna.chat.data.local.ChatDao? = null,
@@ -70,6 +70,27 @@ class ChatRuntime(
             // not keep the composer's send button disabled.
             ImageBridgeHolder.setBusyConversations(emptySet())
         }
+    }
+
+    /** Design decision: one-shot check of video jobs that outlived their local pass. Never submits. */
+    internal val videoJobResumer: VideoJobResumer? by lazy {
+        val dao = chatDao ?: return@lazy null
+        VideoJobResumer(
+            appContext = appContext,
+            chatDao = dao,
+            settings = settings,
+            providerRegistry = providerRegistry,
+            patchChannel = ImageMessagePatchChannel(
+                chatDao = dao,
+                onPatched = clients::invalidateMessagePayload,
+            ),
+        )
+    }
+
+    /** Called when a conversation is opened; a no-op when there is nothing to resume. */
+    fun resumeVideoJobs(conversationId: String) {
+        val resumer = videoJobResumer ?: return
+        scope.launch { resumer.resumeConversation(conversationId) }
     }
 
     internal val generationManager: GenerationManager by lazy {

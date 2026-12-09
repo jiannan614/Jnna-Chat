@@ -5,6 +5,8 @@ import uk.jnna.chat.api.DebugProvider
 import uk.jnna.chat.api.LlmProvider
 import uk.jnna.chat.api.ModelFetchEmptyResultException
 import uk.jnna.chat.api.ModelFetchTimeoutException
+import uk.jnna.chat.api.anthropic.AnthropicMessagesProvider
+import uk.jnna.chat.api.google.GeminiGenerateContentProvider
 import uk.jnna.chat.api.openai.CustomOpenAiProvider
 import uk.jnna.chat.api.openai.DeepSeekProvider
 import uk.jnna.chat.data.CustomEndpointProtocol
@@ -38,10 +40,13 @@ internal fun createCustomProvider(
     if (!CustomProviderNamePolicy.isAllowed(config.name)) return null
     return when (config.protocol) {
         CustomEndpointProtocol.OPENAI -> CustomOpenAiProvider(config.name, baseUrl)
-        CustomEndpointProtocol.GOOGLE,
-        CustomEndpointProtocol.ANTHROPIC,
-        CustomEndpointProtocol.UNKNOWN,
-        -> null
+        // Native Anthropic Messages protocol. Its endpoint path, auth header and SSE framing
+        // are its own, so it is a sibling provider rather than an OpenAI-compatible dialect.
+        CustomEndpointProtocol.ANTHROPIC -> AnthropicMessagesProvider(config.name, baseUrl)
+        // Native Gemini generateContent protocol: the model is part of the path, the key
+        // travels in x-goog-api-key and every frame is a whole GenerateContentResponse.
+        CustomEndpointProtocol.GOOGLE -> GeminiGenerateContentProvider(config.name, baseUrl)
+        CustomEndpointProtocol.UNKNOWN -> null
     }
 }
 
@@ -74,8 +79,11 @@ internal fun customEndpointBaseUrlCandidates(
         }.distinct()
         CustomEndpointProtocol.GOOGLE,
         CustomEndpointProtocol.ANTHROPIC,
-        CustomEndpointProtocol.UNKNOWN,
-        -> emptyList()
+        // The native protocols take the URL exactly as the user wrote it. Guessing a version
+        // segment would be wrong for one of them: Gemini's is `v1beta`, Anthropic's messages path
+        // is built by its own provider, and neither is the OpenAI `/v1` convention.
+        -> listOf(normalized)
+        CustomEndpointProtocol.UNKNOWN -> emptyList()
     }
 }
 
@@ -223,6 +231,7 @@ class ProviderRegistry(
         protocol: CustomEndpointProtocol = CustomEndpointProtocol.OPENAI,
         thinkingDialect: ThinkingDialect = ThinkingDialect.AUTO,
         vendorFlavor: VendorFlavor = VendorFlavor.AUTO,
+        responsesApiEnabled: Boolean = false,
     ) {
         val normalizedName = name.trim()
         if (
@@ -237,6 +246,8 @@ class ProviderRegistry(
             id = CustomProviderIdentityPolicy.newId(),
             thinkingDialect = thinkingDialect,
             vendorFlavor = vendorFlavor,
+            // Only OpenAI-compatible endpoints have a Responses transport to switch to.
+            responsesApiEnabled = responsesApiEnabled && protocol == CustomEndpointProtocol.OPENAI,
         )
         val provider = createCustomProvider(config, baseUrl) ?: return
         runtimeEndpointResolutions.remove(normalizedName)
