@@ -2,7 +2,7 @@
 
 # Jnna
 
-**一个只接云端大模型的 BYOK 安卓聊天客户端，衍生自 [newo-ether/Agora](https://github.com/newo-ether/Agora)。**
+**一个云端优先的 BYOK 安卓聊天客户端，衍生自 [newo-ether/Agora](https://github.com/newo-ether/Agora)。**
 
 - 包名 `uk.jnna.chat` · 版本 1.5 · Android 8.0+（API 26）· 目标 API 36
 - 许可证 **GNU GPL-3.0**（[LICENSE](LICENSE)）· 修改声明见 [NOTICE.md](NOTICE.md)
@@ -15,7 +15,7 @@
 
 上游 Agora 是一个 BYOK **智能体平台**：MCP、工具调用、定时任务、语义检索、内嵌 WebUI、远程设备控制、PRoot 沙箱。本分支把这一整套全部剥离，只保留并重做了一件事：
 
-> **一个私有、云端优先的聊天客户端。** 不设云端中转：所有对话都走你自己的云端 API Key，直连你选择的模型厂商，输出内容由云服务方审核监管；对话、附件、密钥只存在这台设备上。
+> **一个面向全球用户的私有、云端优先聊天客户端。** 不设云端中转：所有对话都走你自己的云端 API Key，直连你选择的模型厂商——用你所在地区能用的热门供应商即可；输出内容由云服务方审核监管；对话、附件、密钥只存在这台设备上。
 
 与上游相比的主要差异（完整清单见 [NOTICE.md](NOTICE.md)）：
 
@@ -23,9 +23,8 @@
 |---|---|---|
 | 定位 | 智能体平台 | 纯聊天客户端 |
 | 工具层 | 工具调用、MCP、多轮工具循环 | 无。请求不带任何客户端工具声明 |
-| 云提供商 | 8 家内置 | 内置列表：DeepSeek + 9 家国产预设（千问/豆包/混元/智谱 GLM/Kimi/文心/星火/MiniMax/阶跃）+ 5 家海外预设（GPT/Grok/Gemini/Claude/MiMo）+ Ollama；自定义端点可选 OpenAI 兼容 / Google 原生 / Anthropic 原生协议 |
-| 国产模型 | 无专门适配 | 9 家预设深度适配：思考挡位与联网开关按各厂商官方字段逐模型注入；其余走兼容模式 |
-| 海外模型 | — | Claude 走 Anthropic 原生 Messages 协议（提示缓存、托管联网）；Gemini 走 Google 原生 generateContent（按家族思考档位、接地联网带引用）；GPT / Grok / MiMo 走 Responses API 联网 |
+| 云提供商 | 8 家内置 | 一份统一的内置列表，覆盖 15 家热门供应商预设：DeepSeek、千问、豆包、混元、智谱 GLM、Kimi、文心、星火、MiniMax、阶跃、GPT、Grok、Gemini、Claude、MiMo，另有 Ollama；自定义端点可选 OpenAI 兼容 / Google 原生 / Anthropic 原生协议 |
+| 供应商适配 | — | 按供应商、按模型逐个适配：思考挡位、联网开关与长度字段按各家官方文档字段注入；Claude 走 Anthropic 原生 Messages（提示缓存、托管联网），Gemini 走 Google 原生 generateContent（按家族思考档位、接地联网带引用），GPT / Grok 走 Responses API 联网（MiMo 联网字段未见官方文档，保持关闭）；其余端点走兼容模式 |
 | 本地推理 | — | 无。不含 llama.cpp / JNI / GGUF；Ollama 仅以 OpenAI 兼容端点接入，模型输出仍经模型服务方监管 |
 | 联网搜索 | 自建搜索服务商 + 抓取工具 | 服务端联网按厂商协议分流：DeepSeek flash 托管工具（附引用）、GLM/星火嵌套工具、千问/混元/文心请求体开关、MiniMax/GPT/Grok Responses、Anthropic `web_search`、Gemini `googleSearch` 接地；兼容模式端点不提供联网 |
 | 网络代理 | 整机代理装配 | 只作用于本应用：真正生效的本地代理 + 内嵌隧道引擎（sing-box libbox）与自定义分流——不申请 VPN 权限、不接管整机流量 |
@@ -88,6 +87,8 @@
 
 **网络：代理与隧道**
 
+不同地区、公司与校园网的网络策略各不相同，供应商的可用范围也因地而异。可选的网络层让应用在受限网络、出行途中或企业代理之后也能正常工作，且只作用于本应用。
+
 - 本地代理设置（类型 / host / 端口 / 用户名 / 密码 / bypass）**真正生效**于本应用自身请求；
   回环与私网段强制 bypass——本机 Ollama 不会被塞进代理
 - 隧道分享链接批量导入：**VLESS / Shadowsocks（SIP002 与 legacy）/ Trojan**，支持 REALITY、
@@ -97,7 +98,7 @@
   请求即走隧道。引擎只监听本机回环 SOCKS 端口——**不用 VpnService / TUN、不申请 VPN 权限、
   不接管整机流量**
 - **自定义分流**：域名后缀 / 关键词 / IP 段 / 端口匹配，动作代理 / 直连 / 拦截，可增删 / 排序 /
-  开关；内置国产厂商端点直连规则可关不可删，私网与回环强制直连
+  开关；内置主流供应商端点直连规则可关不可删，私网与回环强制直连
 - **失败即直连**：引擎任何失败都把代理槽位还给原设置，联网立即回到原状；冷启动不偷偷自动连，
   上次节点只提示「恢复」由你点。无后台保活：隧道与应用进程同生共死
 - 引擎**仅支持 arm64 设备**；32 位设备上提示不支持并保持直连
@@ -115,12 +116,12 @@
 **模型接入**
 
 - **DeepSeek**（内置）：含 `deepseek_web_search` 服务端联网搜索与引用来源
-- **内置提供商一份清单**：DeepSeek、通义千问、豆包、腾讯混元、智谱 GLM、Kimi、文心一言、讯飞星火、
-  MiniMax、阶跃星辰、**GPT、Grok、Gemini、Claude、MiMo**、Ollama，每家一个图标；
-  硅基流动等聚合站用自定义端点接入
-- **9 家国产预设**（深度适配）：思考开关、推理强度、联网与长度字段按各家官方文档逐模型注入，
+- **内置提供商一份清单**：15 家热门供应商——DeepSeek、通义千问、豆包、腾讯混元、智谱 GLM、Kimi、
+  文心一言、讯飞星火、MiniMax、阶跃星辰、GPT、Grok、Gemini、Claude、MiMo——另有 Ollama，
+  每家一个图标；硅基流动等聚合站用自定义端点接入
+- **供应商方言适配**：各预设的思考开关、推理强度、联网与长度字段按各家官方文档逐模型注入，
   一张方言表是唯一真相；豆包 `auto` 第三态请求侧已就绪（UI 开关待做）
-- **海外原生协议**：Claude 走 Anthropic Messages（提示缓存 5 分钟 / 1 小时、托管 `web_search`）；
+- **原生协议**：Claude 走 Anthropic Messages（提示缓存 5 分钟 / 1 小时、托管 `web_search`）；
   Gemini 走 Google generateContent（思考按家族 `thinkingBudget` / `thinkingLevel` 二选一、
   `googleSearch` 接地联网，引用来源与厂商搜索词一并展示）；GPT / Grok 走 Responses API 联网；
   MiMo 联网字段形状未见官方文档，开关隐藏（失败关闭）
@@ -141,7 +142,7 @@
   记忆导入可选追加（默认，冲突两版并存由助手询问收敛）或覆盖（按条目替换，不清空其余）
 - 从第三方 Chat App（ChatGPT、Claude）导出的 .zip 导入对话
 - 自动备份（可选周期与保留份数）
-- API Key 走 Android Keystore 的 AES-256-GCM 信封加密
+- API Key 走 Android Keystore 的 AES-256-GCM 信封加密（Keystore 不可用时回退明文，见 [PRIVACY.md](PRIVACY.md)）
 - 系统提示词、标题自动生成、语音转写（OpenAI 兼容 `/audio/transcriptions` 端点）
 
 **外观**
@@ -175,7 +176,6 @@ export JAVA_HOME=/path/to/jdk17        # Android Studio 自带 JBR 也可以
 ./gradlew :app:assembleFdroidRelease
 ```
 
-Gitee 镜像（最新代码优先推送）：<https://gitee.com/jiannan614/Jnna-Chat>
 
 产物：`app/release/jnna.apk`。`copyFdroidApk` 会把 `app/build/outputs/apk/fdroid/release/` 下的 APK 复制并改名为 `jnna.apk`，版本号写在 APK 内部，不写进文件名。
 
@@ -220,7 +220,7 @@ app/src/main/java/uk/jnna/chat/
   `tasks` / `loops` / `embeddings` 表结构保留但不再写入。
 - 群聊为 BETA 实验性功能：不保证完善，不进主卖点。
 - MiniMax 不提供推理档位（官方未文档化该字段）；豆包 `auto` 思考态的 UI 开关待做。
-- **海外预设与生成链路为「已接入、未实测」**：五家海外厂商、生图与生视频按官方文档快照实现，
+- **部分预设与生成链路为「已接入、未实测」**：GPT / Grok / Gemini / Claude / MiMo 预设、生图与生视频按官方文档快照实现，
   尚未用真实 API Key 做过端到端验证；表述请用「支持」，不要用「稳定 / 全面兼容」。
 - **隧道引擎**：仅 arm64 设备（32 位保持直连）；无后台保活（进程被杀隧道即断）；无连接级
   「命中哪条规则」可解释性（锁定版本的 sing-box 无该接口）；分流规则暂无 JSON 导入导出。

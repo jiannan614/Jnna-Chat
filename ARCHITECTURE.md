@@ -19,8 +19,9 @@
 | DI | 手动容器 `di/AppContainer.kt`，通过 `AgoraApplication.container` 暴露 |
 | 并发 | kotlinx.coroutines，结构化作用域 + 单会话命令邮箱 |
 
-只有远端 API 提供商：DeepSeek 内置、9 家国产预设（千问/豆包/混元/智谱 GLM/Kimi/文心/星火/MiniMax/阶跃）、
-5 家海外预设（GPT/Grok/Gemini/Claude/MiMo）、Ollama（本机 HTTP 端点）与用户自建端点
+只有外部 API 端点（应用本体不含本地推理）：一份统一的内置列表覆盖 15 家热门供应商预设（DeepSeek、千问、豆包、混元、
+智谱 GLM、Kimi、文心、星火、MiniMax、阶跃、GPT、Grok、Gemini、Claude、MiMo），另有 Ollama
+（本机 HTTP 端点）与用户自建端点
 （可选 OpenAI 兼容 / Google 原生 / Anthropic 原生协议）。0.5.0 移除了本机 llama.cpp 推理；0.6.0 起
 Ollama 仅作为 OpenAI 兼容端点接入，应用本体不含任何本地推理。**唯一的原生依赖**为可选网络隧道
 引擎 sing-box libbox（`app/libs/libbox.aar`，仅源码构建、构建方式入库，见 §11）；除此之外无
@@ -31,7 +32,9 @@ NDK/CMake/JNI 源码。
 
 - **厂商方言**（`api/DomesticRequestAdapter.kt` 读 `data/VendorDialectTable.kt`）：方言表是请求体
   改写的唯一真相——思考开关形状、推理强度枚举、联网字段、长度字段（`max_tokens` /
-  `max_completion_tokens`）与采样剥离策略各占一张表，10 家厂商逐条注明官方文档来源；档位按
+  `max_completion_tokens`）与采样剥离策略各占一张表，覆盖 10 家有官方文档方言的
+  OpenAI 兼容供应商并逐条注明来源（Claude / Gemini 走原生协议、不经此表；GPT / Grok / MiMo
+  各 pin 自己的方言条目）；档位按
   模型级能力表（`model/ModelThinkingCapabilities.kt`）裁剪，不再厂商一刀切。方言判定**只认接口
   地址域名**（`VendorFlavorResolver`），命中官方域名才启用该厂商方言；手建端点可在详情页手动指定。
 - **兼容模式**（`DomesticRequestAdapter.applyCompatibilityMode`）：接口地址非官方域名一律
@@ -177,8 +180,8 @@ uk.jnna.chat
 | 入口 | 实现 | 说明 |
 |---|---|---|
 | DeepSeek | `DeepSeekProvider` | 内置，默认 `https://api.deepseek.com`；flash 系模型支持服务端托管联网工具 |
-| 国产预设 | `CustomOpenAiProvider` | 9 家国产预设（`data/DomesticProviders.kt`）选中即创建底层 custom 记录（官方 baseUrl + 方言 + 文本模型种子清单）；自建任意端点默认按接口地址域名判定方言，非官方域名走兼容模式（只发标准 OpenAI 字段、不提供联网） |
-| 海外预设 | `CustomOpenAiProvider` / `AnthropicMessagesProvider` / `GeminiGenerateContentProvider` | GPT / Grok / MiMo 走 OpenAI 兼容 + Responses 联网（各自 pin 方言）；Claude 走 Anthropic 原生 Messages（`api/anthropic/`，提示缓存 `cache_control` 5m/1h）；Gemini 走 Google 原生 generateContent（`api/google/`，思考按家族 `thinkingBudget` / `thinkingLevel` 二选一）。五条预设与国产预设同列一份内置列表（`data/OverseasProviders.kt`） |
+| 供应商预设（OpenAI 兼容） | `CustomOpenAiProvider` | 内置预设（`data/DomesticProviders.kt`、`data/OverseasProviders.kt`）选中即创建底层 custom 记录（官方 baseUrl + 方言 + 文本模型种子清单）；GPT / Grok / MiMo 走 OpenAI 兼容 + Responses 联网（各自 pin 方言）。自建任意端点默认按接口地址域名判定方言，非官方域名走兼容模式（只发标准 OpenAI 字段、不提供联网） |
+| 供应商预设（原生协议） | `AnthropicMessagesProvider` / `GeminiGenerateContentProvider` | Claude 走 Anthropic 原生 Messages（`api/anthropic/`，提示缓存 `cache_control` 5m/1h）；Gemini 走 Google 原生 generateContent（`api/google/`，思考按家族 `thinkingBudget` / `thinkingLevel` 二选一）。全部预设同列一份内置列表，不按地区分组 |
 
 **原生协议 provider** 直接实现 `LlmProvider`，不改 `BaseOpenAiProvider`：Anthropic 四文件分工
 （端点与请求头 / 消息转换 / 请求体投影 / SSE 解析，完成判定只认 `message_stop`）；Google 同构
@@ -187,7 +190,7 @@ uk.jnna.chat
 自定义供应商的协议是用户选择（OpenAI 兼容 / Google 原生 / Anthropic 原生），不按域名猜测。
 
 **注册表**：`viewmodel/ProviderRegistry.kt` 持有内置提供商实例；custom 提供商按持久化记录动态构造，
-记录来源于国产预设与用户自建的兼容模式端点。`Constants` 中的 `PROVIDER_LOCAL` / `PROVIDER_OLLAMA`
+记录来源于内置预设与用户自建的兼容模式端点。`Constants` 中的 `PROVIDER_LOCAL` / `PROVIDER_OLLAMA`
 仅作为历史会话 modelId 的遗留标识保留，不再注册为可用提供商。
 
 **思考方言**：形状与枚举由 `data/VendorDialectTable.kt` 按官方文档逐厂商声明，档位先按模型级
@@ -301,7 +304,7 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
   并把代理槽位还给手动代理设置（失败即直连）**。启用中节点持久化在 `TunnelSelectionStore`，
   冷启只提示恢复、不静默启动。无前台 Service：隧道与进程同生共死，不存在代理残留中间态。
 - **分流**（`data/TunnelRoutingRule.kt` / `TunnelRuleStore.kt`）：独立 DataStore `tunnel_rules`；
-  `mergeRules` 纯函数，内置 12 个国产厂商端点直连规则**可关不可删**；私网段 / loopback 与
+  `mergeRules` 纯函数，内置 12 个主流供应商端点直连规则**可关不可删**；私网段 / loopback 与
   `.local` 后缀强制前插 direct；`route.final = proxy`。端口规则解析失败整条丢弃（空 matcher
   会被引擎读成「匹配全部」）。用户规则可加 / 删 / 排序 / 开关，UI 在
   `ui/settings/SettingsTunnelRulesPage.kt`。

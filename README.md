@@ -2,7 +2,7 @@ English | [简体中文](README.zh-CN.md)
 
 # Jnna
 
-**A cloud-only, BYOK Android chat client, derived from [newo-ether/Agora](https://github.com/newo-ether/Agora).**
+**A cloud-first, BYOK Android chat client, derived from [newo-ether/Agora](https://github.com/newo-ether/Agora).**
 
 - `uk.jnna.chat` · 1.5 · Android 8.0+ (API 26) · target API 36
 - Licensed **GNU GPL-3.0** ([LICENSE](LICENSE)) · modification notice in [NOTICE.md](NOTICE.md)
@@ -20,8 +20,9 @@ Upstream Agora is a BYOK *agent platform*: MCP, tool calling, scheduled automati
 index, an embedded WebUI, remote device control and a PRoot sandbox. This fork removes all of it
 and keeps one thing:
 
-> **A private, cloud-first chat client.** No cloud relay: every conversation goes through your own
-> cloud API keys, sent directly to the vendor you choose, and model output is moderated by the cloud
+> **A private, cloud-first chat client for users everywhere.** No cloud relay: every conversation
+> goes through your own cloud API keys, sent directly to the provider you choose — whichever of the
+> popular providers are available in your region — and model output is moderated by the cloud
 > providers; conversations, attachments and keys stay on the device.
 
 Key differences from upstream (full list in [NOTICE.md](NOTICE.md)):
@@ -30,9 +31,8 @@ Key differences from upstream (full list in [NOTICE.md](NOTICE.md)):
 |---|---|---|
 | Scope | agent platform | chat client |
 | Tool layer | tool calling, MCP, multi-round loop | none; requests declare no client tools |
-| Cloud providers | 8 built in | one built-in list: DeepSeek + 9 Chinese vendor presets (Qwen, Doubao, Hunyuan, GLM, Kimi, ERNIE, Spark, MiniMax, StepFun) + 5 overseas presets (GPT, Grok, Gemini, Claude, MiMo) + Ollama; custom endpoints choose OpenAI-compatible, Google-native or Anthropic-native protocol |
-| Chinese vendors | — | 9 presets with deep adaptation: thinking levels and search switches map onto each vendor's official fields, per model; other endpoints run in compatibility mode |
-| Overseas vendors | — | Claude speaks the native Anthropic Messages protocol (prompt caching, hosted web search); Gemini speaks native generateContent (family-specific thinking, grounding search with citations); GPT / Grok / MiMo use the Responses API for search |
+| Cloud providers | 8 built in | one unified built-in list of 15 popular provider presets — DeepSeek, Qwen, Doubao, Hunyuan, GLM, Kimi, ERNIE, Spark, MiniMax, StepFun, GPT, Grok, Gemini, Claude, MiMo — plus Ollama; custom endpoints choose OpenAI-compatible, Google-native or Anthropic-native protocol |
+| Provider adaptation | — | presets are adapted per provider and per model: thinking levels, search switches and length fields map onto each provider's official documented fields; Claude speaks native Anthropic Messages (prompt caching, hosted web search), Gemini speaks native generateContent (family-specific thinking, grounding search with citations), GPT / Grok use the Responses API for search (MiMo's search field is undocumented, so it stays off); other endpoints run in compatibility mode |
 | On-device inference | — | none. No llama.cpp, JNI or GGUF; Ollama is reached only as an OpenAI-compatible endpoint, and model output is still moderated by the provider |
 | Web search | pluggable search providers + fetch tools | server-side search routed by vendor protocol: DeepSeek flash hosted tool (with citations), GLM/Spark nested tools, Qwen/Hunyuan/ERNIE body switches, MiniMax/GPT/Grok Responses, Anthropic `web_search`, Gemini `googleSearch` grounding; compatibility-mode endpoints get no search |
 | Network proxy | system-wide proxy assembly | app-scoped only: a local proxy that actually applies, plus an embedded tunnel engine (sing-box libbox) with custom routing rules — no VPN permission, no device-wide traffic |
@@ -115,6 +115,10 @@ written into prose is stripped in both the display layer and the request replay 
 
 **Network: proxy and tunnel**
 
+Provider availability and network policies vary by region, workplace and campus. The optional
+network layer lets the app keep working on restricted networks, while travelling, or behind a
+corporate proxy — scoped to this app only.
+
 - The local proxy settings (type / host / port / user / password / bypass) **actually apply** to
   this app's own requests. Loopback and private ranges are always bypassed — a local Ollama is
   never pushed through a proxy.
@@ -125,7 +129,7 @@ written into prose is stripped in both the display layer and the request replay 
   with one tap and this app's requests go through it. The engine only listens on a loopback SOCKS
   port — **no VpnService / TUN, no VPN permission, no device-wide traffic**.
 - **Custom routing rules**: domain suffix / keyword / IP range / port matchers with proxy / direct /
-  block actions; add, delete, reorder, toggle. Built-in direct rules for Chinese vendor endpoints
+  block actions; add, delete, reorder, toggle. Built-in direct rules for major provider endpoints
   can be disabled but not deleted; private ranges and loopback are always direct.
 - **Fail-direct**: any engine failure hands the proxy slot back and connectivity returns to normal.
   Cold start never reconnects silently — the last node is offered as an explicit "restore" action.
@@ -149,13 +153,16 @@ written into prose is stripped in both the display layer and the request replay 
 **Model access**
 
 - **DeepSeek** (built in): server-side `deepseek_web_search` with citation sources.
-- **One built-in provider list**: DeepSeek, Qwen, Doubao, Hunyuan, GLM, Kimi, ERNIE, Spark, MiniMax,
-  StepFun, **GPT, Grok, Gemini, Claude, MiMo** and Ollama, each with its own icon; SiliconFlow and
-  other aggregators are added as custom endpoints.
-- **9 Chinese vendor presets** (deep adaptation): thinking switches, effort enums, search fields and
-  length fields follow each vendor's official documentation, per model — a single dialect table is
-  the source of truth. Doubao's `auto` third state is wired on the request side (UI switch pending).
-- **Native overseas protocols**: Claude uses the Anthropic Messages API (prompt caching 5 m / 1 h,
+- **One built-in provider list**: 15 popular providers — DeepSeek, Qwen, Doubao, Hunyuan, GLM,
+  Kimi, ERNIE, Spark, MiniMax, StepFun, GPT, Grok, Gemini, Claude, MiMo — and Ollama, each with its
+  own icon; aggregators such as SiliconFlow are added as custom endpoints.
+- **Per-provider dialect adaptation**: across the preset list, thinking switches, effort enums,
+  search fields and length fields follow each provider's official documentation, per model — a
+  single dialect table is the source of truth (the table covers the 10 OpenAI-compatible
+  providers with documented dialects; Claude and Gemini use native protocols instead, and
+  GPT / Grok / MiMo pin their own dialect entries). Doubao's `auto` third state is wired on the request
+  side (UI switch pending).
+- **Native protocols where they differ**: Claude uses the Anthropic Messages API (prompt caching 5 m / 1 h,
   hosted `web_search`); Gemini uses Google generateContent (thinking budget vs level by model
   family, `googleSearch` grounding with citation sources and the vendor's search queries shown).
   GPT / Grok use the Responses API for search; MiMo's search field shape is undocumented, so its
@@ -182,7 +189,8 @@ written into prose is stripped in both the display layer and the request replay 
   entry identity, never wipe the rest).
 - Import conversations from third-party chat app exports (ChatGPT, Claude `.zip`).
 - Automatic backup (optional interval and retention count).
-- API keys use AES-256-GCM envelope encryption via the Android Keystore.
+- API keys use AES-256-GCM envelope encryption via the Android Keystore (plaintext fallback
+  only if the keystore is unavailable — see [PRIVACY.md](PRIVACY.md)).
 - System prompts, automatic title generation, voice transcription (OpenAI-compatible
   `/audio/transcriptions` endpoint).
 
@@ -225,7 +233,6 @@ export JAVA_HOME=/path/to/jdk17        # Android Studio's bundled JBR works too
 ./gradlew :app:assembleFdroidRelease
 ```
 
-Gitee mirror (latest code lands there first): <https://gitee.com/jiannan614/Jnna-Chat>
 
 Output: `app/release/jnna.apk` — the `copyFdroidApk` task copies the APK from
 `app/build/outputs/apk/fdroid/release/` and renames it; the version lives inside the APK, not in the
@@ -290,8 +297,9 @@ release history.
 - Group chat is BETA and experimental: not guaranteed complete, not a headline feature.
 - MiniMax offers no effort levels (the field is undocumented on its OpenAI-compatible API); Doubao's
   `auto` thinking state has no UI switch yet.
-- **Overseas presets and generation paths are integrated, not field-verified**: the five overseas
-  vendors, image generation and video generation were implemented against official documentation
+- **Some presets and generation paths are integrated, not field-verified**: the GPT / Grok /
+  Gemini / Claude / MiMo presets, image generation and video generation were implemented against
+  official documentation
   snapshots; no real API key has exercised them end-to-end yet. Expect wording like "supported",
   not "stable".
 - **Tunnel engine**: arm64-v8a only (32-bit devices stay direct); no background keep-alive (the

@@ -79,9 +79,9 @@
   事件（`api/openai/ChatCitationEvents.kt`）；1.3.0 起兼容模式（非官方域名端点）不提供联网。
 - **工具语法清洗**（`api/ServerToolMarkup.kt`）：当模型把工具调用写成正文（DSML 方言）时，请求重放与界面渲染都会剥离，
   并在声明服务端工具时追加一段系统提示，说明搜索由服务端执行、没有客户端函数可调。
-- **厂商方言表与国产预设（1.3.0 重做）**（`data/VendorDialect.kt`、`data/VendorDialectTable.kt`、
+- **厂商方言表与供应商预设（1.3.0 重做）**（`data/VendorDialect.kt`、`data/VendorDialectTable.kt`、
   `data/DomesticProviders.kt`）：思考开关形状、推理强度枚举、联网字段、长度字段与采样剥离策略
-  收进一张按官方文档逐条注明来源的方言表，覆盖 10 家国产厂商，档位按模型级能力表裁剪；
+  收进一张按官方文档逐条注明来源的方言表，覆盖 10 家供应商，档位按模型级能力表裁剪；
   `DomesticRequestAdapter` 改为读表投影。内置预设由 3 家扩充到 **9 家**（千问/豆包/混元 +
   智谱 GLM/Kimi/文心/星火/MiniMax/阶跃），手建端点默认按接口地址域名判定方言、可手动指定。
   接口地址非厂商官方域名时一律走标准 OpenAI 兼容请求体，不发联网字段、不按模型名猜方言。
@@ -101,8 +101,8 @@
 - **记忆拼图页与 type 协议（1.3.0）**：记忆内容页改为五块固定卡片，整行可点编辑，新增记忆数据
   组与注入预览卡；记忆操作改由 `type` 字段决定进画像还是全局记忆（旧 `key`/`scope` 格式完全
   兼容）；消息记忆卡片显示类型，不加数据库列。
-- **海外供应商预设与原生协议（1.3.1–1.3.2，自研）**（`api/anthropic/`、`api/google/`、
-  `data/OverseasProviders.kt`）：GPT / Grok / Gemini / Claude / MiMo 五条预设开放，与国产预设
+- **更多供应商预设与原生协议（1.3.1–1.3.2，自研）**（`api/anthropic/`、`api/google/`、
+  `data/OverseasProviders.kt`）：GPT / Grok / Gemini / Claude / MiMo 五条预设开放，与其余预设
   同列一份「内置供应商」列表。**Claude 走 Anthropic 原生 Messages 协议**（`x-api-key` +
   `anthropic-version`、提示缓存 `cache_control` 5m/1h、官方 `web_search` 托管工具），
   **Gemini 走 Google 原生 generateContent 协议**（`x-goog-api-key`、思考按家族
@@ -124,13 +124,13 @@
   `TunnelRoutingRule.kt`、`TunnelRuleStore.kt`、`ui/settings/SettingsTunnelRulesPage.kt`）：
   内嵌 sing-box libbox 引擎（见第 5 节），节点一键启用，应用自身请求经本机回环 SOCKS 端口
   走隧道；**不使用 VpnService / TUN，不申请 VPN 权限，不接管其他应用流量**。自定义分流规则
-  可增删/排序/开关（域名后缀、关键词、IP 段、端口；动作代理/直连/拦截），内置 12 个国产厂商
+  可增删/排序/开关（域名后缀、关键词、IP 段、端口；动作代理/直连/拦截），内置 12 个主流供应商
   端点直连规则可关不可删，私网与回环强制直连。引擎启动失败即回直连；冷启动只提示恢复上次
   节点、不静默启动。视频侧同批加入：超时不判失败（30 分钟上限 + 打开会话只续查一次、绝不
   重复提交）、时长 1–60 秒透传、每次生成先确认 + 独立每日额度闸门（默认 20 可调）。
 - **品牌与标识**：应用名、启动图标（含自适应图标，1.3.0 换新 Logo：标按画布 50% 居中落在
   66/108 安全区，背景纯黑）、主题名 `Theme.JnnaChat`、相册目录
-  `Pictures/JnnaChat`、引导页动画（由内置 MP4 改为 Compose 绘制）、关于页（0.6.0 起为
+  `Pictures/Jnna`、引导页动画（由内置 MP4 改为 Compose 绘制）、关于页（0.6.0 起为
   「缘起 / 定位 / 重构 / 合规与边界 / 声明」五块叙事 + 许可证全文入口）。
 - **提供商图标**：`res/drawable/provider_*.xml` 取自社区图标库 **lobe-icons**
   （<https://github.com/lobehub/lobe-icons>，MIT，Copyright (c) 2023 LobeHub）并转换为
@@ -153,7 +153,9 @@
 
 ### 3.3 行为变化
 
-- 请求**不再携带任何客户端工具声明**；`GenerationApiPathBuilder` 只在上述 DeepSeek 联网条件下声明一个服务端工具。
+- 请求**不再携带任何客户端工具声明**；服务端联网工具只按各厂商官方形状声明
+  （DeepSeek flash、GLM/星火的 `web_search`、Anthropic `web_search_20250305`、Gemini
+  `googleSearch` 等，见 3.2），兼容模式端点不声明任何联网字段。
 - Room 数据库版本 47：上游 `MIGRATION_36_37` 清空语义索引与自动化表；`tasks` / `loops` / `embeddings`
   表结构保留以维持迁移链，但本分支不再写入或读取其内容。后续迁移新增记忆
   （`memories`、`memory_op_records`、`user_profile`）与群聊（`groups`、`group_members`、`group_fact_cards`）表，
@@ -165,18 +167,19 @@
   多模态（语音转写、生图/生视频）、记忆与数据（记忆、数据控制）、外观与语言、开发者（隐藏）、关于。
 - `AndroidManifest.xml` 不再声明 WebUI 服务、自动化/开机/Shell/询问用户等接收器、沙箱文档提供者及相关权限。
 - 应用不再发起任何遥测、评分、崩溃上传或更新检查请求。
-- 引导页不再播放上游内置的四段 MP4，改为代码绘制；提供商列表以 DeepSeek 与国产预设为主。
+- 引导页不再播放上游内置的四段 MP4，改为代码绘制；提供商列表以 DeepSeek 与内置预设为主。
 - 0.5.0 起应用**不含任何本地推理**：Ollama 与本机 llama.cpp 推理整体移除，所有模型输出统一经
   云端服务方处理与审核监管；APK 不再包含原生库，构建不再依赖 NDK/CMake
   （1.5 起含唯一例外：可选隧道引擎 `libbox.aar`，见 3.2 与第 5 节；仍无任何本机推理）。
-- 0.5.1 起移除**自建自定义提供商入口**：可用提供商收敛为 DeepSeek 内置与国产预设
+- 0.5.1 起移除**自建自定义提供商入口**：可用提供商收敛为 DeepSeek 内置与供应商预设
   （预设底层仍创建自定义提供商记录）；聊天背景新增选图后的裁剪选择步骤。
 - 0.5.2 起聊天背景改为「选图后直接保存 + 比例提示」，不再提供裁剪步骤。
 - 0.6.0 起**恢复自建自定义提供商入口与 Ollama**，但只走兼容模式：请求层只发送标准 OpenAI 字段
   （`reasoning_effort`、`web_search_options`），不按端点域名或模型名推测厂商私有字段；Ollama 以
   `http://127.0.0.1:11434/v1` 作为普通 OpenAI 兼容端点接入，不含本机推理或原生代码。
 - 0.6.0 起**删除提供商详情页的 Responses API 选项**：本分支聚焦对话，不承载 Responses 编排；
-  数据层的旧记录仍可解码。
+  数据层的旧记录仍可解码。（1.3.1 起 Responses 仅作为 MiniMax / GPT / Grok 的服务端联网
+  传输通道重新接入，不是用户可选的编排模式。）
 - 0.6.0 起**默认备份目录改为 `Download/JnnaChat/Backup`**，备份与导出文件名改用 `JnnaChat_` 前缀；
   旧目录中由本分支早期版本写出的文件仍可被识别与清理。
 - 0.8.0 起**默认备份目录改为 `Download/Jnna/Backup`**、相册目录改为 `Pictures/Jnna`；
@@ -193,7 +196,7 @@
   只认接口地址域名；**兼容模式不再提供联网**（请求不发联网字段、界面不显示开关）。
   MiniMax 不再提供推理档位（官方未文档化 `reasoning_effort`）；千问/豆包/MiniMax 长度字段
   改用 `max_completion_tokens`；思考模式下按厂商剥离采样参数。
-- 1.3.1 起**海外预设开放**（GPT / Grok / Gemini / Claude / MiMo），供应商统一为一份内置列表；
+- 1.3.1 起 **GPT / Grok / Gemini / Claude / MiMo 预设开放**，供应商统一为一份内置列表；
   自定义供应商可选协议（OpenAI 兼容 / Google 原生 / Anthropic 原生）；方言判断行保留手动选择，
   存储值永不迁移，解析结果并列展示。
 - 1.3.3 起**生视频接入**（OpenAI / xAI / Veo 异步作业），媒体模型三分类（聊天/生图/生视频），
@@ -258,7 +261,7 @@ in [LICENSE](LICENSE).
 Modifications began in November 2026. In summary: the agent platform was removed (tool layer, MCP,
 automation, memory/RAG, remote sessions, WebUI, network proxy, PRoot sandbox), cloud providers were
 reduced to DeepSeek plus user-defined OpenAI-compatible endpoints, DeepSeek server-side web search
-with citations was added, Chinese vendor presets and thinking dialects were added, the app was
+with citations was added, popular-provider presets and thinking dialects were added, the app was
 rebranded as **Jnna** with a new icon, application id `uk.jnna.chat` and a new signing key,
 and the UI was rebuilt (glass surfaces, custom wallpaper, particle thinking slider, 120 Hz, new
 startup and IME handling). Telemetry, rating submission, crash upload and update checks were
@@ -273,14 +276,14 @@ retrieval) and an experimental group-chat mode (BETA, with speaker-labelled tran
 per-member situation card and recorder provenance on shared facts/memories to keep members from
 absorbing each other's personas) were added; the upstream
 memory/RAG system remains removed. As of 1.3.0, vendor request dialects are driven by a single
-table sourced from each vendor's official documentation (10 Chinese vendors, model-level thinking
+table sourced from each vendor's official documentation (10 providers, model-level thinking
 caps, 9 built-in presets; non-official endpoints run in compatibility mode without web search),
 image-generation requests became an instant confirmation dialog backed by a process-level state
 flow, the fullscreen media viewer gained one-tap save for images and videos, conversations can be
 archived, group chats gained avatars, member ordering and opt-in per-member image generation with a
 group-level model and per-turn cap, six glass materials live in one spec table with 12 colour
 schemes and a third bubble style, and the memory content page became a fixed-card puzzle layout
-with a type-driven write protocol (legacy format still accepted). As of 1.3.1–1.3.2, five overseas
+with a type-driven write protocol (legacy format still accepted). As of 1.3.1–1.3.2, five more
 presets (GPT / Grok / Gemini / Claude / MiMo) joined one flat built-in provider list, with native
 Anthropic Messages and Google generateContent providers (prompt caching, hosted web search /
 grounding) alongside the OpenAI-compatible path, and a protocol choice for custom endpoints.
