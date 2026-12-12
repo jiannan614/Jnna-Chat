@@ -632,33 +632,42 @@ internal object PortableSettingsArchive {
         val nameRemap = linkedMapOf<String, String>()
 
         sanitization.accepted.forEach { imported ->
-            val importedReference = imported.id
-                .takeIf(CustomProviderIdentityPolicy::isStableId)
+            // An archive written before the preset rows were renamed (e.g. `Gemini (Google)`) is
+            // lifted onto the name this build uses, so importing it does not add a second row.
+            val importedName = CustomProviderNamePolicy.legacyPresetReplacement(imported.name)
                 ?: imported.name
+            val lifted = if (importedName == imported.name) {
+                imported
+            } else {
+                imported.copy(name = importedName)
+            }
+            val importedReference = lifted.id
+                .takeIf(CustomProviderIdentityPolicy::isStableId)
+                ?: lifted.name
             val matching = if (replace) null else existing.firstOrNull { current ->
-                (CustomProviderIdentityPolicy.isStableId(imported.id) && current.id == imported.id) ||
-                    current.name.equals(imported.name, ignoreCase = true)
+                (CustomProviderIdentityPolicy.isStableId(lifted.id) && current.id == lifted.id) ||
+                    current.name.equals(lifted.name, ignoreCase = true)
             }
             val target = if (matching != null) {
-                imported.copy(
+                lifted.copy(
                     name = matching.name,
                     id = matching.providerId,
                     legacyNames = buildSet {
                         addAll(matching.legacyNames)
-                        addAll(imported.legacyNames)
+                        addAll(lifted.legacyNames)
                         if (importedReference != matching.providerId) add(importedReference)
                     },
                 )
             } else {
                 CustomProviderIdentityPolicy.normalize(
-                    rawProviders = listOf(imported),
+                    rawProviders = listOf(lifted),
                     occupiedIds = occupied,
                 ).providers.single()
             }
             occupied += target.providerId
             normalized += target
             modelRemap[importedReference] = target.providerId
-            imported.legacyNames.forEach { legacy -> modelRemap[legacy] = target.providerId }
+            lifted.legacyNames.forEach { legacy -> modelRemap[legacy] = target.providerId }
             nameRemap[imported.name] = target.name
         }
         return ImportedCustomProviderIdentities(

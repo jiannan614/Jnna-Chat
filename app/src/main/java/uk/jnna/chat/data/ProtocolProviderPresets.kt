@@ -68,7 +68,7 @@ object ProtocolProviderPresets {
      */
     val openAi = ProtocolProviderPreset(
         id = "openai",
-        displayName = "OpenAI GPT",
+        displayName = "GPT",
         baseUrl = "https://api.openai.com/v1",
         protocol = CustomEndpointProtocol.OPENAI,
         responsesApiEnabled = true,
@@ -90,7 +90,7 @@ object ProtocolProviderPresets {
      */
     val grok = ProtocolProviderPreset(
         id = "grok",
-        displayName = "Grok (xAI)",
+        displayName = "Grok",
         baseUrl = "https://api.x.ai/v1",
         protocol = CustomEndpointProtocol.OPENAI,
         responsesApiEnabled = true,
@@ -111,7 +111,7 @@ object ProtocolProviderPresets {
      */
     val gemini = ProtocolProviderPreset(
         id = "gemini",
-        displayName = "Gemini (Google)",
+        displayName = "Gemini",
         baseUrl = "https://generativelanguage.googleapis.com",
         protocol = CustomEndpointProtocol.GOOGLE,
         responsesApiEnabled = false,
@@ -133,7 +133,7 @@ object ProtocolProviderPresets {
      */
     val claude = ProtocolProviderPreset(
         id = "claude",
-        displayName = "Claude (Anthropic)",
+        displayName = "Claude",
         baseUrl = "https://api.anthropic.com",
         protocol = CustomEndpointProtocol.ANTHROPIC,
         responsesApiEnabled = false,
@@ -172,4 +172,28 @@ object ProtocolProviderPresets {
 
     /** Display names of every preset here, used to tell preset rows apart from hand-added providers. */
     val displayNames: Set<String> = all.mapTo(mutableSetOf()) { it.displayName }
+
+    /**
+     * Preset names an earlier build shipped, keyed by the name this build uses.
+     *
+     * A preset's display name is not just a label: choosing a preset stores a custom provider under
+     * that name, and the keys, model list and base URL are all saved against it. When the rows were
+     * shortened from `Gemini (Google)` to `Gemini`, an install that had already added the preset
+     * would otherwise be left with a record the row no longer recognises. The old name is therefore
+     * renamed in place on startup ([uk.jnna.chat.data.SettingsModelPreferenceStore.retireLegacyPresetNames])
+     * and an exported archive carrying it is mapped onto the new one on import.
+     */
+    val legacyNamesByDisplayName: Map<String, Set<String>> = mapOf(
+        openAi.displayName to setOf("OpenAI GPT"),
+        grok.displayName to setOf("Grok (xAI)"),
+        gemini.displayName to setOf("Gemini (Google)"),
+        claude.displayName to setOf("Claude (Anthropic)"),
+    )
+
+    /** Every preset name this build no longer uses, with the name that replaced it. */
+    val renamedFrom: Map<String, String> = buildMap {
+        legacyNamesByDisplayName.forEach { (current, legacyNames) ->
+            legacyNames.forEach { put(it, current) }
+        }
+    }.toMap()
 }

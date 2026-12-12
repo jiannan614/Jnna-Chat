@@ -56,3 +56,5 @@ test-classpath.txt
 /docs/项目分区-*.md
 /docs/群聊*.md
 
+# Local-only development doc area (never published)
+/开发文档区/

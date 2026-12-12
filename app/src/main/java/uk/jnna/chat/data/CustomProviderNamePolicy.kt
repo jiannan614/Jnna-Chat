@@ -43,8 +43,22 @@ internal object CustomProviderNamePolicy {
 
         return existingNames.any { existing ->
             val isCurrentEntry = currentName != null && existing == currentName
-            !isCurrentEntry && existing.trim().equals(candidate, ignoreCase = true)
+            val isRetiringInto = legacyPresetReplacement(existing) == candidate
+            !isCurrentEntry && !isRetiringInto && existing.trim().equals(candidate, ignoreCase = true)
         }
+    }
+
+    /**
+     * The name this build calls a provider that an earlier build saved under [name], or null.
+     *
+     * Only the built-in preset names qualify: a provider the user added by hand and named
+     * `Gemini (Google)` themselves is their own choice and is left exactly as typed.
+     */
+    fun legacyPresetReplacement(name: String): String? {
+        val candidate = name.trim()
+        return ProtocolProviderPresets.renamedFrom.entries
+            .firstOrNull { (legacy, _) -> legacy.equals(candidate, ignoreCase = true) }
+            ?.value
     }
 
     /**

@@ -25,6 +25,7 @@ import uk.jnna.chat.data.repository.ConversationRepository
 import uk.jnna.chat.data.repository.SettingsRepository
 import uk.jnna.chat.model.ModelId
 import uk.jnna.chat.util.Constants
+import uk.jnna.chat.util.DebugLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -440,6 +441,12 @@ class ProviderRegistry(
         syncStarted = true
         scope.launch {
             try {
+                // Names retired by a preset redesign must move before identity normalization runs: the
+                // rename carries the record's name-keyed settings across, and only then is the plain
+                // name→stable-id rewrite (which never sees a provider name) correct.
+                runCatching { settings.retireLegacyPresetNames() }.onFailure { error ->
+                    DebugLog.e("ProviderRegistry", "Preset name rename failed; rows keep old names", error)
+                }
                 val pending = settings.normalizeCustomProviderIdentities()
                 val migrationResults = pending.map { migration ->
                     migration to runCatching {

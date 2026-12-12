@@ -766,6 +766,7 @@ class SettingsRepository(
     internal suspend fun normalizeCustomProviderIdentities(): List<CustomProviderIdentityMigration> =
         settingsManager.normalizeCustomProviderIdentities()
 
+    internal suspend fun retireLegacyPresetNames() = settingsManager.retireLegacyPresetNames()
     internal suspend fun clearLegacyCustomProviderNames(
         completed: List<CustomProviderIdentityMigration>,
     ) = settingsManager.clearLegacyCustomProviderNames(completed)

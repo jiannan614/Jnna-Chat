@@ -590,6 +590,20 @@ internal class SettingsModelPreferenceStore(
         }
     }
 
+    /**
+     * Renames a record an earlier build saved under a retired preset name onto the name this build
+     * uses; the mechanics live in [PresetNameRetirement]. Must run before
+     * [normalizeCustomProviderIdentities], which only rewrites model references and never sees a
+     * provider name.
+     */
+    suspend fun retireLegacyPresetNames(): List<CustomProviderIdentityMigration> {
+        var completed = emptyList<CustomProviderIdentityMigration>()
+        dataStore.edit { prefs ->
+            completed = PresetNameRetirement(json).retire(prefs)
+        }
+        return completed
+    }
+
     suspend fun saveCustomProviders(providers: List<CustomProviderConfig>) {
         val normalized = CustomProviderIdentityPolicy.normalize(
             providers,

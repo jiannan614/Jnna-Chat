@@ -559,7 +559,7 @@ class SettingsManager(private val context: Context) {
 
     internal suspend fun normalizeCustomProviderIdentities(): List<CustomProviderIdentityMigration> =
         modelPreferenceStore.normalizeCustomProviderIdentities()
-
+    internal suspend fun retireLegacyPresetNames() = modelPreferenceStore.retireLegacyPresetNames()
     internal suspend fun clearLegacyCustomProviderNames(
         completed: List<CustomProviderIdentityMigration>,
     ) = modelPreferenceStore.clearLegacyCustomProviderNames(completed)
