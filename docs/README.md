@@ -54,7 +54,7 @@
 
 ## 四、当前状态（2026-12-12，1.6.0）
 
-- 失败单测固定在 **5 条历史遗留**（`GroupMigrationContractTest`×1、`MessageSourceTest`×1、`MemoryOpsCardTest`×1、`DataControlImportStrategySourceContractTest`×2）；全量 2730 条，各批次零新增。
-- 隧道引擎：libbox 升到 sing-box v1.14.9，Android 17 首次拨号崩溃已修，真机上启停跑通；**四项分流对照与图片直连拉取未验**（见 CHANGELOG 1.6.0）。
+- 失败单测固定在 **5 条历史遗留**（`GroupMigrationContractTest`×1、`MessageSourceTest`×1、`MemoryOpsCardTest`×1、`DataControlImportStrategySourceContractTest`×2）；全量 2742 条，各批次零新增。
+- 隧道引擎：libbox 升到 sing-box v1.14.9，Android 17 首次拨号崩溃已修；**真机（2026-12-12，vc51）隧道跑通、一家供应商走隧道出口回包正常**，切节点重连、杀进程重开后保持、图片直连拉取仍未验（见 CHANGELOG 1.6.0）。
 - 三个出口（直连 / 隧道 / 本地代理）由 `ProviderRoutingPolicy` 单一判定；显式选择的出口不可用时报错并给出下一步，不静默回落。
 - 待办：使用手册补厂商与代理/隧道章节；`新功能介绍*` 两份仍是 1.3.0 时期的说明，未覆盖 1.5/1.6 的网络层。

@@ -321,7 +321,8 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
   会被引擎读成「匹配全部」）。用户规则可加 / 删 / 排序 / 开关，UI 在
   `ui/settings/SettingsTunnelRulesPage.kt`。
 - **已知边界**：无连接级「命中哪条规则」可解释性（随包 libbox 的命令/日志接口不提供连接级规则
-  标签）；规则导入导出（JSON）未做；四项真机对照与图片直连拉取未验（见 CHANGELOG 1.6.0）。
+  标签）；规则导入导出（JSON）未做。**真机（2026-12-12，vc51）**：隧道已跑通，Google 走隧道出口回包
+  正常；切节点重连、杀进程重开后的保持、图片消息的直连拉取仍未验。
 
 ## 12. UI 层
 

@@ -322,12 +322,11 @@ release history.
   not "stable". In-app, those preset rows carry a "doc-only · not field-tested" badge; the project
   site uses the same wording.
 - **Tunnel engine**: arm64-v8a only (32-bit devices stay direct); no background keep-alive (the
-  tunnel dies with the process); no per-connection "which rule matched" visibility (the shipped
-  libbox exposes a command/log interface, not a per-connection rule tag); routing rules have no
-  JSON import/export yet. The engine starts and stops on a real device (Android 17) as of 1.6.0;
-  still unverified are the four per-provider egress checks (non-quick port persisting, auto-start
-  after a process kill, same egress three times in a row, an unreachable provider failing on direct
-  and succeeding through the tunnel) and image fetches that bypass routing — see CHANGELOG 1.6.0.
+  tunnel dies with the process); no per-connection rule visibility (the shipped libbox exposes a
+  command/log interface, not a per-connection rule tag); routing rules have no JSON import/export yet.
+  The tunnel came up on a real device (Android 17) and a provider answered over the tunnel egress
+  (1.6.0, 2026-12-12). Still unverified: switching nodes, keeping the per-provider choice after a
+  process kill, and image fetches that bypass routing — see CHANGELOG 1.6.0.
 - Video: no image-to-video, and no per-vendor billing display for video usage.
 
 ---
