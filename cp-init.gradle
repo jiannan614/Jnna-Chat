@@ -1,0 +1,12 @@
+gradle.projectsEvaluated {
+    def app = rootProject.findProject(':app')
+    if (app == null) return
+    app.tasks.register('exportTestClasspath') {
+        doLast {
+            def testTask = app.tasks.findByName('testFdroidDebugUnitTest')
+            def files = testTask.classpath.files
+            new File('E:/Jnna-chat-β/test-classpath.txt').text = files.collect { it.absolutePath }.join('\n')
+            println 'EXPORTED ' + files.size() + ' classpath entries'
+        }
+    }
+}

@@ -1,5 +1,6 @@
 package uk.jnna.chat.viewmodel
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 internal data class ProviderModelSyncUiText(
@@ -15,8 +16,18 @@ internal class ProviderModelSyncUiAdapter(
     private val controller: ProviderModelSyncController,
     private val text: ProviderModelSyncUiText,
     private val publishMessage: suspend (String) -> Unit,
+    /**
+     * Appended to a failed refresh's diagnostics: the tunnel's redacted config and engine log, which is
+     * where the reason for a `SOCKS server general failure` actually lives (2026-12-11, §四).
+     */
+    private val tunnelDiagnostics: () -> String? = { null },
 ) {
     val isSyncing: StateFlow<Boolean> get() = controller.isSyncing
+
+    private val _lastFailureDiagnostics = MutableStateFlow<String?>(null)
+
+    /** Copyable, key-free diagnostics of the most recent refresh that failed, else null. */
+    val lastFailureDiagnostics: StateFlow<String?> get() = _lastFailureDiagnostics
 
     /**
      * Onboarding-only fetch with no global sync admission, enabled-set intersection or snackbar.
@@ -35,6 +46,9 @@ internal class ProviderModelSyncUiAdapter(
             ),
         ) { outcome ->
             publishMessage(providerModelSyncUiMessage(outcome, text))
+            _lastFailureDiagnostics.value = modelSyncDiagnosticsText(outcome.failures)?.let { base ->
+                tunnelDiagnostics()?.let { tunnel -> "$base\n\n$tunnel" } ?: base
+            }
         }
     }
 }

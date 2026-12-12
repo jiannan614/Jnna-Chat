@@ -11,7 +11,7 @@ import uk.jnna.chat.model.Participant
 import uk.jnna.chat.model.ToolImageAttachment
 
 /**
- * Group overhaul Step 5 · §5.2 图片在转录里的表示。
+ * 群聊大修 Step 5 · §5.2 图片在转录里的表示。
  *
  * The transcript is plain text and an image is not, so every generated picture has to be announced
  * by the program — never by whatever the model happened to write. Three things must hold: a picture

@@ -3,9 +3,9 @@ package uk.jnna.chat.viewmodel
 import uk.jnna.chat.api.video.VideoGenerationClient
 
 /**
- * Design decision: the clip length the next video request will carry.
+ * 决定 Y: the clip length the next video request will carry.
  *
- * The length is a pass-through by design, which is only worth anything if the user can type one —
+ * 决定 R made the length a pass-through, which is only worth anything if the user can type one —
  * otherwise every clip is the default and "the vendor decides" is a claim about a value nobody can
  * change. This holder is the door: the confirmation dialog writes it, the generation path reads it.
  *

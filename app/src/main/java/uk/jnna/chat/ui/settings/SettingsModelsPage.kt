@@ -84,6 +84,7 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val modelProviderNames by viewModel.settings.modelProviderNames.collectAsState()
     val selectedModel by viewModel.settings.selectedModel.collectAsState()
     val isSyncingModels by viewModel.isSyncingModels.collectAsState()
+    val modelSyncDiagnostics by viewModel.modelSyncDiagnostics.collectAsState()
     var showActiveModelDialog by remember { mutableStateOf(false) }
     var showModelAliasDialog by remember { mutableStateOf<String?>(null) }
     var showCustomModelDialog by remember { mutableStateOf(false) }
@@ -359,7 +360,10 @@ fun SettingsModelsPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                 }
                             }
                         },
-                        modifier = Modifier.clickable { viewModel.fetchAvailableModels() }
+                        modifier = Modifier.clickable { viewModel.fetchAvailableModels() },
+                        trailingContent = modelSyncDiagnostics?.let { diagnostics ->
+                            { ModelSyncDiagnosticsButton(diagnostics) }
+                        },
                     )
                 }
             }

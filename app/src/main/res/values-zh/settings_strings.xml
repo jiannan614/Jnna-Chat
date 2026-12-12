@@ -506,7 +506,7 @@
     <string name="proxy_username">用户名(可选)</string>
     <string name="proxy_password">密码(可选)</string>
     <string name="proxy_bypass">直连列表</string>
-    <string name="proxy_bypass_desc">直接连接、不经过代理的主机和 CIDR 网段,每行一个</string>
+    <string name="proxy_bypass_desc">直接连接、不经过代理的主机和地址范围,每行一个</string>
     <string name="default_service_tier">默认服务层级</string>
     <string name="openai_service_tier_title">服务层级</string>
     <string name="openai_service_tier_desc">控制 OpenAI 协议请求的延迟和处理优先级。</string>

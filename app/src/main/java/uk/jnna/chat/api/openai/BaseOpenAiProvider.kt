@@ -226,9 +226,10 @@ abstract class BaseOpenAiProvider : LlmProvider {
                                 streamingRequest.body,
                                 headers,
                                 streamingRequest.diagnosticJson,
+                                providerId = name,
                             )
                         } else {
-                            HttpClient.streamPost(endpointUrl, requestBodyJson, headers)
+                            HttpClient.streamPost(endpointUrl, requestBodyJson, headers, providerId = name)
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -693,7 +694,7 @@ abstract class BaseOpenAiProvider : LlmProvider {
 
         repeat(MAX_MODEL_LIST_PAGES) { pageIndex ->
             val page = try {
-                val responseText = HttpClient.fetchModelsResponse(pageUrl, headers)
+                val responseText = HttpClient.fetchModelsResponse(pageUrl, headers, providerId = name)
                     .requireModelFetchBody()
                 decodeModelFetchResponse {
                     json.decodeFromString<OpenAiModelListResponse>(responseText)
@@ -745,6 +746,19 @@ abstract class BaseOpenAiProvider : LlmProvider {
 
     override suspend fun fetchModels(apiKey: String, baseUrl: String?): List<String> = withContext(Dispatchers.IO) {
         val effectiveBaseUrl = baseUrl?.trimEnd('/')?.ifBlank { null } ?: defaultBaseUrl
+        // Ollama answers its own model list at /api/tags; the OpenAI /models shape is only a
+        // compatibility path. Ask the vendor's own endpoint first and fall back if it is absent.
+        OllamaModelTags.tagsUrl(effectiveBaseUrl)?.let { tagsUrl ->
+            try {
+                val tags = OllamaModelTags.fetch(name, tagsUrl)
+                if (tags.isNotEmpty()) return@withContext tags
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                DebugLog.w("AgoraAPI", "$name /api/tags failed (${error.javaClass.simpleName}); using /models")
+
+            }
+        }
         val endpointUrls = openAiEndpointCandidates(
             effectiveBaseUrl,
             "models",

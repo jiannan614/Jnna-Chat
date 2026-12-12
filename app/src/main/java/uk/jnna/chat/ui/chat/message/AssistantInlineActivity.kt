@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
+import uk.jnna.chat.data.ProviderRoute
 import uk.jnna.chat.ui.chat.GenerationActivityDot
 import uk.jnna.chat.ui.chat.StreamingTailAnchorHeight
 
@@ -71,6 +72,8 @@ internal fun AssistantInlineActivity(
     terminalText: String?,
     terminalIsError: Boolean,
     precededByCard: Boolean,
+    provider: String? = null,
+    egress: ProviderRoute? = null,
 ) {
     var retainedMode by remember {
         mutableStateOf(
@@ -120,6 +123,8 @@ internal fun AssistantInlineActivity(
                     GenerationErrorBar(
                         errorText = visibleTerminalText,
                         topPadding = 0.dp,
+                        provider = provider,
+                        egress = egress,
                     )
                 } else {
                     GenerationTerminalText(visibleTerminalText)

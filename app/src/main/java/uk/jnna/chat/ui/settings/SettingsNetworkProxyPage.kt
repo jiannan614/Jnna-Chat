@@ -1,32 +1,16 @@
 package uk.jnna.chat.ui.settings
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.content.Intent
-import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,39 +20,47 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import uk.jnna.chat.R
+import uk.jnna.chat.data.BypassRejection
+import uk.jnna.chat.data.LocalProxyConfig
+import uk.jnna.chat.data.LocalProxyKind
+import uk.jnna.chat.data.LocalProxyTester
+import uk.jnna.chat.data.ProviderRoutingStore
+import uk.jnna.chat.data.ProxyBypassModel
+import uk.jnna.chat.data.StartupAutoEnableStore
+import uk.jnna.chat.data.TunnelCompatCombo
+import uk.jnna.chat.data.TunnelCompatStore
 import uk.jnna.chat.data.TunnelNode
 import uk.jnna.chat.data.TunnelNodeStore
 import uk.jnna.chat.data.TunnelParseResult
-import uk.jnna.chat.data.TunnelRuleStore
 import uk.jnna.chat.data.TunnelSelectionStore
 import uk.jnna.chat.data.TunnelUriParser
+import uk.jnna.chat.tunnel.ComboOutcome
 import uk.jnna.chat.tunnel.TunnelEngineProvider
-import uk.jnna.chat.tunnel.TunnelFailure
+import uk.jnna.chat.tunnel.TunnelProbe
 import uk.jnna.chat.tunnel.TunnelState
-import uk.jnna.chat.ui.components.AgoraDropdownMenu
-import uk.jnna.chat.ui.components.AgoraDropdownMenuItem
-import uk.jnna.chat.ui.motion.iosClickable
 import uk.jnna.chat.ui.theme.AgoraDialog
 import uk.jnna.chat.viewmodel.ChatViewModel
 
 /**
- * 设设置 → 网络与代理。
+ * 设置 → 网络与代理 (46 layout pass).
  *
- * Two sections, one page (design decision): the local proxy that applies to this app's own requests, and the
- * tunnel node list. Since the embedded engine landed, the node list is no longer "parse and hand off to an external
- * client" — a node can be switched on, and the built-in engine routes this app's requests through
- * it. Only this app's traffic is affected; there is no VpnService and no TUN device.
+ * Three sections, in the order a person meets the problem: the proxy they already run, the addresses
+ * that must never touch it, and the node the app can start itself. The page uses the same scaffold,
+ * card surface, corner radius and row metrics as every other settings page — nothing here invents a
+ * density of its own. Section titles sit one step above group titles, groups keep the app's 24dp
+ * cards, and 40dp between sections is the only spacing value this page adds.
  *
- * The wording at the top is copied verbatim from the compliance document and must stay that way.
+ * The node list is a lazy list: [nodes] can grow to dozens of imported nodes, and each row expands in
+ * place instead of navigating away, so the address stays hidden until someone asks for it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,244 +75,313 @@ fun SettingsNetworkProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val proxyUsername by settings.proxyUsername.collectAsState()
     val proxyPassword by settings.proxyPassword.collectAsState()
     val proxyBypass by settings.proxyBypass.collectAsState()
+    val autoEnableStore = remember(context) { StartupAutoEnableStore(context) }
+    val startupAutoEnable by autoEnableStore.enabled.collectAsState(initial = true)
+
+    val bypassState = remember(proxyBypass) { ProxyBypassModel.read(proxyBypass, "") }
 
     val store = remember(context) { TunnelNodeStore(context) }
     val nodes by store.nodes.collectAsState(initial = emptyList())
-    val ruleStore = remember(context) { TunnelRuleStore(context) }
     val selection = remember(context) { TunnelSelectionStore(context) }
     val selectedKey by selection.selectedKey.collectAsState(initial = null)
+    val compatStore = remember(context) { TunnelCompatStore(context) }
+    var activeCompat by remember { mutableStateOf(compatStore.selected()) }
     val controller = remember(context) { TunnelEngineProvider.get(context) }
     var engineState by remember { mutableStateOf(controller.state) }
+    var comboOutcomes by remember { mutableStateOf(controller.comboOutcomes()) }
+    var selfTestRunning by remember { mutableStateOf(false) }
+    var selfTestTried by remember { mutableStateOf(0) }
+    val routingStore = remember(context) { ProviderRoutingStore(context) }
+    val modes by routingStore.modes.collectAsState(initial = emptyMap())
+    val customProviders by settings.customProviders.collectAsState()
+    val providerBaseUrls by settings.providerBaseUrls.collectAsState()
 
-    var editing by remember { mutableStateOf<ProxyField?>(null) }
-    var typeMenuExpanded by remember { mutableStateOf(false) }
+    var disclaimerExpanded by remember { mutableStateOf(false) }
+    var authExpanded by remember { mutableStateOf(false) }
+    var domainDraft by remember { mutableStateOf("") }
+    var domainRejection by remember { mutableStateOf<BypassRejection?>(null) }
     var showImport by remember { mutableStateOf(false) }
-    var showRules by remember { mutableStateOf(false) }
+    var showRouting by remember { mutableStateOf(false) }
+    var showDiagnostics by remember { mutableStateOf(false) }
+    var probing by remember { mutableStateOf(false) }
+    var probeResult by remember { mutableStateOf<String?>(null) }
+    var probeFailed by remember { mutableStateOf(false) }
+    var testing by remember { mutableStateOf(false) }
+    var testResult by remember { mutableStateOf<LocalProxyTester.Result?>(null) }
+    var editingAuth by remember { mutableStateOf<ProxyAuthField?>(null) }
+    var expandedNodes by remember { mutableStateOf(setOf<String>()) }
 
-    if (showRules) {
-        SettingsTunnelRulesPage(onBack = { showRules = false })
+    if (showRouting) {
+        SettingsProviderRoutingPage(
+            viewModel = viewModel,
+            tunnelReady = engineState is TunnelState.Running,
+            onBack = { showRouting = false },
+        )
         return
     }
 
     val enableNode: (TunnelNode) -> Unit = { node ->
-        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            val rules = ruleStore.rulesNow()
-            val result = controller.enable(node, rules)
+        scope.launch(Dispatchers.IO) {
+            val result = controller.enable(node, emptyList(), activeCompat, bypassState.customDomains)
             engineState = result
-            if (result is TunnelState.Running) {
-                selection.select(node.dedupeKey)
-            } else {
-                selection.clear()
-            }
+            if (result is TunnelState.Running) selection.select(node.dedupeKey) else selection.clear()
         }
     }
     val disableTunnel: () -> Unit = {
-        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+        scope.launch(Dispatchers.IO) {
             controller.disable()
             engineState = controller.state
             selection.clear()
         }
     }
+    val customRefs = customProviders.map { it.name to it.providerId }
 
-    CollapsingSettingsScaffold(
+    CollapsingSettingsLazyScaffold(
         title = stringResource(R.string.settings_network_proxy),
         onBack = onBack,
+        contentHorizontalPadding = 24.dp,
     ) {
-        SettingsGroupColumn {
-            Text(
-                text = stringResource(R.string.proxy_disclaimer),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
+        // ── 说明 ────────────────────────────────────────────────────────────────────────────────
+        item {
+            DisclaimerBlock(
+                expanded = disclaimerExpanded,
+                onToggle = { disclaimerExpanded = !disclaimerExpanded },
             )
+        }
 
-            SettingsGroup(
-                title = stringResource(R.string.proxy_section_title),
-                items = listOf(
-                    {
-                        SettingsItem(
-                            headlineContent = { Text(stringResource(R.string.proxy_enable_title)) },
-                            supportingContent = {
-                                Text(
-                                    if (proxyEnabled) {
-                                        stringResource(R.string.proxy_enable_on)
-                                    } else {
-                                        stringResource(R.string.proxy_enable_off)
-                                    },
-                                )
-                            },
-                            trailingContent = {
-                                Switch(
-                                    checked = proxyEnabled,
-                                    onCheckedChange = { settings.setProxyEnabled(it) },
-                                )
-                            },
-                        )
-                    },
-                    {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            SettingsItem(
-                                modifier = Modifier.iosClickable { typeMenuExpanded = true },
-                                headlineContent = { Text(stringResource(R.string.proxy_type_title)) },
-                                supportingContent = { Text(proxyType.uppercase()) },
-                            )
-                            AgoraDropdownMenu(
-                                expanded = typeMenuExpanded,
-                                onDismissRequest = { typeMenuExpanded = false },
-                            ) {
-                                listOf("http", "socks").forEach { choice ->
-                                    AgoraDropdownMenuItem(
-                                        text = { Text(choice.uppercase()) },
-                                        onClick = {
-                                            settings.setProxyType(choice)
-                                            typeMenuExpanded = false
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    {
-                        ProxyValueRow(
-                            title = stringResource(R.string.proxy_host_title),
-                            value = proxyHost,
-                            onClick = { editing = ProxyField.HOST },
-                        )
-                    },
-                    {
-                        ProxyValueRow(
-                            title = stringResource(R.string.proxy_port_title),
-                            value = proxyPort,
-                            onClick = { editing = ProxyField.PORT },
-                        )
-                    },
-                    {
-                        ProxyValueRow(
-                            title = stringResource(R.string.proxy_username_title),
-                            value = proxyUsername.ifEmpty { stringResource(R.string.proxy_not_set) },
-                            onClick = { editing = ProxyField.USERNAME },
-                        )
-                    },
-                    {
-                        ProxyValueRow(
-                            title = stringResource(R.string.proxy_password_title),
-                            value = if (proxyPassword.isEmpty()) {
-                                stringResource(R.string.proxy_not_set)
+        // ── ① 本地代理 ──────────────────────────────────────────────────────────────────────────
+        item { SectionGap() }
+        item { SectionHeader(stringResource(R.string.proxy_section_title)) }
+        item {
+            LocalProxySection(
+                enabled = proxyEnabled,
+                onEnabledChange = { settings.setProxyEnabled(it) },
+                type = proxyType,
+                onTypeChange = { settings.setProxyType(it) },
+                host = proxyHost,
+                onHostChange = { settings.setProxyHost(it) },
+                port = proxyPort,
+                onPortChange = { settings.setProxyPort(it) },
+                username = proxyUsername,
+                password = proxyPassword,
+                authExpanded = authExpanded,
+                onAuthToggle = { authExpanded = !authExpanded },
+                onEditAuth = { editingAuth = it },
+                testing = testing,
+                testResult = testResult,
+                onTest = {
+                    testing = true
+                    testResult = null
+                    scope.launch(Dispatchers.IO) {
+                        val config = LocalProxyConfig(
+                            kind = if (proxyType.equals("socks", true)) {
+                                LocalProxyKind.SOCKS5
                             } else {
-                                stringResource(R.string.proxy_password_set)
+                                LocalProxyKind.HTTP
                             },
-                            onClick = { editing = ProxyField.PASSWORD },
+                            host = proxyHost.trim(),
+                            port = proxyPort.toIntOrNull() ?: 0,
+                            username = proxyUsername,
+                            password = proxyPassword,
                         )
-                    },
-                    {
-                        ProxyValueRow(
-                            title = stringResource(R.string.proxy_bypass_title),
-                            value = proxyBypass.replace('\n', ' ').ifEmpty {
-                                stringResource(R.string.proxy_not_set)
-                            },
-                            onClick = { editing = ProxyField.BYPASS },
-                        )
-                    },
-                ),
-            )
-
-            SettingsGroup(
-                title = stringResource(R.string.tunnel_engine_title),
-                items = buildList {
-                    add {
-                        TunnelEngineStatusRow(
-                            state = engineState,
-                            onDisable = disableTunnel,
-                            onRestore = {
-                                nodes.firstOrNull { it.dedupeKey == selectedKey }?.let(enableNode)
-                            },
-                            canRestore = selectedKey != null &&
-                                nodes.any { it.dedupeKey == selectedKey },
-                        )
-                    }
-                    add {
-                        SettingsItem(
-                            modifier = Modifier.iosClickable { showRules = true },
-                            headlineContent = { Text(stringResource(R.string.tunnel_rules_title)) },
-                            supportingContent = { Text(stringResource(R.string.tunnel_rules_summary)) },
-                        )
-                    }
-                    add {
-                        SettingsItem(
-                            modifier = Modifier.iosClickable { showImport = true },
-                            headlineContent = { Text(stringResource(R.string.tunnel_import_title)) },
-                            supportingContent = { Text(stringResource(R.string.tunnel_import_summary)) },
-                        )
-                    }
-                    nodes.forEach { node ->
-                        add {
-                            TunnelNodeRow(
-                                node = node,
-                                active = (engineState as? TunnelState.Running)?.nodeKey == node.dedupeKey,
-                                onEnable = { enableNode(node) },
-                                onDisable = disableTunnel,
-                                onCopy = { copyUri(context, node.raw) },
-                                onShare = { shareUri(context, node.raw) },
-                                onDelete = { scope.launch { store.remove(node.dedupeKey) } },
-                            )
-                        }
-                    }
-                    if (nodes.isEmpty()) {
-                        add {
-                            SettingsItem(
-                                headlineContent = {
-                                    Text(
-                                        stringResource(R.string.tunnel_empty),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                },
-                            )
-                        }
-                    } else {
-                        add {
-                            SettingsItem(
-                                modifier = Modifier.iosClickable { scope.launch { store.clear() } },
-                                headlineContent = {
-                                    Text(
-                                        stringResource(R.string.tunnel_clear),
-                                        color = MaterialTheme.colorScheme.error,
-                                    )
-                                },
-                            )
-                        }
+                        val outcome = LocalProxyTester.test(config)
+                        testing = false
+                        testResult = outcome
                     }
                 },
             )
+        }
 
+        // ── ② 哪些地址不走代理 ──────────────────────────────────────────────────────────────────
+        item { SectionGap() }
+        item {
+            SectionHeader(
+                title = stringResource(R.string.bypass_section_title),
+                subtitle = stringResource(R.string.bypass_section_subtitle),
+            )
+        }
+        item {
+            BypassSection(
+                state = bypassState,
+                onToggle = { preset ->
+                    settings.setProxyBypass(
+                        ProxyBypassModel.compose(ProxyBypassModel.toggle(bypassState, preset)),
+                    )
+                },
+            )
+        }
+        item { Spacer(modifier = Modifier.height(24.dp)) }
+        item {
+            CustomDomainSection(
+                domains = bypassState.customDomains,
+                draft = domainDraft,
+                rejection = domainRejection,
+                onDraftChange = {
+                    domainDraft = it
+                    domainRejection = null
+                },
+                onAdd = {
+                    val result = ProxyBypassModel.add(domainDraft, bypassState.customDomains)
+                    domainRejection = result.rejection
+                    if (result.added) {
+                        settings.setProxyBypass(
+                            ProxyBypassModel.compose(bypassState.copy(customDomains = result.domains)),
+                        )
+                        domainDraft = ""
+                    }
+                },
+                onRemove = { domain ->
+                    settings.setProxyBypass(
+                        ProxyBypassModel.compose(
+                            bypassState.copy(
+                                customDomains = ProxyBypassModel.remove(domain, bypassState.customDomains),
+                            ),
+                        ),
+                    )
+                },
+            )
+        }
+
+        // ── ③ 内置隧道引擎 ──────────────────────────────────────────────────────────────────────
+        item { SectionGap() }
+        item { SectionHeader(stringResource(R.string.tunnel_engine_title)) }
+        item {
+            TunnelEngineSection(
+                state = engineState,
+                probeResult = probeResult,
+                probeFailed = probeFailed,
+                probing = probing,
+                autoStart = startupAutoEnable,
+                onAutoStartChange = { value -> scope.launch { autoEnableStore.set(value) } },
+                onProbe = {
+                    probing = true
+                    scope.launch(Dispatchers.IO) {
+                        val outcome = controller.probe()
+                        probeResult = outcome?.let { describeProbe(context, it) }
+                        probeFailed = outcome !is TunnelProbe.Outcome.Reachable
+                        probing = false
+                    }
+                },
+                onOpenDiagnostics = { showDiagnostics = true },
+                onImport = { showImport = true },
+                onDisable = disableTunnel,
+                onRestore = {
+                    nodes.firstOrNull { it.dedupeKey == selectedKey }?.let(enableNode)
+                },
+                canRestore = selectedKey != null && nodes.any { it.dedupeKey == selectedKey },
+            )
+        }
+        item { Spacer(modifier = Modifier.height(24.dp)) }
+        items(nodes, key = { it.dedupeKey }) { node ->
+            TunnelNodeCard(
+                node = node,
+                active = (engineState as? TunnelState.Running)?.nodeKey == node.dedupeKey,
+                expanded = node.dedupeKey in expandedNodes,
+                onToggleExpanded = {
+                    expandedNodes = if (node.dedupeKey in expandedNodes) {
+                        expandedNodes - node.dedupeKey
+                    } else {
+                        expandedNodes + node.dedupeKey
+                    }
+                },
+                onEnable = { enableNode(node) },
+                onDisable = disableTunnel,
+                onCopy = { copyUri(context, node.raw) },
+                onShare = { shareUri(context, node.raw) },
+                onDelete = {
+                    scope.launch {
+                        store.remove(node.dedupeKey)
+                        expandedNodes = expandedNodes - node.dedupeKey
+                    }
+                },
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+        if (nodes.isEmpty()) {
+            item { TunnelEmptyCard(onImport = { showImport = true }) }
+        } else {
+            item { Spacer(modifier = Modifier.height(8.dp)) }
+            item {
+                TunnelClearCard(
+                    onClear = {
+                        scope.launch {
+                            store.clear()
+                            expandedNodes = emptySet()
+                        }
+                    },
+                )
+            }
+        }
+
+        // ── 页底：供应商连接方式 ────────────────────────────────────────────────────────────────
+        item { SectionGap() }
+        item {
+            ProviderEntryRow(
+                customRefs = customRefs,
+                baseUrls = providerBaseUrls,
+                modes = modes,
+                onClick = { showRouting = true },
+            )
+        }
+        item {
             Text(
                 text = stringResource(R.string.tunnel_external_note),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(top = 16.dp),
             )
         }
     }
 
-    editing?.let { field ->
+    if (showDiagnostics) {
+        DiagnosticsSheet(
+            onDismiss = { showDiagnostics = false },
+            onCopy = {
+                copyText(
+                    context = context,
+                    label = "jnna-tunnel-diagnostics",
+                    text = controller.diagnosticsText(),
+                    toastRes = R.string.tunnel_diag_copied,
+                )
+            },
+            onSelfTest = {
+                val node = nodes.firstOrNull { it.dedupeKey == selectedKey } ?: nodes.firstOrNull()
+                if (node != null) {
+                    selfTestRunning = true
+                    selfTestTried = 0
+                    scope.launch(Dispatchers.IO) {
+                        TunnelCompatCombo.matrix().forEach { combo ->
+                            controller.selfTestCombo(
+                                node = node,
+                                combo = combo,
+                                directDomains = bypassState.customDomains,
+                            )
+                            comboOutcomes = controller.comboOutcomes()
+                            selfTestTried += 1
+                        }
+                        selfTestRunning = false
+                        engineState = controller.state
+                    }
+                }
+            },
+            selfTestRunning = selfTestRunning,
+            selfTestTried = selfTestTried,
+            selfTestTotal = TunnelCompatCombo.matrix().size,
+        )
+    }
+
+    editingAuth?.let { field ->
         ProxyFieldDialog(
             field = field,
-            initial = when (field) {
-                ProxyField.HOST -> proxyHost
-                ProxyField.PORT -> proxyPort
-                ProxyField.USERNAME -> proxyUsername
-                ProxyField.PASSWORD -> proxyPassword
-                ProxyField.BYPASS -> proxyBypass
-            },
-            onDismiss = { editing = null },
+            initial = if (field == ProxyAuthField.USERNAME) proxyUsername else proxyPassword,
+            onDismiss = { editingAuth = null },
             onSave = { value ->
-                when (field) {
-                    ProxyField.HOST -> settings.setProxyHost(value.trim())
-                    ProxyField.PORT -> settings.setProxyPort(value.trim())
-                    ProxyField.USERNAME -> settings.setProxyUsername(value.trim())
-                    ProxyField.PASSWORD -> settings.setProxyPassword(value)
-                    ProxyField.BYPASS -> settings.setProxyBypass(value)
+                if (field == ProxyAuthField.USERNAME) {
+                    settings.setProxyUsername(value.trim())
+                } else {
+                    settings.setProxyPassword(value)
                 }
-                editing = null
+                editingAuth = null
             },
         )
     }
@@ -334,263 +395,13 @@ fun SettingsNetworkProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 scope.launch {
                     val added = store.import(results)
                     val failed = results.count { it is TunnelParseResult.Failed }
-                    Toast.makeText(
+                    android.widget.Toast.makeText(
                         context,
                         context.getString(R.string.tunnel_import_done, added.size, failed),
-                        Toast.LENGTH_SHORT,
+                        android.widget.Toast.LENGTH_SHORT,
                     ).show()
                 }
             },
         )
-    }
-}
-
-private enum class ProxyField { HOST, PORT, USERNAME, PASSWORD, BYPASS }
-
-/** Oone row that says what the engine is doing, and the one action that changes it. */
-@Composable
-private fun TunnelEngineStatusRow(
-    state: TunnelState,
-    onDisable: () -> Unit,
-    onRestore: () -> Unit,
-    canRestore: Boolean,
-) {
-    val (summary, action) = when (state) {
-        TunnelState.Off -> stringResource(R.string.tunnel_engine_status_off) to
-            if (canRestore) stringResource(R.string.tunnel_engine_restore) else null
-        TunnelState.Starting -> stringResource(R.string.tunnel_engine_status_starting) to null
-        is TunnelState.Running -> stringResource(
-            R.string.tunnel_engine_status_running,
-            state.nodeName,
-            state.port,
-        ) to stringResource(R.string.tunnel_engine_disable)
-        is TunnelState.Failed -> stringResource(
-            if (state.reason == TunnelFailure.UNSUPPORTED_ABI) {
-                R.string.tunnel_engine_unsupported
-            } else {
-                R.string.tunnel_engine_status_failed
-            },
-            *(if (state.reason == TunnelFailure.UNSUPPORTED_ABI) emptyArray() else arrayOf(state.reason)),
-        ) to null
-    }
-    SettingsItem(
-        headlineContent = { Text(stringResource(R.string.tunnel_engine_title)) },
-        supportingContent = { Text(summary) },
-        trailingContent = {
-            when {
-                state is TunnelState.Running -> TextButton(onClick = onDisable) { Text(action!!) }
-                action != null -> TextButton(onClick = onRestore) { Text(action) }
-                else -> Unit
-            }
-        },
-    )
-}
-
-@Composable
-private fun ProxyValueRow(title: String, value: String, onClick: () -> Unit) {
-    SettingsItem(
-        modifier = Modifier.iosClickable(onClick = onClick),
-        headlineContent = { Text(title) },
-        supportingContent = {
-            Text(value, maxLines = 2)
-        },
-    )
-}
-
-@Composable
-private fun TunnelNodeRow(
-    node: TunnelNode,
-    active: Boolean,
-    onEnable: () -> Unit,
-    onDisable: () -> Unit,
-    onCopy: () -> Unit,
-    onShare: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    val endpoint = "${node.host}:${node.port}"
-    val details = buildList {
-        add(endpoint)
-        if (node.security.isNotEmpty()) add(node.security)
-        if (node.sni.isNotEmpty()) add("SNI ${node.sni}")
-        if (node.transport.isNotEmpty()) add(node.transport)
-        if (node.method.isNotEmpty()) add(node.method)
-    }.joinToString(" · ")
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = node.type.name,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold,
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = node.name,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = details,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (node.unparsableFields.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(3.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    Icons.Default.Warning,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = stringResource(
-                        R.string.tunnel_unparsable,
-                        node.unparsableFields.joinToString(", "),
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (active) {
-                TextButton(onClick = onDisable) {
-                    Text(stringResource(R.string.tunnel_engine_disable))
-                }
-            } else {
-                TextButton(onClick = onEnable) {
-                    Text(stringResource(R.string.tunnel_engine_enable))
-                }
-            }
-            TextButton(onClick = onCopy) {
-                Icon(Icons.Default.ContentCopy, null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.tunnel_copy_uri))
-            }
-            TextButton(onClick = onShare) {
-                Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(stringResource(R.string.tunnel_share))
-            }
-            TextButton(onClick = onDelete) {
-                Icon(
-                    Icons.Default.Delete,
-                    null,
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    stringResource(R.string.tunnel_delete),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProxyFieldDialog(
-    field: ProxyField,
-    initial: String,
-    onDismiss: () -> Unit,
-    onSave: (String) -> Unit,
-) {
-    var draft by remember(field, initial) { mutableStateOf(initial) }
-    val title = when (field) {
-        ProxyField.HOST -> R.string.proxy_host_title
-        ProxyField.PORT -> R.string.proxy_port_title
-        ProxyField.USERNAME -> R.string.proxy_username_title
-        ProxyField.PASSWORD -> R.string.proxy_password_title
-        ProxyField.BYPASS -> R.string.proxy_bypass_title
-    }
-    val multiline = field == ProxyField.BYPASS
-    AgoraDialog(
-        containerColor = Color.Transparent,
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(title), fontWeight = FontWeight.Bold) },
-        text = {
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it },
-                singleLine = !multiline,
-                minLines = if (multiline) 5 else 1,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = if (multiline) 160.dp else 56.dp),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(draft) }) {
-                Text(stringResource(R.string.provider_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.provider_cancel))
-            }
-        },
-    )
-}
-
-@Composable
-private fun TunnelImportDialog(onDismiss: () -> Unit, onImport: (String) -> Unit) {
-    var draft by remember { mutableStateOf("") }
-    AgoraDialog(
-        containerColor = Color.Transparent,
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tunnel_import_title), fontWeight = FontWeight.Bold) },
-        text = {
-            Column {
-                Text(
-                    text = stringResource(R.string.tunnel_import_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    minLines = 6,
-                    shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 180.dp),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onImport(draft) }) {
-                Text(stringResource(R.string.tunnel_import_action))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.provider_cancel))
-            }
-        },
-    )
-}
-
-private fun copyUri(context: Context, uri: String) {
-    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-    clipboard?.setPrimaryClip(ClipData.newPlainText("tunnel-uri", uri))
-    Toast.makeText(context, R.string.tunnel_copied, Toast.LENGTH_SHORT).show()
-}
-
-private fun shareUri(context: Context, uri: String) {
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, uri)
-    }
-    runCatching {
-        context.startActivity(Intent.createChooser(intent, null))
     }
 }

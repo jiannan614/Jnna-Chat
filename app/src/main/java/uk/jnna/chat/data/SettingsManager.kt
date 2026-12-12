@@ -26,7 +26,7 @@ class SettingsManager(private val context: Context) {
     companion object {
         const val DEFAULT_PROXY_HOST = "127.0.0.1"
         const val DEFAULT_PROXY_PORT = "7890"
-        const val DEFAULT_PROXY_BYPASS = "localhost\n127.0.0.1\n10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n::1"
+        const val DEFAULT_PROXY_BYPASS = "localhost\n127.0.0.1\n10.0.0.0/8\n172.16.0.0/12\n192.168.0.0/16\n::1\n*.local"
     }
 
     val selectedModel: Flow<String> = modelPreferenceStore.selectedModel

@@ -68,7 +68,7 @@ data class CustomProviderConfig(
      */
     val thinkingDialect: ThinkingDialect = ThinkingDialect.AUTO,
     /**
-     * Domestic vendor dialect for request adaptation (thinking switch shape, effort enum clamping,
+     * OpenAI-compatible vendor dialect for request adaptation (thinking switch shape, effort enum clamping,
      * web-search switch). [VendorFlavor.AUTO] infers it from the base URL and model id; preset-
      * created providers persist their flavor explicitly so a relay that keeps the vendor host
      * pinned keeps vendor-accurate behaviour.

@@ -11,12 +11,14 @@ import uk.jnna.chat.data.repository.SettingsRepository
 import uk.jnna.chat.data.AutoBackupManager
 import uk.jnna.chat.automation.ConversationExecutionCoordinator
 import uk.jnna.chat.service.MaintenanceDebtWorker
+import uk.jnna.chat.tunnel.TunnelAutoStart
 import uk.jnna.chat.tunnel.TunnelEngineController
 import uk.jnna.chat.tunnel.TunnelEngineProvider
 import uk.jnna.chat.viewmodel.ChatRuntime
 import uk.jnna.chat.viewmodel.ChatViewModelFactory
 import uk.jnna.chat.viewmodel.ConversationStateRegistry
 import uk.jnna.chat.viewmodel.ProviderRegistry
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -57,6 +59,9 @@ class AppContainer(
     // ── Data Layer ────────────────────────────────────────────
 
     val settingsManager: SettingsManager by lazy { SettingsManager(appContext) }
+    val providerRoutingStore: uk.jnna.chat.data.ProviderRoutingStore by lazy {
+        uk.jnna.chat.data.ProviderRoutingStore(appContext)
+    }
     val chatDao: ChatDao by lazy { database.chatDao() }
 
     // ── Repositories ──────────────────────────────────────────
@@ -75,6 +80,15 @@ class AppContainer(
         providerRegistry.ensureStarted()
         proxySettingsSynchronizer.start()
         processServicesStarted = true
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            migrateRoutingLocalProxy()
+        }
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            // 48: bring the tunnel back if it was on when the process died. Delayed by a moment so it
+            // never competes with the first frame or with the database gate.
+            kotlinx.coroutines.delay(600)
+            runCatching { tunnelAutoStart.runIfNeeded() }
+        }
         appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             try {
                 if (database.maintenanceDebtDao().hasDebt()) MaintenanceDebtWorker.schedule()
@@ -105,33 +119,64 @@ class AppContainer(
     }
 
     /**
-     * Tthe stored proxy settings → live engine bridge.
+     * G18 / 48: the stored proxy settings → live routing bridge.
      *
      * Started at process start rather than from a screen, because a proxy the user configured
      * yesterday has to be in force for a background generation too — not only while the settings
      * page happens to be open.
      *
-     * Design decision adds the other side of the same slot: while the in-app tunnel holds the proxy, a
-     * settings change is stored but not applied, and when the tunnel lets go the stored settings are
-     * applied again — otherwise enabling a node would silently drop a manual proxy the user still
-     * has switched on.
+     * 48 removed the second half of the old design: the tunnel used to hold "the proxy slot", so a
+     * settings change had to be suspended while a node ran. There is no slot any more — the tunnel
+     * and the user's own proxy are two independent egresses chosen per provider — so a settings
+     * change is simply applied.
      */
     private val proxySettingsSynchronizer: ProxySettingsSynchronizer by lazy {
-        ProxySettingsSynchronizer(
-            settingsRepository,
-            appScope,
-            isSuspended = { TunnelEngineProvider.isSuspendedHook() },
+        ProxySettingsSynchronizer(settingsRepository, appScope)
+    }
+
+    /** T-E4: the single engine controller; the tunnel outlives any screen that starts it. */
+    val tunnelEngineController: TunnelEngineController by lazy {
+        TunnelEngineProvider.get(appContext)
+    }
+
+    /** 48: "上次开着就自动开着" — see [TunnelAutoStart]. */
+    private val tunnelAutoStart: TunnelAutoStart by lazy {
+        TunnelAutoStart(
+            context = appContext,
+            autoEnable = uk.jnna.chat.data.StartupAutoEnableStore(appContext),
+            nodes = uk.jnna.chat.data.TunnelNodeStore(appContext),
+            selection = uk.jnna.chat.data.TunnelSelectionStore(appContext),
+            controller = tunnelEngineController,
         )
     }
 
-    /** Tthe single engine controller; the tunnel outlives any screen that starts it. */
-    val tunnelEngineController: TunnelEngineController by lazy {
-        TunnelEngineProvider.get(appContext).also { controller ->
-            TunnelEngineProvider.restoreProxyHook = { proxySettingsSynchronizer.reapply() }
-            TunnelEngineProvider.isSuspendedHook = {
-                controller.state is uk.jnna.chat.tunnel.TunnelState.Running
+    /**
+     * 48: one-time hand-over from the routing page's endpoint to the network page's settings.
+     *
+     * The old routing page could hold a proxy address that the network page knew nothing about. The
+     * settings copy wins from now on, but only after everything the user had typed there has been
+     * carried over — losing an address someone entered by hand is not an acceptable migration.
+     */
+    private suspend fun migrateRoutingLocalProxy() {
+        runCatching {
+            val legacy = providerRoutingStore.localProxyNow() ?: return@runCatching
+            val moved = uk.jnna.chat.data.LocalProxyMigration.plan(
+                legacy = legacy,
+                currentHost = settingsManager.proxyHost.first(),
+                currentPort = settingsManager.proxyPort.first(),
+            )
+            if (moved != null) {
+                settingsManager.saveProxyType(moved.kind)
+                settingsManager.saveProxyHost(moved.host)
+                settingsManager.saveProxyPort(moved.port.toString())
+                settingsManager.saveProxyUsername(moved.username)
+                settingsManager.saveProxyPassword(moved.password)
+                // It was in use through the routing page, so it stays in use.
+                settingsManager.saveProxyEnabled(true)
             }
-        }
+            // Either way the second copy goes: settings.proxy_* is the only one from now on.
+            providerRoutingStore.clearLocalProxy()
+        }.onFailure { uk.jnna.chat.util.DebugLog.e("AppContainer", "local proxy migration", it) }
     }
 
     // ── Generation singletons (process-scoped) ────────────────
@@ -144,7 +189,25 @@ class AppContainer(
             conversationRepository,
             appScope,
             currentAppVersion(),
+            providerRoutingStore,
         )
+    }
+
+    /**
+     * 2026-12-11: host routing rules were replaced by per-provider connection switches. The first
+     * start after the upgrade archives the old rules (kept, switched off) so nothing silently keeps
+     * matching domains or ports.
+     */
+    private fun archiveLegacyRoutingRulesOnce() {
+        appScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                uk.jnna.chat.data.TunnelRuleStore(appContext).archiveLegacyRulesOnce()
+            }
+        }
+    }
+
+    init {
+        archiveLegacyRoutingRulesOnce()
     }
 
     /** Serializes every generation touching the same conversation. */

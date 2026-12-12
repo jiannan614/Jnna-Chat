@@ -470,7 +470,7 @@
     <string name="proxy_username">사용자 이름(선택)</string>
     <string name="proxy_password">비밀번호(선택)</string>
     <string name="proxy_bypass">우회 목록</string>
-    <string name="proxy_bypass_desc">직접 연결하는 호스트와 CIDR 범위, 한 줄에 하나씩</string>
+    <string name="proxy_bypass_desc">직접 연결하는 호스트와 주소 범위, 한 줄에 하나씩</string>
     <string name="default_service_tier">기본 서비스 티어</string>
     <string name="openai_service_tier_title">서비스 티어</string>
     <string name="openai_service_tier_desc">OpenAI 프로토콜 요청의 지연 시간과 처리 우선순위를 제어합니다.</string>

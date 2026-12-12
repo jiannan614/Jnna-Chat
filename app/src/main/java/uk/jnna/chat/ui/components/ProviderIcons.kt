@@ -9,10 +9,10 @@ import uk.jnna.chat.R
  * falls back to [R.drawable.provider_custom] (a terminal prompt) rather than a generic cloud, so
  * no row is left with a placeholder that says nothing about the provider.
  *
- * **Preset display names are matched literally.** The overseas presets are named
+ * **Preset display names are matched literally.** The protocol-native presets are named
  * `OpenAI GPT` / `Grok (xAI)` / `Gemini (Google)` / `Claude (Anthropic)` / `小米 MiMo`, and they are
  * what the settings list passes in — matching only the bare vendor word (`"openai"`) sent all five
- * to the fallback icon, which is why every overseas row used to show a terminal prompt.
+ * to the fallback icon, which is why every protocol-native row used to show a terminal prompt.
  */
 fun providerIcon(name: String): Int = when (name.trim().lowercase()) {
     "google", "gemini", "gemini (google)" -> R.drawable.provider_google

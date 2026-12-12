@@ -22,7 +22,7 @@ import uk.jnna.chat.model.ToolVideoAttachment
 import uk.jnna.chat.util.DebugLog
 
 /**
- * Design decision: a video job that outlived its local pass is checked once when the user comes back.
+ * 决定 Q: a video job that outlived its local pass is checked once when the user comes back.
  *
  * The contract is deliberately narrow:
  *
@@ -108,6 +108,7 @@ internal class VideoJobResumer(
             url = job.pollUrl,
             headers = VideoWire.headers(job.vendor, apiKey),
             callTimeoutMillis = CALL_TIMEOUT_MILLIS,
+            providerId = providerName,
         )
         if (!response.isSuccessful) {
             // The vendor refused the poll itself; that is a vendor error, so the card may fail —
@@ -156,6 +157,7 @@ internal class VideoJobResumer(
                     headers = VideoWire.downloadHeaders(job.vendor, apiKey),
                     callTimeoutMillis = DOWNLOAD_TIMEOUT_MILLIS,
                     readTimeoutMillis = DOWNLOAD_TIMEOUT_MILLIS,
+                    providerId = providerName,
                 ) ?: return@withContext
                 if (bytes.isEmpty()) return@withContext
                 val persisted = store.persist(bytes, this@VideoJobResumer, GeneratedVideoStore.DEFAULT_MIME_TYPE)
@@ -199,7 +201,7 @@ internal class VideoJobResumer(
 }
 
 /**
- * What a resumable video card must remember (design decision).
+ * What a resumable video card must remember (决定 Q).
  *
  * It rides in the segment's `toolArgs` as a tiny JSON object instead of a new column: the fields are
  * already serializable, a row written by an older build stays readable, and adding a Room column for

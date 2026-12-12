@@ -5,6 +5,7 @@ import uk.jnna.chat.R
 import uk.jnna.chat.api.HttpClient
 import uk.jnna.chat.api.LlmProvider
 import uk.jnna.chat.api.ProviderConfig
+import uk.jnna.chat.api.ProviderEgressLog
 import uk.jnna.chat.api.StreamEvent
 import uk.jnna.chat.data.BuiltInPrompts
 import uk.jnna.chat.data.repository.ConversationRepository
@@ -234,7 +235,13 @@ class TranscriptionManager(
             onProgress(
                 context.getString(
                     R.string.generation_error_transcription,
-                    localizedGenerationError(context, streamError.error),
+                    // 49: an image transcription can time out on a different exit than the chat does,
+                    // so the record is read per provider rather than guessed.
+                    localizedGenerationError(
+                        context,
+                        streamError.error,
+                        ProviderEgressLog.lastRouteFor(ctx.transcriptionProviderName),
+                    ),
                 ),
             )
             return null

@@ -278,7 +278,7 @@ class GenerationManager internal constructor(
             if (output.currentStatus != MessageStatus.ERROR &&
                 ModelVideoCapabilityResolver.isVideoModel(config.modelId)
             ) {
-                // Design decision: the video ledger is separate from the image ledger, and this is the one
+                // 决定 S: the video ledger is separate from the image ledger, and this is the one
                 // place a video job is authorised to spend — immediately before submission, because
                 // a job the user stops afterwards still costs the vendor.
                 val cap = VideoGenerationSettings(context).dailyCapNow()
@@ -328,7 +328,7 @@ class GenerationManager internal constructor(
                     store = GeneratedVideoStore(app.filesDir),
                     owner = generatedImageOwner,
                     vendorFlavor = providerConfig.vendorFlavor,
-                    // Design decision: the length the user picked in the confirmation dialog. It is read here,
+                    // 决定 Y: the length the user picked in the confirmation dialog. It is read here,
                     // at submission time, because the dialog has already written it by then.
                     seconds = VideoSecondsSelection.seconds,
                 )

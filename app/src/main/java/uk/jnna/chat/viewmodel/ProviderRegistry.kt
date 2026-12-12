@@ -17,6 +17,8 @@ import uk.jnna.chat.data.CustomProviderNamePolicy
 import uk.jnna.chat.data.VendorFlavor
 import uk.jnna.chat.data.ThinkingDialect
 import uk.jnna.chat.data.canonicalCustomModelId
+import uk.jnna.chat.data.ProtocolProviderPresets
+import uk.jnna.chat.data.ProviderPresets
 import uk.jnna.chat.data.providerDisplayName
 import uk.jnna.chat.data.providerRequiresApiKey
 import uk.jnna.chat.data.repository.ConversationRepository
@@ -40,10 +42,10 @@ internal fun createCustomProvider(
     if (!CustomProviderNamePolicy.isAllowed(config.name)) return null
     return when (config.protocol) {
         CustomEndpointProtocol.OPENAI -> CustomOpenAiProvider(config.name, baseUrl)
-        // Native Anthropic Messages protocol. Its endpoint path, auth header and SSE framing
+        // Native Anthropic Messages protocol (G11). Its endpoint path, auth header and SSE framing
         // are its own, so it is a sibling provider rather than an OpenAI-compatible dialect.
         CustomEndpointProtocol.ANTHROPIC -> AnthropicMessagesProvider(config.name, baseUrl)
-        // Native Gemini generateContent protocol: the model is part of the path, the key
+        // Native Gemini generateContent protocol (G12): the model is part of the path, the key
         // travels in x-goog-api-key and every frame is a whole GenerateContentResponse.
         CustomEndpointProtocol.GOOGLE -> GeminiGenerateContentProvider(config.name, baseUrl)
         CustomEndpointProtocol.UNKNOWN -> null
@@ -128,6 +130,8 @@ class ProviderRegistry(
     private val conversations: ConversationRepository,
     private val scope: CoroutineScope,
     @Suppress("UNUSED_PARAMETER") appVersion: String = "?",
+    /** Per-provider connection mode; null in tests that never route through the tunnel. */
+    private val providerRoutingStore: uk.jnna.chat.data.ProviderRoutingStore? = null,
 ) {
     private val builtInProviders: Map<String, LlmProvider> = mapOf(
         Constants.PROVIDER_DEEPSEEK to DeepSeekProvider()
@@ -158,6 +162,45 @@ class ProviderRegistry(
 
     fun isBuiltIn(name: String): Boolean =
         name == DebugProvider.PROVIDER_NAME || name in builtInProviders
+
+    /**
+     * Drops preset model lists that no stored key can use, once per process start.
+     *
+     * `CustomModelConfigurationController.seedDefaultModels` only stops *new* seeds. A record seeded
+     * by an older build keeps its list across the upgrade, so the picker went on offering "Claude
+     * opus" for a provider with no key and every selection failed with 401 — the same symptom the
+     * gate fixed for fresh installs. Clearing here is also what the `/models` sync already does for
+     * a skipped provider ([ProviderModelSyncController]), just earlier and without a network call.
+     *
+     * A keyless local endpoint (Ollama, loopback) keeps its list: there the models really are
+     * usable without a key, which is why the "requires a key" policy is the only test applied.
+     */
+    suspend fun pruneUnusableModelLists() {
+        val stored = settings.getAvailableModels()
+        if (stored.isEmpty()) return
+        val baseUrls = settings.getProviderBaseUrls()
+        var pruned = false
+        stored.forEach { (name, models) ->
+            if (models.isEmpty()) return@forEach
+            if (!settings.awaitActiveKey(name).isNullOrBlank()) return@forEach
+            if (!providerRequiresApiKey(name, baseUrls[name] ?: fallbackBaseUrl(name))) return@forEach
+            settings.saveAvailableModels(name, emptyList())
+            pruned = true
+        }
+        if (!pruned) return
+        // A cleared list must not stay "enabled": the enabled set is what the picker offers, and a
+        // model id left enabled would keep a dead entry alive after its provider lost its list.
+        val known = settings.getAvailableModels().values.flatten().toSet() + settings.customModels.value
+        settings.setEnabledModels(settings.enabledModels.value.intersect(known))
+    }
+
+    /** Endpoint to judge "does this need a key" when the stored record itself has no Base URL. */
+    private fun fallbackBaseUrl(providerName: String): String? =
+        providers[providerName]?.defaultBaseUrl
+            ?: ProviderPresets.byDisplayName(providerName)?.baseUrl
+            ?: ProtocolProviderPresets.all
+                .firstOrNull { it.displayName.equals(providerName.trim(), ignoreCase = true) }
+                ?.baseUrl
 
     fun getInstance(name: String): LlmProvider = requireNotNull(getInstanceOrNull(name)) {
         "Provider is not registered: $name"
@@ -278,6 +321,9 @@ class ProviderRegistry(
             runtimeEndpointResolutions[normalizedNewName] = it
         }
         settings.renameCustomProvider(oldName, normalizedNewName)
+        // The routing key of a custom provider is its stable id, not its name, so a rename keeps the
+        // choice without touching the store (2026-12-11, §二). Only the name→key map changes, and the
+        // collector that publishes identities does that once the rename is observed.
         return true
     }
 
@@ -410,6 +456,9 @@ class ProviderRegistry(
                     ?.second
                     ?.getOrThrow()
                 settings.awaitInitialLoad()
+                // Before the picker can be read: a list seeded by an older build must not survive
+                // the upgrade as "selectable but always 401" (see pruneUnusableModelLists).
+                pruneUnusableModelLists()
                 settings.customProviders.first { custom ->
                     custom.all { CustomProviderIdentityPolicy.isStableId(it.id) }
                 }
@@ -422,6 +471,10 @@ class ProviderRegistry(
                             baseUrls[config.name] ?: "",
                         )?.let { providers[config.name] = it }
                     }
+                    // §二: a custom provider's mode is keyed by its stable id, so a rename or an
+                    // endpoint edit keeps the choice, and a deleted provider takes its key with it.
+                    routingStore()?.retainCustomKeys(custom.map { it.providerId }.toSet())
+                    publishRoutingIdentities(custom)
                     initialCustomProviderSync.complete(Unit)
                 }
             } catch (error: Throwable) {
@@ -433,6 +486,43 @@ class ProviderRegistry(
             initialCustomProviderSync.await()
             collectCredentialChanges()
         }
+        scope.launch {
+            // Per-provider connection mode. Default is "nothing stored" = every provider direct, so
+            // an upgraded install behaves exactly as before until the user picks an egress.
+            val store = routingStore() ?: return@launch
+            store.modes.collect { modes ->
+                uk.jnna.chat.data.ProviderRoutingPolicy.updateModes(modes)
+            }
+        }
+        // 48: the local proxy endpoint is no longer read from the routing store — it lives in the
+        // network page's settings and is published by ProxySettingsSynchronizer, so one set of
+        // parameters serves both the page and the per-provider egress.
+    }
+
+    private fun routingStore(): uk.jnna.chat.data.ProviderRoutingStore? = providerRoutingStore
+
+    /**
+     * Runtime name → routing key. Built-in and preset providers use [ProviderRoutingPolicy.presetKey];
+     * a custom provider uses its stable id, which is why a rename cannot lose the choice.
+     */
+    private fun publishRoutingIdentities(custom: List<uk.jnna.chat.data.CustomProviderConfig>) {
+        val next = mutableMapOf<String, String>()
+        // Built-in protocol providers (DeepSeek / OpenAI / Google / Anthropic) and every preset the
+        // page lists share the preset key space; the display name is their identity and is fixed by
+        // the build, so a preset key never moves.
+        listOf(
+            uk.jnna.chat.util.Constants.PROVIDER_DEEPSEEK,
+            uk.jnna.chat.util.Constants.PROVIDER_OPENAI,
+            uk.jnna.chat.util.Constants.PROVIDER_GOOGLE,
+            uk.jnna.chat.util.Constants.PROVIDER_ANTHROPIC,
+        ).forEach { name -> next[name] = uk.jnna.chat.data.ProviderRoutingPolicy.presetKey(name) }
+        (uk.jnna.chat.data.ProviderPresets.displayNames +
+            uk.jnna.chat.data.ProtocolProviderPresets.displayNames)
+            .forEach { name -> next[name] = uk.jnna.chat.data.ProviderRoutingPolicy.presetKey(name) }
+        custom.forEach { config ->
+            next[config.name] = uk.jnna.chat.data.ProviderRoutingPolicy.customKey(config.providerId)
+        }
+        uk.jnna.chat.data.ProviderRoutingPolicy.updateIdentities(next)
     }
 
     private suspend fun collectCredentialChanges() {

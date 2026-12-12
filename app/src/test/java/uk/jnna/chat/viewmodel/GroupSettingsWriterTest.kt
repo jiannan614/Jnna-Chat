@@ -12,7 +12,7 @@ import uk.jnna.chat.data.local.GroupEntity
 import uk.jnna.chat.data.local.GroupMemberEntity
 
 /**
- * Group overhaul §2.2 / §2.4 / §6.1: the group writes, including the one rule that is easy to get wrong.
+ * 群聊大修 §2.2 / §2.4 / §6.1: the group writes, including the one rule that is easy to get wrong.
  *
  * A new member must land at the **end** of the list. Existing rows keep `sortOrder = 0` and fall
  * back to `rowid`, so writing 0 for a new member would sort it *before* every old member — the list

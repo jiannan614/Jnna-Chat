@@ -470,7 +470,7 @@
     <string name="proxy_username">اسم المستخدم (اختياري)</string>
     <string name="proxy_password">كلمة المرور (اختياري)</string>
     <string name="proxy_bypass">قائمة التجاوز</string>
-    <string name="proxy_bypass_desc">المضيفون ونطاقات CIDR التي تتصل مباشرةً، واحد في كل سطر</string>
+    <string name="proxy_bypass_desc">المضيفون ونطاقات العناوين التي تتصل مباشرةً، واحد في كل سطر</string>
     <string name="default_service_tier">مستوى الخدمة الافتراضي</string>
     <string name="openai_service_tier_title">مستوى الخدمة</string>
     <string name="openai_service_tier_desc">يتحكم في زمن الاستجابة وأولوية طلبات بروتوكول OpenAI.</string>

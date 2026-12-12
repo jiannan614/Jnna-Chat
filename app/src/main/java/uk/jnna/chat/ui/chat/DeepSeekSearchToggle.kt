@@ -15,7 +15,7 @@ import uk.jnna.chat.viewmodel.ChatViewModel
  *    it on for a model that cannot carry it would persist a flag the request builder has to ignore
  *    anyway, so the glyph would light up while the request carried nothing. Telling the user is the
  *    honest answer; the capability question itself is asked of
- *    [uk.jnna.chat.api.DomesticRequestAdapter.webSearchModelSupported], never re-derived here.
+ *    [uk.jnna.chat.api.VendorRequestAdapter.webSearchModelSupported], never re-derived here.
  *  - search + deep thinking is *DeepSeek's* enhanced-search mode: it plans multiple search steps
  *    and is slower and less reliable than plain search. DashScope/Qwen pairs the two switches with
  *    no such mode, so the warning is gated on the endpoint's flavor instead of on the model name.

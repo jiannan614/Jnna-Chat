@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import uk.jnna.chat.data.ModelVideoCapabilityResolver
 
 /**
- * Design decision: video is always confirmed first — there is no "allow without asking" switch for it.
+ * 决定 S: video is always confirmed first — there is no "allow without asking" switch for it.
  *
  * The gate runs before anything is frozen or sent, so declining leaves the composer exactly as it
  * was and nothing is spent. Confirming re-submits the **exact** request the user already typed

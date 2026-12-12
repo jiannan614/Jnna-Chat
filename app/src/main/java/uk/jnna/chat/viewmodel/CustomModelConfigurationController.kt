@@ -2,6 +2,7 @@ package uk.jnna.chat.viewmodel
 import uk.jnna.chat.data.repository.replaceConfiguredModelReferences
 
 import uk.jnna.chat.data.CustomEndpointProtocol
+import uk.jnna.chat.data.providerRequiresApiKey
 import uk.jnna.chat.data.repository.ConversationRepository
 import uk.jnna.chat.data.repository.SettingsRepository
 import uk.jnna.chat.model.ModelId
@@ -43,13 +44,29 @@ internal class CustomModelConfigurationController(
     /**
      * Seeds a preset provider's model list with the vendor's current text models so the picker is
      * usable before the first `/models` sync. The sync replaces these with the live list.
+     *
+     * Seeding is gated on credentials: tapping a preset row creates the provider record *before*
+     * any key exists, so an unconditional seed put model IDs in the picker that the endpoint
+     * rejects with 401 — the list looked like a real catalogue while every selection failed. Only
+     * a keyless local endpoint (Ollama, loopback) still seeds without a key, because there the
+     * list is usable as-is. A provider that gains a key later is covered by the `/models` sync,
+     * which overwrites this list wholesale (so a seed the vendor no longer serves cannot linger).
      */
     suspend fun seedDefaultModels(providerName: String, models: List<String>) {
         if (models.isEmpty()) return
         val existing = settings.availableModels.value[providerName].orEmpty()
-        if (existing.isEmpty()) {
-            settings.saveAvailableModels(providerName, models)
-        }
+        if (existing.isNotEmpty()) return
+        if (!providerIsUsableWithoutKey(providerName)) return
+        settings.saveAvailableModels(providerName, models)
+    }
+
+    /** Whether [providerName] may legitimately offer a model list before any key is stored. */
+    private fun providerIsUsableWithoutKey(providerName: String): Boolean {
+        val baseUrl = settings.providerBaseUrls.value[providerName]
+        if (!providerRequiresApiKey(providerName, baseUrl)) return true
+        val activeKey = settings.resolveActiveKey(providerName)
+        return !activeKey.isNullOrBlank() ||
+            settings.apiKeys.value.any { it.provider == providerName && it.key.isNotBlank() }
     }
 
     fun renameProvider(oldName: String, newName: String) {

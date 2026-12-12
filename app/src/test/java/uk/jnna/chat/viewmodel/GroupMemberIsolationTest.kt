@@ -13,7 +13,7 @@ import uk.jnna.chat.model.Participant
 import uk.jnna.chat.model.ContextBudget
 
 /**
- * Group overhaul §2.1 / §2.3 / §3.1 / §10.3: a member's request must not inherit the conversation's.
+ * 群聊大修 §2.1 / §2.3 / §3.1 / §10.3: a member's request must not inherit the conversation's.
  *
  * `GenerationConfig` gives almost every field a default, so a field the admission forgets to name
  * **silently** takes that default instead of erroring — no compiler help, no runtime warning. These

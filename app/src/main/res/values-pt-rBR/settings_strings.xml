@@ -470,7 +470,7 @@
     <string name="proxy_username">Usuário (opcional)</string>
     <string name="proxy_password">Senha (opcional)</string>
     <string name="proxy_bypass">Lista de exceções</string>
-    <string name="proxy_bypass_desc">Hosts e faixas CIDR que conectam diretamente, um por linha</string>
+    <string name="proxy_bypass_desc">Hosts e faixas de endereços que conectam diretamente, um por linha</string>
     <string name="default_service_tier">Nível de serviço padrão</string>
     <string name="openai_service_tier_title">Nível de serviço</string>
     <string name="openai_service_tier_desc">Controla a latência e a prioridade das solicitações com protocolo OpenAI.</string>

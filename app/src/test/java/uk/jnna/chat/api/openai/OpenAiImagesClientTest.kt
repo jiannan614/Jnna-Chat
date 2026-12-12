@@ -49,21 +49,30 @@ class OpenAiImagesClientTest {
         val postedBodies = mutableListOf<String>()
         val postTimeouts = mutableListOf<Long>()
         val downloadTimeouts = mutableListOf<Long>()
+        val providerIds = mutableListOf<String?>()
 
         override fun post(
             url: String,
             body: String,
             headers: Map<String, String>,
             callTimeoutMillis: Long,
+            providerId: String?,
         ): HttpClient.TextResponse {
             postedUrls += url
             postedBodies += body
             postTimeouts += callTimeoutMillis
+            providerIds += providerId
             return onPost(url)
         }
 
-        override fun getBytes(url: String, callTimeoutMillis: Long, readTimeoutMillis: Long): ByteArray? {
+        override fun getBytes(
+            url: String,
+            callTimeoutMillis: Long,
+            readTimeoutMillis: Long,
+            providerId: String?,
+        ): ByteArray? {
             downloadTimeouts += readTimeoutMillis
+            providerIds += providerId
             return onDownload(url)
         }
     }
@@ -499,7 +508,7 @@ class OpenAiImagesClientTest {
         assertEquals(0, folder.root.listFiles()?.size ?: 0)
     }
 
-    // ---- Design decision: the vendor's own error text, plus one Chinese note for the account gate -----
+    // ---- 决定 L: the vendor's own error text, plus one Chinese note for the account gate -----
 
     @Test
     fun `the verification gate keeps the vendor wording and adds the Chinese note`() = runBlocking {

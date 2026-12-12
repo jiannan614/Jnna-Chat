@@ -152,14 +152,32 @@ object HttpClient {
         val bypass: List<String> = emptyList()
     )
 
-    @Volatile private var proxyConfig: ProxyConfig? = null
+    /**
+     * 48: the app no longer has one global proxy slot.
+     *
+     * Until 47 `proxyConfig` was read by the base client's [proxySelector], and
+     * `TunnelEngineController.enable()` wrote the tunnel's SOCKS endpoint into it — so **every**
+     * request left through the tunnel no matter what the per-provider choice said. A provider set to
+     * 直连 still reached Google, which is exactly the symptom that exposed it. The slot is gone: the
+     * base client is now genuinely direct, and the three egresses are three clients chosen per
+     * request by [callFactoryFor].
+     */
+    @Volatile private var localProxyConfig: uk.jnna.chat.data.LocalProxyConfig? = null
 
-    /** Apply (or clear) the proxy. Also installs a default [java.net.Authenticator] for
-     *  SOCKS proxy auth, which OkHttp's proxyAuthenticator does not cover. */
-    fun setProxy(config: ProxyConfig?) {
-        proxyConfig = config?.takeIf { it.host.isNotBlank() && it.port in 1..65535 }
-        val cfg = proxyConfig
+    @Volatile private var localProxyBypass: List<String> = emptyList()
+
+    /** Per-provider client for the user's own proxy, keyed by endpoint + credentials + bypass. */
+    @Volatile private var localProxyClientCache: Pair<String, okhttp3.OkHttpClient>? = null
+
+    /** Called by the proxy settings synchroniser whenever the network page's values change. */
+    fun setLocalProxy(config: uk.jnna.chat.data.LocalProxyConfig?, bypass: List<String>) {
+        localProxyConfig = config?.takeIf { it.isUsable }
+        localProxyBypass = bypass
+        localProxyClientCache = null
+        val cfg = localProxyConfig
         if (cfg != null && cfg.username.isNotBlank()) {
+            // SOCKS authentication is not covered by OkHttp's proxyAuthenticator; the JVM-wide
+            // authenticator is the only hook that sees a SOCKS handshake.
             java.net.Authenticator.setDefault(object : java.net.Authenticator() {
                 override fun getPasswordAuthentication(): java.net.PasswordAuthentication? =
                     if (requestorType == RequestorType.PROXY)
@@ -171,11 +189,126 @@ object HttpClient {
         }
     }
 
-    private fun resolveProxy(host: String): java.net.Proxy {
-        val cfg = proxyConfig ?: return java.net.Proxy.NO_PROXY
-        if (isProxyBypassed(host, cfg.bypass)) return java.net.Proxy.NO_PROXY
-        val type = if (cfg.type == ProxyType.SOCKS) java.net.Proxy.Type.SOCKS else java.net.Proxy.Type.HTTP
-        return java.net.Proxy(type, java.net.InetSocketAddress.createUnresolved(cfg.host, cfg.port))
+    /** Local SOCKS endpoint of the in-app tunnel, set while the engine is running. */
+    @Volatile private var tunnelProxy: ProxyConfig? = null
+    @Volatile private var tunnelClientCache: Pair<Int, okhttp3.OkHttpClient>? = null
+
+    /** Called by the tunnel controller when the engine starts (non-null) or stops (null). */
+    fun setTunnelProxy(config: ProxyConfig?) {
+        tunnelProxy = config?.takeIf { it.host.isNotBlank() && it.port in 1..65535 }
+        tunnelClientCache = null
+    }
+
+    fun tunnelProxyPort(): Int? = tunnelProxy?.port
+
+    /**
+     * Call factory for one provider's traffic — the single routing decision for chat, model-list
+     * refresh, model-list pagination, image uploads, video polling and redirects.
+     *
+     * 直连 is [client], which carries no proxy at all. 走隧道 and 走本地代理 are their own clients.
+     * An explicitly chosen egress that is unavailable throws instead of quietly going direct, so a
+     * dead tunnel can never look like a working one.
+     */
+    internal fun callFactoryFor(providerId: String?): okhttp3.OkHttpClient {
+        if (providerId.isNullOrBlank()) return client
+        val route = try {
+            uk.jnna.chat.data.ProviderRoutingPolicy.resolve(providerId)
+        } catch (failure: IllegalStateException) {
+            // 48: the failed decision is as much evidence as a successful one — a provider that could
+            // not go where it was told must not leave the export looking like a routing success.
+            ProviderEgressLog.recordFailure(providerId, failure.message ?: "原因未知")
+            throw failure
+        }
+        ProviderEgressLog.record(
+            decision = uk.jnna.chat.data.ProviderRoutingPolicy.explain(providerId),
+            endpoint = when (route) {
+                uk.jnna.chat.data.ProviderRoute.DIRECT -> ""
+                uk.jnna.chat.data.ProviderRoute.TUNNEL -> tunnelProxy?.let { "${it.host}:${it.port}" }.orEmpty()
+                uk.jnna.chat.data.ProviderRoute.LOCAL_PROXY ->
+                    localProxyConfig?.let { "${it.host}:${it.port}" }.orEmpty()
+            },
+        )
+        return when (route) {
+            uk.jnna.chat.data.ProviderRoute.DIRECT -> client
+            uk.jnna.chat.data.ProviderRoute.TUNNEL -> tunnelClientFor(providerId)
+            uk.jnna.chat.data.ProviderRoute.LOCAL_PROXY -> localProxyClientFor(providerId)
+        }
+    }
+
+    private fun tunnelClientFor(providerId: String): okhttp3.OkHttpClient {
+        val cfg = tunnelProxy
+            ?: throw uk.jnna.chat.data.TunnelRouteUnavailableException(
+                "「$providerId」已设为走隧道，但隧道引擎未运行。启用一个可用节点后重试。"
+            )
+        val cached = tunnelClientCache
+        if (cached != null && cached.first == cfg.port) return cached.second
+        val built = client.newBuilder()
+            .proxy(java.net.Proxy(java.net.Proxy.Type.SOCKS, InetSocketAddress.createUnresolved(cfg.host, cfg.port)))
+            .build()
+        tunnelClientCache = cfg.port to built
+        return built
+    }
+
+    /**
+     * Third egress (2026-12-11, §三): the user's own SOCKS5 / HTTP proxy.
+     *
+     * The address is [InetSocketAddress.createUnresolved], so the proxy resolves the destination and
+     * this device never issues a DNS query for a provider it does not talk to directly. Credentials
+     * go through OkHttp's proxy authenticator (HTTP) and the JVM's default authenticator (SOCKS),
+     * the same split the manual proxy setting already used.
+     *
+     * 48: the loopback/RFC1918 entries and the user's own direct-connect domains are honoured through
+     * a dedicated selector, so pointing a provider at the local proxy can still not send this phone's
+     * own service through it.
+     */
+    private fun localProxyClientFor(providerId: String): okhttp3.OkHttpClient {
+        val config = localProxyConfig
+            ?: throw uk.jnna.chat.data.LocalProxyUnavailableException(
+                "「$providerId」已设为走本地代理，但本地代理没有开启或还没填好地址和端口。" +
+                    "在「网络与代理」里打开它并填好地址，或把这家供应商改回直连。"
+            )
+        val key = config.cacheKey + "|" + localProxyBypass.joinToString(",")
+        val cached = localProxyClientCache
+        if (cached != null && cached.first == key) return cached.second
+        val type = if (config.kind == uk.jnna.chat.data.LocalProxyKind.SOCKS5) {
+            java.net.Proxy.Type.SOCKS
+        } else {
+            java.net.Proxy.Type.HTTP
+        }
+        val bypassed = localProxyBypass
+        val selector = object : java.net.ProxySelector() {
+            override fun select(uri: java.net.URI?): MutableList<java.net.Proxy> {
+                val host = uri?.host ?: ""
+                if (host.isBlank() || isProxyBypassed(host, bypassed)) {
+                    return mutableListOf(java.net.Proxy.NO_PROXY)
+                }
+                return mutableListOf(
+                    java.net.Proxy(type, InetSocketAddress.createUnresolved(config.host, config.port)),
+                )
+            }
+
+            override fun connectFailed(uri: java.net.URI?, sa: java.net.SocketAddress?, e: IOException?) = Unit
+        }
+        // 48: the base client now carries `Proxy.NO_PROXY` so 直连 really is direct — and an explicit
+        // proxy wins over a selector in OkHttp, so it has to be cleared here or this selector would
+        // never be consulted and "走本地代理" would silently go direct.
+        val builder = client.newBuilder().proxy(null).proxySelector(selector)
+        if (config.username.isNotBlank()) {
+            builder.proxyAuthenticator(object : okhttp3.Authenticator {
+                override fun authenticate(route: okhttp3.Route?, response: okhttp3.Response): Request? {
+                    if (response.request.header("Proxy-Authorization") != null) return null
+                    return response.request.newBuilder()
+                        .header(
+                            "Proxy-Authorization",
+                            okhttp3.Credentials.basic(config.username, config.password),
+                        )
+                        .build()
+                }
+            })
+        }
+        val built = builder.build()
+        localProxyClientCache = key to built
+        return built
     }
 
     /** True if [host] matches a bypass entry: exact host, `*.suffix` wildcard, or IPv4 CIDR. */
@@ -212,23 +345,6 @@ object HttpClient {
         return (ipL and mask) == (netL and mask)
     }
 
-    private val proxySelector = object : java.net.ProxySelector() {
-        override fun select(uri: java.net.URI?): MutableList<java.net.Proxy> =
-            mutableListOf(resolveProxy(uri?.host ?: ""))
-        override fun connectFailed(uri: java.net.URI?, sa: java.net.SocketAddress?, e: IOException?) {}
-    }
-
-    private val proxyAuthenticator = object : okhttp3.Authenticator {
-        override fun authenticate(route: okhttp3.Route?, response: okhttp3.Response): Request? {
-            val cfg = proxyConfig
-            if (cfg == null || cfg.username.isBlank() || cfg.type != ProxyType.HTTP) return null
-            if (response.request.header("Proxy-Authorization") != null) return null // already tried
-            return response.request.newBuilder()
-                .header("Proxy-Authorization", okhttp3.Credentials.basic(cfg.username, cfg.password))
-                .build()
-        }
-    }
-
     private val traceEventListenerFactory = EventListener.Factory { call ->
         object : EventListener() {
             private fun mark(stage: String, detail: String = "") {
@@ -250,13 +366,20 @@ object HttpClient {
         }
     }
 
+    /**
+     * The direct client — no proxy of any kind.
+     *
+     * 48: [java.net.Proxy.NO_PROXY] is set explicitly rather than inherited, because "direct" has to
+     * mean direct even if the JVM's default selector would have picked something up from the system
+     * settings. This is the client every 直连 provider uses, and the base every other egress derives
+     * from (timeouts, event listener, connection pool).
+     */
     val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .eventListenerFactory(traceEventListenerFactory)
         .readTimeout(5, TimeUnit.MINUTES)
         .writeTimeout(30, TimeUnit.SECONDS)
-        .proxySelector(proxySelector)
-        .proxyAuthenticator(proxyAuthenticator)
+        .proxy(java.net.Proxy.NO_PROXY)
         .build()
 
     /** Every currently-live streaming handle in the process. Per-conversation scopes additionally
@@ -357,8 +480,12 @@ object HttpClient {
         }
     }
 
-    fun streamPost(url: String, jsonBody: String, headers: Map<String, String> = emptyMap()): StreamHandle =
-        streamPost(url, jsonBody, headers, scope = boundStreamScope())
+    fun streamPost(
+        url: String,
+        jsonBody: String,
+        headers: Map<String, String> = emptyMap(),
+        providerId: String? = null,
+    ): StreamHandle = streamPost(url, jsonBody, headers, scope = boundStreamScope(), providerId = providerId)
 
     /**
      * Open a streaming POST. If [scope] is non-null, the handle is registered there so a
@@ -378,6 +505,7 @@ object HttpClient {
         callClient: okhttp3.Call.Factory = client,
         maxLineBytes: Long? = null,
         maxErrorBytes: Long? = null,
+        providerId: String? = null,
     ): StreamHandle = streamPostBody(
         url = url,
         body = jsonBody.toRequestBody(JSON),
@@ -385,6 +513,7 @@ object HttpClient {
         diagnosticBody = jsonBody,
         scope = scope,
         callClient = callClient,
+        providerId = providerId,
         maxLineBytes = maxLineBytes,
         maxErrorBytes = maxErrorBytes,
     )
@@ -394,12 +523,14 @@ object HttpClient {
         body: RequestBody,
         headers: Map<String, String> = emptyMap(),
         diagnosticBody: String? = null,
+        providerId: String? = null,
     ): StreamHandle = streamPostBody(
         url = url,
         body = body,
         headers = headers,
         diagnosticBody = diagnosticBody,
         scope = boundStreamScope(),
+        providerId = providerId,
     )
 
     fun streamPostBody(
@@ -411,6 +542,7 @@ object HttpClient {
         callClient: okhttp3.Call.Factory = client,
         maxLineBytes: Long? = null,
         maxErrorBytes: Long? = null,
+        providerId: String? = null,
     ): StreamHandle {
         guardCleartextCredentials(url, headers)
         val trace = boundRequestTrace()
@@ -427,7 +559,8 @@ object HttpClient {
         val request = requestBuilder.build().newBuilder()
             .tag(RequestTrace::class.java, trace)
             .build()
-        val call = callClient.newCall(request)
+        val factory = if (callClient === client) callFactoryFor(providerId) else callClient
+        val call = factory.newCall(request)
         val handle = StreamHandle(call, scope, trace, diagnosticContext, maxLineBytes, maxErrorBytes)
         // Register before execute(): Stop must be able to cancel DNS, connect, TLS, request upload,
         // and response-header wait rather than only an already-open response body.
@@ -485,13 +618,15 @@ object HttpClient {
         request: Request,
         callTimeoutMillis: Long?,
         readTimeoutMillis: Long? = null,
+        providerId: String? = null,
     ): okhttp3.Call {
+        val base = callFactoryFor(providerId)
         val callClient = readTimeoutMillis?.let { timeoutMillis ->
             require(timeoutMillis > 0L)
-            client.newBuilder()
+            base.newBuilder()
                 .readTimeout(timeoutMillis, TimeUnit.MILLISECONDS)
                 .build()
-        } ?: client
+        } ?: base
         return callClient.newCall(request).also { call ->
             callTimeoutMillis?.let {
                 require(it > 0L)
@@ -506,6 +641,7 @@ object HttpClient {
         headers: Map<String, String> = emptyMap(),
         callTimeoutMillis: Long? = null,
         readTimeoutMillis: Long? = null,
+        providerId: String? = null,
     ): String? {
         guardCleartextCredentials(url, headers)
         val body = jsonBody.toRequestBody(JSON)
@@ -515,6 +651,7 @@ object HttpClient {
             request = requestBuilder.build(),
             callTimeoutMillis = callTimeoutMillis,
             readTimeoutMillis = readTimeoutMillis,
+            providerId = providerId,
         ).execute()
         return response.use {
             if (it.isSuccessful) it.body?.string()
@@ -530,7 +667,8 @@ object HttpClient {
         bodyText: String,
         headers: Map<String, String> = emptyMap(),
         callTimeoutMillis: Long? = null,
-    ): TextResponse = postTextResponse(url, bodyText, headers, callTimeoutMillis, JSON.toString())
+        providerId: String? = null,
+    ): TextResponse = postTextResponse(url, bodyText, headers, callTimeoutMillis, JSON.toString(), providerId)
 
     /**
      * Same call with an explicit content type.
@@ -544,12 +682,13 @@ object HttpClient {
         headers: Map<String, String>,
         callTimeoutMillis: Long?,
         contentType: String,
+        providerId: String? = null,
     ): TextResponse {
         guardCleartextCredentials(url, headers)
         val body = bodyText.toRequestBody(contentType.toMediaType())
         val requestBuilder = Request.Builder().url(url).post(body)
         headers.forEach { (key, value) -> requestBuilder.addHeader(key, value) }
-        return newCall(requestBuilder.build(), callTimeoutMillis).execute().use { response ->
+        return newCall(requestBuilder.build(), callTimeoutMillis, providerId = providerId).execute().use { response ->
             TextResponse(
                 code = response.code,
                 body = response.body?.string().orEmpty(),
@@ -562,7 +701,8 @@ object HttpClient {
         url: String,
         headers: Map<String, String> = emptyMap(),
         callTimeoutMillis: Long? = null,
-    ): String? = fetchModelsResponse(url, headers, callTimeoutMillis)
+        providerId: String? = null,
+    ): String? = fetchModelsResponse(url, headers, callTimeoutMillis, providerId)
         .takeIf(TextResponse::isSuccessful)
         ?.body
 
@@ -570,11 +710,12 @@ object HttpClient {
         url: String,
         headers: Map<String, String> = emptyMap(),
         callTimeoutMillis: Long? = null,
+        providerId: String? = null,
     ): TextResponse {
         guardCleartextCredentials(url, headers)
         val requestBuilder = Request.Builder().url(url).get()
         headers.forEach { (k, v) -> requestBuilder.addHeader(k, v) }
-        val response = newCall(requestBuilder.build(), callTimeoutMillis).execute()
+        val response = newCall(requestBuilder.build(), callTimeoutMillis, providerId = providerId).execute()
         return response.use {
             TextResponse(
                 code = it.code,
@@ -587,11 +728,12 @@ object HttpClient {
     fun getTextResponse(
         url: String,
         headers: Map<String, String> = emptyMap(),
+        providerId: String? = null,
     ): TextResponse {
         guardCleartextCredentials(url, headers)
         val requestBuilder = Request.Builder().url(url).get()
         headers.forEach { (key, value) -> requestBuilder.addHeader(key, value) }
-        return client.newCall(requestBuilder.build()).execute().use { response ->
+        return newCall(requestBuilder.build(), null, providerId = providerId).execute().use { response ->
             TextResponse(
                 code = response.code,
                 body = response.body?.string().orEmpty(),
@@ -606,6 +748,7 @@ object HttpClient {
         headers: Map<String, String> = emptyMap(),
         callTimeoutMillis: Long? = null,
         readTimeoutMillis: Long? = null,
+        providerId: String? = null,
     ): ByteArray? {
         guardCleartextCredentials(url, headers)
         val requestBuilder = Request.Builder().url(url).get()
@@ -614,6 +757,7 @@ object HttpClient {
             request = requestBuilder.build(),
             callTimeoutMillis = callTimeoutMillis,
             readTimeoutMillis = readTimeoutMillis,
+            providerId = providerId,
         ).execute()
         return response.use {
             if (it.isSuccessful) it.body?.bytes() else null

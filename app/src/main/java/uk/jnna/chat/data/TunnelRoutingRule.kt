@@ -3,7 +3,7 @@ package uk.jnna.chat.data
 import kotlinx.serialization.Serializable
 
 /**
- * One user-visible routing rule.
+ * One user-visible routing rule (决定 Z / T-E5).
  *
  * A rule is deliberately dumb: one matcher, one action. Anything smarter (rule groups, geoip
  * databases, rule sets) belongs to the engine, and pulling it into the app would mean shipping and
@@ -17,7 +17,7 @@ data class TunnelRoutingRule(
     val value: String,
     val action: RoutingAction,
     val enabled: Boolean = true,
-    /** Built-in rules can be disabled but never deleted (私私网 DIRECT 强制不可删). */
+    /** Built-in rules can be disabled but never deleted (T-E5: 私网 DIRECT 强制不可删). */
     val locked: Boolean = false,
 )
 

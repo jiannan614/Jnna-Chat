@@ -26,15 +26,15 @@ class ProviderPresetsTest {
                 "通义千问", "豆包", "腾讯混元", "智谱 GLM", "Kimi",
                 "文心一言", "讯飞星火", "MiniMax", "阶跃星辰",
             ),
-            DomesticProviderPresets.all.map { it.displayName },
+            OpenAiCompatiblePresets.all.map { it.displayName },
         )
     }
 
     @Test
-    fun everyDomesticPresetPinsADialectTheTableActuallyHas() {
+    fun everyOpenAiCompatiblePresetPinsADialectTheTableActuallyHas() {
         // A preset whose flavor has no table entry would silently fall back to the compatibility
         // body, i.e. a vendor-private field the endpoint needs would never be sent.
-        DomesticProviderPresets.all.forEach { preset ->
+        OpenAiCompatiblePresets.all.forEach { preset ->
             assertNotEquals(
                 "${preset.displayName} must not be GENERIC",
                 VendorFlavor.GENERIC,

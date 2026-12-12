@@ -12,7 +12,7 @@ import uk.jnna.chat.data.TunnelRoutingRule
 import uk.jnna.chat.data.TunnelType
 
 /**
- * Tthe controller's contract, exercised against a fake engine.
+ * T-E4/T-E7: the controller's contract, exercised against a fake engine.
  *
  * What is asserted is not "the engine works" — no JVM test can say that — but the part that decides
  * what the user experiences when it does not: the proxy is handed over only after a successful
@@ -194,5 +194,23 @@ class TunnelEngineControllerTest {
     fun `generated config never opens a tun inbound`() {
         val text = TunnelConfigBuilder.build(node, 1080)
         assertTrue(!text.contains("\"type\":\"tun\""))
+    }
+
+    @Test
+    fun `a transport this build cannot carry is refused instead of dialled as plain tcp`() {
+        val applied = mutableListOf<HttpClient.ProxyConfig?>()
+        val restored = mutableListOf<Unit>()
+        val engine = FakeEngine()
+        val quic = node.copy(transport = "quic", raw = "vless://uuid@example.com:443?type=quic#n")
+
+        val state = controller(engine, applied, restored).enable(quic, emptyList())
+
+        // Not a silent downgrade: the engine is never even asked to start, because a config whose
+        // transport block was dropped reports "running" and then fails every request through it.
+        assertTrue(state is TunnelState.Failed)
+        assertTrue((state as TunnelState.Failed).reason.contains("quic"))
+        assertEquals(0, engine.starts)
+        assertTrue(applied.isEmpty())
+        assertEquals(1, restored.size)
     }
 }

@@ -8,9 +8,9 @@ import org.junit.Test
 /**
  * The provider icon mapping, asserted against the names the settings list actually passes in.
  *
- * The regression this guards is specific and was real: the overseas presets are named
+ * The regression this guards is specific and was real: the protocol-native presets are named
  * `OpenAI GPT` / `Grok (xAI)` / `Gemini (Google)` / `Claude (Anthropic)` / `小米 MiMo`, and the
- * mapping used to match bare vendor words only — so every overseas row fell through to the generic
+ * mapping used to match bare vendor words only — so every protocol-native row fell through to the generic
  * terminal icon while the domestic ones looked right. A test on the preset display names catches
  * that; a test on `"openai"` would have stayed green through the whole bug.
  */
@@ -22,7 +22,7 @@ class ProviderIconsTest {
     }
 
     @Test
-    fun `every overseas preset display name gets its own mark`() {
+    fun `every protocol-native preset display name gets its own mark`() {
         assertEquals(R.drawable.provider_openai, providerIcon("OpenAI GPT"))
         assertEquals(R.drawable.provider_xai, providerIcon("Grok (xAI)"))
         assertEquals(R.drawable.provider_google, providerIcon("Gemini (Google)"))
@@ -40,7 +40,7 @@ class ProviderIconsTest {
     }
 
     @Test
-    fun `no overseas preset falls through to the generic icon`() {
+    fun `no protocol-native preset falls through to the generic icon`() {
         listOf("OpenAI GPT", "Grok (xAI)", "Gemini (Google)", "Claude (Anthropic)", "小米 MiMo")
             .forEach { name ->
                 assertNotEquals(

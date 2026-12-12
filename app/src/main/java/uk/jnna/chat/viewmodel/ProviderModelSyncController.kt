@@ -1,5 +1,6 @@
 package uk.jnna.chat.viewmodel
 
+import uk.jnna.chat.api.ModelFetchHttpException
 import uk.jnna.chat.data.repository.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -81,6 +82,7 @@ internal class ProviderModelSyncController(
                     failures += ProviderModelSyncFailure(
                         providerName = name,
                         reason = modelSyncFailureReason(error, request.failureLabels),
+                        statusCode = (error as? ModelFetchHttpException)?.statusCode,
                     )
                 }
             }
@@ -94,6 +96,7 @@ internal class ProviderModelSyncController(
             failures += ProviderModelSyncFailure(
                 providerName = request.globalProviderName,
                 reason = modelSyncFailureReason(error, request.failureLabels),
+                statusCode = (error as? ModelFetchHttpException)?.statusCode,
             )
         }
 
@@ -105,6 +108,7 @@ internal class ProviderModelSyncController(
             failures += ProviderModelSyncFailure(
                 providerName = request.globalProviderName,
                 reason = modelSyncFailureReason(error, request.failureLabels),
+                statusCode = (error as? ModelFetchHttpException)?.statusCode,
             )
         }
 

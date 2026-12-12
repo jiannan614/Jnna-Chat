@@ -158,7 +158,7 @@ fun SettingsProviderDetailPage(
                                 }
                             }
                         }
-                        // Vendor dialect (2026-12-09; supersedes the earlier read-only row).
+                        // Vendor dialect (决定 W, 2026-12-09, supersedes the read-only row of 决定 V).
                         //
                         // The picker is back, and that is the whole point: a stored pin is the user's
                         // data, so the fix for "a pin I cannot change" is a control, never a silent

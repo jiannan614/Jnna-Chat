@@ -78,7 +78,7 @@ internal val IMAGE_GEN_SIZE = stringPreferencesKey("image_gen_size")
 /** §10.5: true = ask before every bridged image request (default); false = allow. */
 internal val IMAGE_GEN_ASK_BEFORE = booleanPreferencesKey("image_gen_ask_before")
 /**
- * Design decision: the user's daily video cap. There is deliberately **no** "allow without asking" key for
+ * 决定 S: the user's daily video cap. There is deliberately **no** "allow without asking" key for
  * video — a clip is a multi-minute job on the user's own money, so every one is confirmed first.
  */
 internal val VIDEO_GEN_DAILY_CAP = intPreferencesKey("video_gen_daily_cap")
@@ -103,6 +103,9 @@ internal val PROXY_PORT = stringPreferencesKey("proxy_port")
 internal val PROXY_USERNAME = stringPreferencesKey("proxy_username")
 internal val PROXY_PASSWORD = stringPreferencesKey("proxy_password")
 internal val PROXY_BYPASS = stringPreferencesKey("proxy_bypass")
+
+/** 48: "启动时自动开启" — default on, so a tunnel the user left running comes back by itself. */
+internal val STARTUP_AUTO_ENABLE = booleanPreferencesKey("startup_auto_enable")
 internal val SHELL_CONFIRM_ENABLED = booleanPreferencesKey("shell_confirm_enabled")
 internal val ASK_USER_ENABLED = booleanPreferencesKey("ask_user_enabled")
 internal val SHELL_DEVICES_JSON = stringPreferencesKey("shell_devices_json")

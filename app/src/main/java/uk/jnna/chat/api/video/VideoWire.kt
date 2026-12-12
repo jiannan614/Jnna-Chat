@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
 import uk.jnna.chat.data.VendorFlavor
 
 /**
- * The three video dialects this batch ships (design decision: one async job model, three wire shapes).
+ * The three video dialects this batch ships (决定 G: one async job model, three wire shapes).
  *
  * Every vendor is submit → poll → download, but nothing else is shared: the submit path, the body
  * (JSON vs multipart), the job id field, the status vocabulary and the place the finished bytes live
@@ -72,7 +72,7 @@ sealed class VideoJobState {
     data class Failed(val message: String) : VideoJobState()
 
     /**
-     * The local poll ceiling ran out while the vendor was still working (design decision).
+     * The local poll ceiling ran out while the vendor was still working (决定 Q).
      *
      * Not a failure and not an error: the job id stays valid, the vendor keeps rendering, and the
      * card keeps the job so a later pass can check on it once. Only a vendor-reported failure is

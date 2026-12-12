@@ -14,6 +14,8 @@ class ModelSyncFailureFormatterTest {
         timeout = "Request timed out",
         invalidResponse = "Invalid response",
         unknown = "Unknown error",
+        // 49: what the app supplies — a classified sentence, not "HTTP 429 — Rate limit exceeded".
+        httpFailure = { code, _ -> "classified($code)" },
     )
 
     @Test
@@ -45,7 +47,7 @@ class ModelSyncFailureFormatterTest {
     @Test
     fun typedFailuresKeepSpecificOrLocalizedReasons() {
         assertEquals(
-            "HTTP 429 — Rate limit exceeded",
+            "classified(429)",
             modelSyncFailureReason(
                 ModelFetchHttpException(429, "Rate limit exceeded"),
                 labels,

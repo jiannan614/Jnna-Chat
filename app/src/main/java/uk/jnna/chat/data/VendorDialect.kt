@@ -22,7 +22,7 @@ import uk.jnna.chat.model.ModelThinkingCapability
  * GLM; Moonshot ships K2.x with an object switch and K3 with an effort enum only). A vendor-level
  * constant would have to guess, and guessing is what produces the 400s this table exists to remove.
  *
- * Nothing here performs IO or touches Android types; projection lives in `DomesticRequestAdapter`.
+ * Nothing here performs IO or touches Android types; projection lives in `VendorRequestAdapter`.
  */
 internal data class VendorDialect(
     val flavor: VendorFlavor,

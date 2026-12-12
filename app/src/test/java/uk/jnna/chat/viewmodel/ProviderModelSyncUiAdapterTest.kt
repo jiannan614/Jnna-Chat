@@ -74,6 +74,55 @@ class ProviderModelSyncUiAdapterTest {
         )
     }
 
+    @Test
+    fun failedRefreshDiagnosticsCarryTunnelLogWhenNodeIsRunning() {
+        val controller = mockk<ProviderModelSyncController>()
+        every { controller.isSyncing } returns MutableStateFlow(false)
+        every { controller.start(any(), any()) } answers {
+            val callback = secondArg<suspend (ProviderModelSyncOutcome) -> Unit>()
+            runBlocking {
+                callback(
+                    ProviderModelSyncOutcome(
+                        failures = listOf(ProviderModelSyncFailure("Provider", "broken")),
+                        successfulProviderCount = 0,
+                        skippedProviderCount = 0,
+                    ),
+                )
+            }
+        }
+        val messages = mutableListOf<String>()
+        val adapter = ProviderModelSyncUiAdapter(controller, TEXT, messages::add) { "TUNNEL-LOG" }
+
+        adapter.fetchAvailableModels()
+
+        val diagnostics = adapter.lastFailureDiagnostics.value.orEmpty()
+        assertEquals(true, diagnostics.contains("Provider"))
+        assertEquals(true, diagnostics.contains("TUNNEL-LOG"))
+    }
+
+    @Test
+    fun failedRefreshDiagnosticsStayBareWhenNoNodeRuns() {
+        val controller = mockk<ProviderModelSyncController>()
+        every { controller.isSyncing } returns MutableStateFlow(false)
+        every { controller.start(any(), any()) } answers {
+            val callback = secondArg<suspend (ProviderModelSyncOutcome) -> Unit>()
+            runBlocking {
+                callback(
+                    ProviderModelSyncOutcome(
+                        failures = listOf(ProviderModelSyncFailure("Provider", "broken")),
+                        successfulProviderCount = 0,
+                        skippedProviderCount = 0,
+                    ),
+                )
+            }
+        }
+        val adapter = ProviderModelSyncUiAdapter(controller, TEXT, mutableListOf<String>()::add)
+
+        adapter.fetchAvailableModels()
+
+        assertEquals(false, adapter.lastFailureDiagnostics.value.orEmpty().contains("TUNNEL-LOG"))
+    }
+
     private companion object {
         val TEXT = ProviderModelSyncUiText(
             failureLabels = ModelSyncFailureLabels(

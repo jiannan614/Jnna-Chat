@@ -45,7 +45,7 @@ internal fun GeneratedVideoCard(
     // A RUNNING row whose run is over can never finish; showing "still generating" forever would be
     // a lie, so the card falls back to whatever exists.
     val isRunning = state == ToolExecutionStates.RUNNING && runActive
-    // Design decision: the vendor is still rendering after the local pass gave up. That is a real state with
+    // 决定 Q: the vendor is still rendering after the local pass gave up. That is a real state with
     // a real job id behind it, not a stalled run — the card says so and keeps waiting, because the
     // clip may still arrive on the next visit.
     val isBackground = state == ToolExecutionStates.BACKGROUND_RUNNING

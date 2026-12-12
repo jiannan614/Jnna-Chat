@@ -41,7 +41,7 @@ class ThinkingSpecEffortPlainTest {
     )
 
     private fun project(resolved: ResolvedThinking): OpenAiChatRequest =
-        with(DomesticRequestAdapter) {
+        with(VendorRequestAdapter) {
             OpenAiChatRequest(model = "", messages = emptyList()).projectThinking(
                 config = config(),
                 dialect = dialect,

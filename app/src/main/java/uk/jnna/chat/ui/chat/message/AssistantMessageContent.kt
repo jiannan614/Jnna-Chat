@@ -440,6 +440,12 @@ internal fun AssistantMessageContent(
                     isStreaming = isStreaming,
                     stoppedText = stringResource(R.string.generation_stopped),
                 )
+                // 49: who failed and which exit it used. Both error surfaces need it for the
+                // copy-diagnostics block, and neither shows it in the sentence.
+                val errorProviderName = message.modelName
+                    ?.let { uk.jnna.chat.model.ModelId.parse(it).providerName }
+                val errorEgress = errorProviderName
+                    ?.let { uk.jnna.chat.api.ProviderEgressLog.lastRouteFor(it) }
                 if (message.participant == Participant.MODEL) {
                     AssistantInlineActivity(
                         mode = inlineActivityMode,
@@ -450,6 +456,8 @@ internal fun AssistantMessageContent(
                         terminalText = inlineTerminalText,
                         terminalIsError = errorContent != null,
                         precededByCard = terminalImmediatelyFollowsCard,
+                        provider = errorProviderName,
+                        egress = errorEgress,
                     )
                 }
                 Box(
@@ -521,6 +529,8 @@ internal fun AssistantMessageContent(
                     GenerationErrorBar(
                         errorText = errorContent?.errorText ?: retainedErrorText,
                         precededByCard = terminalImmediatelyFollowsCard,
+                        provider = errorProviderName,
+                        egress = errorEgress,
                     )
                 }
                 AnimatedVisibility(

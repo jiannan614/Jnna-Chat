@@ -41,7 +41,7 @@ import uk.jnna.chat.model.ResolvedThinking
  *  - DOUBAO / KIMI / MINIMAX / STEP have no Chat-side search switch (Responses-only or an
  *    independent search API), so their toggle stays off in the UI and nothing is injected.
  */
-internal object DomesticRequestAdapter {
+internal object VendorRequestAdapter {
 
     /** True when [modelId] is one the vendor documents as accepting its web-search switch. */
     fun webSearchModelSupported(flavor: VendorFlavor, modelId: String): Boolean {

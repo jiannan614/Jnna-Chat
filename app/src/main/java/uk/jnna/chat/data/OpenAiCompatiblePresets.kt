@@ -68,7 +68,7 @@ private object ThinkingDialectSerializer : KSerializer<ThinkingDialect> {
  * this app is a chat client. They seed the provider's model list so the picker is usable before
  * a `/models` sync succeeds; a successful sync replaces them with the endpoint's live list.
  */
-data class DomesticProviderPreset(
+data class OpenAiCompatiblePreset(
     /** Stable key; also the default display name source. */
     val id: String,
     val displayName: String,
@@ -82,7 +82,7 @@ data class DomesticProviderPreset(
     val note: String = "",
 )
 
-object DomesticProviderPresets {
+object OpenAiCompatiblePresets {
 
     /**
      * Every vendor whose official API this build has a verified request dialect for.
@@ -96,8 +96,8 @@ object DomesticProviderPresets {
      * SiliconFlow is deliberately absent: it is an aggregator with no dialect entry of its own, so a
      * preset for it could only ever send the compatibility-mode body.
      */
-    val all: List<DomesticProviderPreset> = listOf(
-        DomesticProviderPreset(
+    val all: List<OpenAiCompatiblePreset> = listOf(
+        OpenAiCompatiblePreset(
             id = "qwen",
             displayName = "通义千问",
             baseUrl = "https://dashscope.aliyuncs.com/compatible-mode/v1",
@@ -106,7 +106,7 @@ object DomesticProviderPresets {
             defaultModels = listOf("qwen-plus", "qwen4-max"),
             note = "联网走 enable_search 顶层开关；思考强度 xhigh/medium/low",
         ),
-        DomesticProviderPreset(
+        OpenAiCompatiblePreset(
             id = "doubao",
             displayName = "豆包",
             baseUrl = "https://ark.cn-beijing.volces.com/api/v3",
@@ -115,7 +115,7 @@ object DomesticProviderPresets {
             defaultModels = listOf("doubao-seed-2-1-pro-260628"),
             note = "思考 7 档；应用内暂不支持联网（厂商联网仅 Responses API）",
         ),
-        DomesticProviderPreset(
+        OpenAiCompatiblePreset(
             id = "hunyuan",
             displayName = "腾讯混元",
             baseUrl = "https://tokenhub.tencentmaas.com/v1",
@@ -124,7 +124,7 @@ object DomesticProviderPresets {
             defaultModels = listOf("hy4", "hy3"),
             note = "联网走顶层 web_search_options；需先在厂商控制台开通联网插件（QPS 5）",
         ),
-        DomesticProviderPreset(
+        OpenAiCompatiblePreset(
             id = "glm",
             displayName = "智谱 GLM",
             baseUrl = "https://open.bigmodel.cn/api/paas/v4",
@@ -133,7 +133,7 @@ object DomesticProviderPresets {
             defaultModels = listOf("glm-5.4", "glm-5.3", "glm-5.3-flash", "glm-5.2"),
             note = "联网走 tools 内嵌 web_search；5.3/5.4 不支持关闭思考，5.2 起才有推理强度档位",
         ),
-        DomesticProviderPreset(
+        OpenAiCompatiblePreset(
             id = "kimi",
             displayName = "Kimi",
             baseUrl = "https://api.moonshot.cn/v1",
@@ -142,7 +142,7 @@ object DomesticProviderPresets {
             defaultModels = listOf("kimi-k3", "kimi-k3.1-pro", "kimi-k2.7-code", "kimi-k2.6"),
             note = "K3 只认 reasoning_effort（low/high/max），K2.x 只认 thinking 开关；采样参数被厂商固定，不发送",
         ),
-        DomesticProviderPreset(
+        OpenAiCompatiblePreset(
             id = "ernie",
             displayName = "文心一言",
             baseUrl = "https://qianfan.baidubce.com/v2",
@@ -151,7 +151,7 @@ object DomesticProviderPresets {
             defaultModels = listOf("ernie-5.1", "ernie-light-dt-1.0", "ernie-5.5-flash-preview"),
             note = "ernie-5.1 走 enable_thinking + thinking_budget，其余走 thinking 开关 + reasoning_effort；联网走顶层 web_search",
         ),
-        DomesticProviderPreset(
+        OpenAiCompatiblePreset(
             id = "spark",
             displayName = "讯飞星火",
             baseUrl = "https://spark-api-open.xf-yun.com/x2",
@@ -160,7 +160,7 @@ object DomesticProviderPresets {
             defaultModels = listOf("spark-x"),
             note = "X2 走 /x2、X1.5 走 /v2，model 都是 spark-x；鉴权填 APIpassword；思考走 thinking 字段，联网走 tools 内嵌 web_search",
         ),
-        DomesticProviderPreset(
+        OpenAiCompatiblePreset(
             id = "minimax",
             displayName = "MiniMax",
             baseUrl = "https://api.minimax.cn/v1",
@@ -169,7 +169,7 @@ object DomesticProviderPresets {
             defaultModels = listOf("MiniMax-M3", "MiniMax-M2.7", "MiniMax-M2.5"),
             note = "M3 可用 thinking 开关（disabled/adaptive），M2.x 无法关闭；联网仅 Responses API，应用内不提供",
         ),
-        DomesticProviderPreset(
+        OpenAiCompatiblePreset(
             id = "step",
             displayName = "阶跃星辰",
             baseUrl = "https://api.stepfun.com/v1",
@@ -180,7 +180,7 @@ object DomesticProviderPresets {
         ),
     )
 
-    fun byId(id: String): DomesticProviderPreset? = all.firstOrNull { it.id == id }
+    fun byId(id: String): OpenAiCompatiblePreset? = all.firstOrNull { it.id == id }
 
     /** True when a provider with this display name already exists, built-in or custom. */
     fun conflictsWith(displayName: String, existingNames: Collection<String>): Boolean =
@@ -198,7 +198,7 @@ object DomesticProviderPresets {
  */
 object LocalProviderPresets {
 
-    val ollama = DomesticProviderPreset(
+    val ollama = OpenAiCompatiblePreset(
         id = "ollama",
         // Not plain "Ollama": that name is reserved for the legacy provider marker
         // (Constants.PROVIDER_OLLAMA), so CustomProviderNamePolicy would reject the record.
@@ -210,7 +210,7 @@ object LocalProviderPresets {
         note = "本机服务，兼容模式；模型以 /models 同步结果为准，不需要 API Key",
     )
 
-    val all: List<DomesticProviderPreset> = listOf(ollama)
+    val all: List<OpenAiCompatiblePreset> = listOf(ollama)
 }
 
 /**
@@ -218,18 +218,18 @@ object LocalProviderPresets {
  * cloud vendors and the local Ollama endpoint. The settings screen and onboarding both read this
  * list, so a new vendor only has to be declared once.
  *
- * The overseas batch is deliberately **not** mixed in: [OverseasProviderPresets] is its own list
+ * The protocol-native batch is deliberately **not** mixed in: [ProtocolProviderPresets] is its own list
  * with its own type, and a preset that needs a native protocol or a Responses transport must not
  * change what this list asserts.
  */
 object ProviderPresets {
 
-    val all: List<DomesticProviderPreset> =
-        DomesticProviderPresets.all + LocalProviderPresets.all
+    val all: List<OpenAiCompatiblePreset> =
+        OpenAiCompatiblePresets.all + LocalProviderPresets.all
 
-    fun byId(id: String): DomesticProviderPreset? = all.firstOrNull { it.id == id }
+    fun byId(id: String): OpenAiCompatiblePreset? = all.firstOrNull { it.id == id }
 
-    fun byDisplayName(name: String): DomesticProviderPreset? =
+    fun byDisplayName(name: String): OpenAiCompatiblePreset? =
         all.firstOrNull { it.displayName.equals(name.trim(), ignoreCase = true) }
 
     /** Display names of every preset, used to tell preset rows apart from hand-added providers. */

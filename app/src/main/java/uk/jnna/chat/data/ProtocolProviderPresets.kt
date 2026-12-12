@@ -3,10 +3,10 @@ package uk.jnna.chat.data
 /**
  * One preset for a vendor outside the curated domestic list.
  *
- * This is a separate type from [DomesticProviderPreset] on purpose, for two reasons:
+ * This is a separate type from [OpenAiCompatiblePreset] on purpose, for two reasons:
  *
- *  1. `DomesticProviderPresets.all` is a *claim* — "every vendor here has an entry in
- *     `VendorDialectTable`" — and `ProviderPresetsTest` asserts that list verbatim. The overseas
+ *  1. `OpenAiCompatiblePresets.all` is a *claim* — "every vendor here has an entry in
+ *     `VendorDialectTable`" — and `ProviderPresetsTest` asserts that list verbatim. The protocol-native
  *     batch must never be able to change what the domestic list asserts.
  *  2. These presets carry two fields the domestic ones never need: the wire [protocol] and whether
  *     the Responses transport is opened. A domestic vendor is always OpenAI-compatible Chat
@@ -16,7 +16,7 @@ package uk.jnna.chat.data
  * API-key storage and per-model overrides keep working through the existing custom-provider path,
  * and the user can edit or delete it like any other.
  */
-data class OverseasProviderPreset(
+data class ProtocolProviderPreset(
     /** Stable key; also the default display name source. */
     val id: String,
     val displayName: String,
@@ -48,14 +48,14 @@ data class OverseasProviderPreset(
 )
 
 /**
- * The overseas vendors, plus the one domestic vendor that joined this batch.
+ * The protocol-native vendors, plus the one OpenAI-compatible vendor that joined this batch.
  *
  * Every entry here pins a [VendorFlavor] that has its own [VendorDialectTable] entry, so the request
  * body is built from the vendor's documented fields instead of the OpenAI-standard compatibility
  * body. Where a capability is a documentation snapshot rather than a verified live call, the preset's
- * [OverseasProviderPreset.note] says so.
+ * [ProtocolProviderPreset.note] says so.
  */
-object OverseasProviderPresets {
+object ProtocolProviderPresets {
 
     /**
      * OpenAI. Hosted search exists only on the Responses transport
@@ -66,7 +66,7 @@ object OverseasProviderPresets {
      * the field. Image-generation models are rejected by OpenAI for keys whose organization has not
      * been verified; that error is surfaced verbatim rather than swallowed.
      */
-    val openAi = OverseasProviderPreset(
+    val openAi = ProtocolProviderPreset(
         id = "openai",
         displayName = "OpenAI GPT",
         baseUrl = "https://api.openai.com/v1",
@@ -88,7 +88,7 @@ object OverseasProviderPresets {
      * documented levels are offered and nothing is invented. A `/models` sync replaces the starter
      * list with what the endpoint actually serves.
      */
-    val grok = OverseasProviderPreset(
+    val grok = ProtocolProviderPreset(
         id = "grok",
         displayName = "Grok (xAI)",
         baseUrl = "https://api.x.ai/v1",
@@ -109,7 +109,7 @@ object OverseasProviderPresets {
      * dialect table has nothing to say here. Thinking comes from the model's own family (2.5 takes
      * `thinkingBudget`, 3 / 4 take `thinkingLevel`) and search is the `googleSearch` grounding tool.
      */
-    val gemini = OverseasProviderPreset(
+    val gemini = ProtocolProviderPreset(
         id = "gemini",
         displayName = "Gemini (Google)",
         baseUrl = "https://generativelanguage.googleapis.com",
@@ -131,7 +131,7 @@ object OverseasProviderPresets {
      * dialect table has nothing to say here. Thinking, hosted search and prompt caching all come
      * from the provider itself.
      */
-    val claude = OverseasProviderPreset(
+    val claude = ProtocolProviderPreset(
         id = "claude",
         displayName = "Claude (Anthropic)",
         baseUrl = "https://api.anthropic.com",
@@ -147,14 +147,14 @@ object OverseasProviderPresets {
     /**
      * Xiaomi MiMo — a domestic vendor that joined this batch because its OpenAI-compatible endpoint
      * needs no protocol work. It sits in the same flat built-in list as every other preset
-     * (design decision, 2026-12-09): the settings page no longer splits vendors by region.
+     * (决定 V, 2026-12-09): the settings page no longer splits vendors by region.
      *
      * The Responses transport is opened because MiMo documents `reasoning.effort` and
      * `max_completion_tokens` on its Responses endpoint (mimo.mi.com/docs/zh-CN/api/chat/responses-post).
      * Search stays off: the switch field's shape was not found in the documentation, so the flavor
      * declares no search transport and the composer shows no switch.
      */
-    val mimo = OverseasProviderPreset(
+    val mimo = ProtocolProviderPreset(
         id = "mimo",
         displayName = "小米 MiMo",
         baseUrl = "https://api.xiaomimimo.com/v1",
@@ -168,7 +168,7 @@ object OverseasProviderPresets {
             "联网字段形状未见于官方文档，暂不提供开关；模型为 v2.6 三款（v2.5 系已下线）",
     )
 
-    val all: List<OverseasProviderPreset> = listOf(openAi, grok, gemini, claude, mimo)
+    val all: List<ProtocolProviderPreset> = listOf(openAi, grok, gemini, claude, mimo)
 
     /** Display names of every preset here, used to tell preset rows apart from hand-added providers. */
     val displayNames: Set<String> = all.mapTo(mutableSetOf()) { it.displayName }

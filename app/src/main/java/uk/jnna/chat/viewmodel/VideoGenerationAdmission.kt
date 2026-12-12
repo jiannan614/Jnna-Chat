@@ -7,7 +7,7 @@ import uk.jnna.chat.data.VideoGenerationSettings
 import uk.jnna.chat.data.VideoGenerationUsage
 
 /**
- * Pre-admission cost gate for video models (design decision).
+ * Pre-admission cost gate for video models (决定 S).
  *
  * Read-only, exactly like the image admission: it refuses a send that would spend past the daily
  * cap *before* anything is submitted, while the authoritative charge happens in

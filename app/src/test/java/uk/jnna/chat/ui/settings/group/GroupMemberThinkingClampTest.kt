@@ -5,7 +5,7 @@ import org.junit.Test
 import uk.jnna.chat.model.ModelThinkingCapability
 
 /**
- * Group overhaul §3.2: a member's thinking level must be one its model actually accepts.
+ * 群聊大修 §3.2: a member's thinking level must be one its model actually accepts.
  *
  * The stored value is what the group admission sends, and the request builder resolves it against
  * the model again — so a level the model does not have would either be rejected by the endpoint or

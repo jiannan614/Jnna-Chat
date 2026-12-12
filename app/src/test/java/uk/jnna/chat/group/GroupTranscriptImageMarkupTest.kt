@@ -9,7 +9,7 @@ import uk.jnna.chat.model.ChatMessage
 import uk.jnna.chat.model.Participant
 
 /**
- * Group overhaul §10.7 H: `<image_ops>` must never reach a member's transcript.
+ * 群聊大修 §10.7 H: `<image_ops>` must never reach a member's transcript.
  *
  * The live path already strips before `project()` (`GenerationApiPathBuilder:131`), so this pins the
  * second line of defence inside [GroupTranscript.render] itself: one member's markup entering every

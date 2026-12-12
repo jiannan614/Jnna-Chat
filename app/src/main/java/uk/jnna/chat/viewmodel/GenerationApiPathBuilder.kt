@@ -70,7 +70,7 @@ internal class GenerationApiPathBuilder(
                         config.protocol == uk.jnna.chat.data.CustomEndpointProtocol.ANTHROPIC ||
                         // The same holds for Gemini's googleSearch grounding tool.
                         config.protocol == uk.jnna.chat.data.CustomEndpointProtocol.GOOGLE ||
-                        uk.jnna.chat.api.DomesticRequestAdapter.webSearchModelSupported(
+                        uk.jnna.chat.api.VendorRequestAdapter.webSearchModelSupported(
                             flavor = searchFlavor,
                             modelId = config.modelId,
                         )
@@ -193,7 +193,7 @@ internal class GenerationApiPathBuilder(
      * Resolves the only tools this app can advertise: provider-hosted ones.
      *
      * Web-search switches that ride inside `tools` are built here; flavors that read top-level
-     * body fields (Hunyuan/Qwen/ERNIE) are injected later by [uk.jnna.chat.api.DomesticRequestAdapter].
+     * body fields (Hunyuan/Qwen/ERNIE) are injected later by [uk.jnna.chat.api.VendorRequestAdapter].
      *
      * DeepSeek serves `deepseek_web_search` on the Flash family only — `deepseek-v4-pro` does not
      * accept it — and the declaration is a bare `{"type": ...}` object executed server-side. The

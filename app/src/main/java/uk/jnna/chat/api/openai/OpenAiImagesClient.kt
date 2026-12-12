@@ -64,10 +64,16 @@ interface OpenAiImagesTransport {
         body: String,
         headers: Map<String, String>,
         callTimeoutMillis: Long,
+        providerId: String? = null,
     ): HttpClient.TextResponse
 
     /** Raw bytes of a vendor-hosted image URL, or null when the download failed. */
-    fun getBytes(url: String, callTimeoutMillis: Long, readTimeoutMillis: Long): ByteArray?
+    fun getBytes(
+        url: String,
+        callTimeoutMillis: Long,
+        readTimeoutMillis: Long,
+        providerId: String? = null,
+    ): ByteArray?
 }
 
 /** Delegates to the shared OkHttp client, with image-specific timeouts supplied per call. */
@@ -77,17 +83,24 @@ object HttpOpenAiImagesTransport : OpenAiImagesTransport {
         body: String,
         headers: Map<String, String>,
         callTimeoutMillis: Long,
-    ): HttpClient.TextResponse = HttpClient.postTextResponse(url, body, headers, callTimeoutMillis)
+        providerId: String?,
+    ): HttpClient.TextResponse =
+        HttpClient.postTextResponse(url, body, headers, callTimeoutMillis, providerId = providerId)
 
     // No credential headers: a vendor image URL is a pre-signed public link, and forwarding the
     // API key to a third-party host would leak it.
-    override fun getBytes(url: String, callTimeoutMillis: Long, readTimeoutMillis: Long): ByteArray? =
-        HttpClient.getBytes(
-            url = url,
-            headers = emptyMap(),
-            callTimeoutMillis = callTimeoutMillis,
-            readTimeoutMillis = readTimeoutMillis,
-        )
+    override fun getBytes(
+        url: String,
+        callTimeoutMillis: Long,
+        readTimeoutMillis: Long,
+        providerId: String?,
+    ): ByteArray? = HttpClient.getBytes(
+        url = url,
+        headers = emptyMap(),
+        callTimeoutMillis = callTimeoutMillis,
+        readTimeoutMillis = readTimeoutMillis,
+        providerId = providerId,
+    )
 }
 
 /**
@@ -306,7 +319,7 @@ class OpenAiImagesClient(
         val tried = mutableListOf<String>()
         for (endpointUrl in imageEndpointCandidates()) {
             tried += endpointUrl
-            val response = transport.post(endpointUrl, body, headers, callTimeoutMillis)
+            val response = transport.post(endpointUrl, body, headers, callTimeoutMillis, providerId = providerName)
             if (response.isSuccessful) return response
             if (response.code != HTTP_NOT_FOUND) {
                 emit(
@@ -327,6 +340,7 @@ class OpenAiImagesClient(
                 buildDashScopeNativeBody(request),
                 headers,
                 callTimeoutMillis,
+                providerId = providerName,
             )
             if (nativeResponse.isSuccessful) return nativeResponse
             if (nativeResponse.code != HTTP_NOT_FOUND) {
@@ -382,7 +396,7 @@ class OpenAiImagesClient(
         copy(message = "$message (POST $url)")
 
     /**
-     * Design decision：the vendor's own text stays first and untranslated; a one-line Chinese note is appended
+     * 决定 L：the vendor's own text stays first and untranslated; a one-line Chinese note is appended
      * only when the failure is the documented OpenAI account gate, because that one is otherwise
      * indistinguishable from a wrong key or a bad prompt.
      */
@@ -536,7 +550,12 @@ class OpenAiImagesClient(
 
         is RawImagePayload.Url -> {
             val downloaded = runCatching {
-                transport.getBytes(value, downloadTimeoutMillis, downloadTimeoutMillis)
+                transport.getBytes(
+                    value,
+                    downloadTimeoutMillis,
+                    downloadTimeoutMillis,
+                    providerId = providerName,
+                )
             }.getOrNull()
             if (downloaded == null || downloaded.isEmpty()) {
                 emit(
@@ -639,7 +658,7 @@ class OpenAiImagesClient(
         const val XAI_RESOLUTION_TIER: String = "1k"
 
         /**
-         * Design decision: appended — never substituted — to the vendor's own error text when the failure is
+         * 决定 L: appended — never substituted — to the vendor's own error text when the failure is
          * OpenAI's documented organization-verification gate for the image models.
          */
         const val OPENAI_VERIFICATION_HINT: String =

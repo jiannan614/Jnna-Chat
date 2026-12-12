@@ -165,4 +165,29 @@ internal fun MainApplicationDialogs(
             },
         )
     }
+
+    // 48: the tunnel that was on last time did not come back. A tunnel that is silently missing is
+    // worse for the user than one that says why, so this is a real dialog rather than a log line.
+    val autoStartFailure by uk.jnna.chat.tunnel.TunnelAutoStartStatus.failure.collectAsState()
+    autoStartFailure?.let { reason ->
+        AgoraDialog(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            onDismissRequest = { uk.jnna.chat.tunnel.TunnelAutoStartStatus.clear() },
+            title = {
+                Text(stringResource(R.string.proxy_auto_start_failed_title), fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    text = reason,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { uk.jnna.chat.tunnel.TunnelAutoStartStatus.clear() }) {
+                    Text(stringResource(R.string.ok))
+                }
+            },
+        )
+    }
 }

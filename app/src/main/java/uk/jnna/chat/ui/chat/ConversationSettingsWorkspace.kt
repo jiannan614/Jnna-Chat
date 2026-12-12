@@ -4,7 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import uk.jnna.chat.api.DomesticRequestAdapter
+import uk.jnna.chat.api.VendorRequestAdapter
 import uk.jnna.chat.data.ConversationSettings
 import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.VendorFlavor
@@ -32,7 +32,7 @@ internal data class EffectiveConversationControls(
     /**
      * Whether the selected model can actually carry the hosted search switch — answered by the
      * same table the request layer consults
-     * ([uk.jnna.chat.api.DomesticRequestAdapter.webSearchModelSupported]), resolved from the same
+     * ([uk.jnna.chat.api.VendorRequestAdapter.webSearchModelSupported]), resolved from the same
      * inputs: the canonical API model id, the endpoint's effective base URL and the provider's
      * persisted flavor. Keeping a second opinion here is what greyed out `qwen-plus`.
      */
@@ -160,10 +160,10 @@ internal fun resolveDeepSeekWebSearchAvailability(
     if (providerName.equals(Constants.PROVIDER_DEEPSEEK, ignoreCase = true) ||
         modelId.contains("deepseek", ignoreCase = true)
     ) return true
-    // Domestic vendors whose web-search switch lives on plain Chat Completions: the availability
+    // OpenAI-compatible vendors whose web-search switch lives on plain Chat Completions: the availability
     // comes from the provider's flavor (preset-created ones persist it) or the endpoint/model pair,
     // and the model-level gate (which vendor accepts the switch for which model) mirrors
-    // [uk.jnna.chat.api.DomesticRequestAdapter.webSearchModelSupported].
+    // [uk.jnna.chat.api.VendorRequestAdapter.webSearchModelSupported].
     val flavor = resolveSearchFlavor(providerName, modelId, customProviders, baseUrl)
     // MiniMax searches through the Responses transport rather than a Chat field, but the switch
     // is just as real: the request is simply routed to /v1/responses while it is on.
@@ -196,7 +196,7 @@ internal fun resolveDeepSeekWebSearchModelSupport(
     if (isAnthropicProtocolProvider(providerName, customProviders)) return true
     // So is Gemini's googleSearch grounding tool.
     if (isGoogleProtocolProvider(providerName, customProviders)) return true
-    return DomesticRequestAdapter.webSearchModelSupported(
+    return VendorRequestAdapter.webSearchModelSupported(
         explicit = explicitFlavorFor(providerName, customProviders),
         baseUrl = baseUrl,
         modelId = canonicalApiModelId(modelId, customProviders),

@@ -30,14 +30,14 @@ NDK/CMake/JNI 源码。
 请求层有两条投影路径，二者互斥（仅适用于 OpenAI 兼容协议；Anthropic / Google 原生 provider
 自带请求体投影，不经方言表）：
 
-- **厂商方言**（`api/DomesticRequestAdapter.kt` 读 `data/VendorDialectTable.kt`）：方言表是请求体
+- **厂商方言**（`api/VendorRequestAdapter.kt` 读 `data/VendorDialectTable.kt`）：方言表是请求体
   改写的唯一真相——思考开关形状、推理强度枚举、联网字段、长度字段（`max_tokens` /
   `max_completion_tokens`）与采样剥离策略各占一张表，覆盖 10 家有官方文档方言的
   OpenAI 兼容供应商并逐条注明来源（Claude / Gemini 走原生协议、不经此表；GPT / Grok / MiMo
   各 pin 自己的方言条目）；档位按
   模型级能力表（`model/ModelThinkingCapabilities.kt`）裁剪，不再厂商一刀切。方言判定**只认接口
   地址域名**（`VendorFlavorResolver`），命中官方域名才启用该厂商方言；手建端点可在详情页手动指定。
-- **兼容模式**（`DomesticRequestAdapter.applyCompatibilityMode`）：接口地址非官方域名一律
+- **兼容模式**（`VendorRequestAdapter.applyCompatibilityMode`）：接口地址非官方域名一律
   `VendorFlavor.GENERIC`，只发标准 OpenAI 字段，**不发任何联网字段**，也不按模型名猜方言
   （中转站改名的模型不会被误判）。`ThinkingDialect.NONE` 连 `reasoning_effort` 也不发（Ollama 即如此）。
 
@@ -180,7 +180,7 @@ uk.jnna.chat
 | 入口 | 实现 | 说明 |
 |---|---|---|
 | DeepSeek | `DeepSeekProvider` | 内置，默认 `https://api.deepseek.com`；flash 系模型支持服务端托管联网工具 |
-| 供应商预设（OpenAI 兼容） | `CustomOpenAiProvider` | 内置预设（`data/DomesticProviders.kt`、`data/OverseasProviders.kt`）选中即创建底层 custom 记录（官方 baseUrl + 方言 + 文本模型种子清单）；GPT / Grok / MiMo 走 OpenAI 兼容 + Responses 联网（各自 pin 方言）。自建任意端点默认按接口地址域名判定方言，非官方域名走兼容模式（只发标准 OpenAI 字段、不提供联网） |
+| 供应商预设（OpenAI 兼容） | `CustomOpenAiProvider` | 内置预设（`data/OpenAiCompatiblePresets.kt`、`data/ProtocolProviderPresets.kt`）选中即创建底层 custom 记录（官方 baseUrl + 方言 + 文本模型种子清单）；GPT / Grok / MiMo 走 OpenAI 兼容 + Responses 联网（各自 pin 方言）。自建任意端点默认按接口地址域名判定方言，非官方域名走兼容模式（只发标准 OpenAI 字段、不提供联网） |
 | 供应商预设（原生协议） | `AnthropicMessagesProvider` / `GeminiGenerateContentProvider` | Claude 走 Anthropic 原生 Messages（`api/anthropic/`，提示缓存 `cache_control` 5m/1h）；Gemini 走 Google 原生 generateContent（`api/google/`，思考按家族 `thinkingBudget` / `thinkingLevel` 二选一）。全部预设同列一份内置列表，不按地区分组 |
 
 **原生协议 provider** 直接实现 `LlmProvider`，不改 `BaseOpenAiProvider`：Anthropic 四文件分工
@@ -198,7 +198,7 @@ uk.jnna.chat
 （GLM 5.2 多档 / 5.3 系不可关，Kimi K3 档位 / K2.x 开关，千帆托管 GLM-5.3 仅开启）。
 思考模式下按厂商剥离采样参数（DeepSeek/Kimi 等）。
 
-**服务端联网**：工具声明按厂商传输协议分流（`api/HostedSearchTools.kt` + `DomesticRequestAdapter`）：
+**服务端联网**：工具声明按厂商传输协议分流（`api/HostedSearchTools.kt` + `VendorRequestAdapter`）：
 DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X1.5 声明官方形状的
 `web_search` 工具（星火旧 `/v1` 仍发 `show_ref_label`）；千问/混元/文心走请求体顶层开关
 （`enable_search` / `web_search_options` / `web_search`）；MiniMax 仅在 Responses 传输上提供搜索。
@@ -352,8 +352,14 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
   应用本体仍无 NDK/CMake/JNI 源码。
 - `verifyKotlinFileSize`：手写 Kotlin 单文件上限 **800 行**，超限按职责拆分（基线见 `config/kotlin-source-size-baseline.txt`）。
 - 单元测试覆盖状态机、分支、导入导出、请求组装、源码合约（如启动路径无阻塞调用）。
-  当前基线：2561 条，5 条历史遗留失败（群迁移合约 / 消息来源 / 记忆操作卡 / 数据控制导入策略），
+  当前基线：**2636 条 / 5 条历史遗留失败**（群迁移合约 / 消息来源 / 记忆操作卡 / 数据控制导入策略×2），
+  2026-12-11 实测（43 号包批次，比 42 号包批次多 51 条用例）零新增失败。
+  其中 43 批次新增：隧道自检 5、诊断脱敏 6、本地代理测试 6、三选一策略 8、持久化编码 7、
+  错误文案 3、宿主机导出钩子 1、配置回归 1、路由通电 2、诊断随复制 2。
   隧道引擎的真机项（启停 / 切换节点 / 实际生效 / 分流命中）未验。
+  **跑测环境有两条硬要求**：JDK **21**（Robolectric 对 target SDK 36 要求 Java 21，17 会产出假失败），
+  且仓库路径必须是纯 ASCII（目录名含非 ASCII 字符时，Gradle 传给测试 worker 的 classpath
+  参数文件按 GBK 解码，会全线 `ClassNotFoundException`）——跑法见 `scripts/run-unit-tests.ps1`。
 - CI：`.github/workflows/build.yml` 先跑 `build-logic` 与 `:app` 单测，再构建 F-Droid release；
   `v*` 标签触发 Release 附件上传。
 

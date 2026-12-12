@@ -11,7 +11,7 @@ import uk.jnna.chat.model.ModelThinkingCapability
 /**
  * Per-vendor request dialect for the domestic providers.
  *
- * Chinese vendors all speak "OpenAI compatible" Chat Completions, but the fields that matter for
+ * Most vendors speak "OpenAI compatible" Chat Completions, but the fields that matter for
  * this app are anything but common:
  *
  *  - the reasoning switch has five wire shapes (`thinking.type`, `enable_thinking`,
@@ -184,7 +184,7 @@ enum class VendorFlavor(val wireValue: String) {
         /**
          * Every flavor, in declaration order.
          *
-         * This is the picker's list (design decision, 2026-12-09): the whole enumeration, so a flavor added
+         * This is the picker's list (决定 W, 2026-12-09): the whole enumeration, so a flavor added
          * later shows up without touching the settings screen. It is deliberately not a curated
          * subset — a user whose relay really does speak a vendor dialect needs to be able to say so,
          * and the cost of a wrong pick is a 4xx they can undo from the same row.

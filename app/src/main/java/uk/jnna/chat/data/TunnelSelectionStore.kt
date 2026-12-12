@@ -8,17 +8,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** Wwhich node the user last switched on, in its own file so nothing else has to change. */
+/** T-E4: which node the user last switched on, in its own file so nothing else has to change. */
 internal val Context.tunnelSelectionDataStore by preferencesDataStore(name = "tunnel_selection")
 
 /**
- * Rremembers the node the user enabled, and nothing else.
+ * T-E4: remembers the node the user enabled, and nothing else.
  *
  * A tunnel does not survive the process being killed — the engine is in-process native code and this
- * app deliberately does not hold a foreground service open for it — so on a cold start the stored
- * key is not "the tunnel is on", it is "the user wanted this node". The UI turns that into a
- * one-tap restore instead of silently starting a tunnel the user may no longer want, which is also
- * the only honest reading of a state we cannot verify.
+ * app deliberately does not hold a foreground service open for it — so the stored key is the only
+ * record that the tunnel was on. It is written when a node reaches [uk.jnna.chat.tunnel.TunnelState.Running]
+ * and cleared whenever the tunnel is switched off, which makes "key present" mean exactly "the user
+ * had the tunnel on" rather than "a node happens to be selected".
+ *
+ * 48: that is what [uk.jnna.chat.tunnel.TunnelAutoStart] restores at process start, gated by the
+ * "启动时自动开启" setting. A failed restore is reported with its reason, never silently skipped.
  */
 class TunnelSelectionStore(private val context: Context) {
 

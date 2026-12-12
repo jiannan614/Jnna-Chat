@@ -6,17 +6,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * A later design decision (2026-12-09) supersedes the read-only row.
+ * 决定 W (2026-12-09, 需求方裁决, supersedes the read-only row of 决定 V).
  *
- * An earlier design made the dialect a read-only row because ordinary users were pinning a vendor their relay
- * does not speak. The later decision keeps that concern but fixes it the other way: the real defect was "a stored
+ * 决定 V made the dialect a read-only row because ordinary users were pinning a vendor their relay
+ * does not speak. 决定 W keeps that concern but fixes it the other way: the real defect was "a stored
  * pin I can never change", and the answer to it is a control — not a silent rewrite to
  * [VendorFlavor.AUTO], which would both overwrite user data and change behaviour without being asked
  * (AUTO re-infers from the host and may resolve somewhere else than the pin did).
  *
  * So the contract is: the picker is back, it lists the whole enumeration, the stored value is never
  * migrated, and the resolved value is still shown next to the stored one so a GENERIC endpoint stays
- * explainable. The other half of that decision — no overseas/domestic provider split — is untouched.
+ * explainable. 决定 V's other half — no protocol-native / OpenAI-compatible provider split — is untouched.
  */
 class VendorDialectUserSelectableTest {
 
@@ -67,13 +67,14 @@ class VendorDialectUserSelectableTest {
     }
 
     @Test
-    fun `providers are still not split into overseas and domestic sections`() {
+    fun `providers are still rendered as one undivided list`() {
         val detail = readAppSourceOrNull("ui/settings/SettingsProviderPage.kt").orEmpty()
-        assertFalse(
-            "the flat provider list still stands",
-            detail.contains("OverseasProviders.overseas") ||
-                detail.contains("OverseasProviders.domestic"),
+        assertTrue(
+            "the provider page must read both preset lists from their single source",
+            detail.contains("OpenAiCompatiblePresets.all") &&
+                detail.contains("ProtocolProviderPresets.all"),
         )
+
     }
 
     private fun readAppSourceOrNull(relativePath: String): String? {

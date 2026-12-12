@@ -145,7 +145,7 @@ fun SettingsImageGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            // Design decision: the video cap is the user's own money, so it is theirs to change — but there is
+            // 决定 S: the video cap is the user's own money, so it is theirs to change — but there is
             // deliberately no "allow without asking" switch next to it. Every clip is confirmed.
             SettingsGroup(
                 title = stringResource(R.string.video_gen_daily_cap_title),
@@ -178,7 +178,7 @@ fun SettingsImageGenerationPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     },
                 ),
             )
-            // Design decision: the one documented account gate, stated before it bites instead of after.
+            // 决定 L: the one documented account gate, stated before it bites instead of after.
             Text(
                 text = stringResource(R.string.image_gen_openai_verification_note),
                 style = MaterialTheme.typography.bodySmall,

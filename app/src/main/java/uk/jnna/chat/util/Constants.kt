@@ -34,7 +34,7 @@ object Constants {
      *  is about 300 KB of UTF-8, leaving room for both columns, segments, and row metadata. */
     const val MAX_PERSISTED_TEXT_CHARS = 100_000
     /** Timeout for fetching available models from a single provider (ms) */
-    const val MODEL_FETCH_TIMEOUT_MS = 10_000L
+    const val MODEL_FETCH_TIMEOUT_MS = 20_000L
     /** Connection establishment and request writes should fail fast; long-running response work is
      *  governed separately by TOOL_EXECUTION_TIMEOUT_MS. */
     const val NETWORK_CONNECT_TIMEOUT_MS = 30_000L

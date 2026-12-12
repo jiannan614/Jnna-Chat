@@ -16,7 +16,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Group overhaul Step 3 · §3.3 / §5.2 / §10.4 / §10.5 / §10.6: the turn budget and who is told about it.
+ * 群聊大修 Step 3 · §3.3 / §5.2 / §10.4 / §10.5 / §10.6: the turn budget and who is told about it.
  *
  * The three things that can silently go wrong here, all of them money:
  *

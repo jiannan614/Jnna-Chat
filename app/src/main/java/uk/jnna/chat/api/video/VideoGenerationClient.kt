@@ -43,15 +43,22 @@ interface VideoGenerationTransport {
         contentType: String,
         headers: Map<String, String>,
         callTimeoutMillis: Long,
+        providerId: String? = null,
     ): HttpClient.TextResponse
 
-    fun get(url: String, headers: Map<String, String>, callTimeoutMillis: Long): HttpClient.TextResponse
+    fun get(
+        url: String,
+        headers: Map<String, String>,
+        callTimeoutMillis: Long,
+        providerId: String? = null,
+    ): HttpClient.TextResponse
 
     fun getBytes(
         url: String,
         headers: Map<String, String>,
         callTimeoutMillis: Long,
         readTimeoutMillis: Long,
+        providerId: String? = null,
     ): ByteArray?
 }
 
@@ -63,30 +70,36 @@ object HttpVideoGenerationTransport : VideoGenerationTransport {
         contentType: String,
         headers: Map<String, String>,
         callTimeoutMillis: Long,
+        providerId: String?,
     ): HttpClient.TextResponse = HttpClient.postTextResponse(
         url = url,
         bodyText = body,
         headers = headers,
         callTimeoutMillis = callTimeoutMillis,
         contentType = contentType,
+        providerId = providerId,
     )
 
     override fun get(
         url: String,
         headers: Map<String, String>,
         callTimeoutMillis: Long,
-    ): HttpClient.TextResponse = HttpClient.fetchModelsResponse(url, headers, callTimeoutMillis)
+        providerId: String?,
+    ): HttpClient.TextResponse =
+        HttpClient.fetchModelsResponse(url, headers, callTimeoutMillis, providerId = providerId)
 
     override fun getBytes(
         url: String,
         headers: Map<String, String>,
         callTimeoutMillis: Long,
         readTimeoutMillis: Long,
-    ): ByteArray? = HttpClient.getBytes(url, headers, callTimeoutMillis, readTimeoutMillis)
+        providerId: String?,
+    ): ByteArray? =
+        HttpClient.getBytes(url, headers, callTimeoutMillis, readTimeoutMillis, providerId = providerId)
 }
 
 /**
- * Text-to-video client for the three vendor dialects (design decision).
+ * Text-to-video client for the three vendor dialects (决定 G).
  *
  * One job model for all of them: submit → poll → download → persist. The guarantees are the ones the
  * image client already gives, because the pipeline downstream is the same:
@@ -95,7 +108,7 @@ object HttpVideoGenerationTransport : VideoGenerationTransport {
  *    ownership-registered;
  *  - any failure — validation, transport, decode, download, persist — surfaces as exactly one
  *    [StreamEvent.Error] and never as a half-finished video;
- *  - the poll ceiling is **not** a failure (design decision): a job still pending at the ceiling is reported
+ *  - the poll ceiling is **not** a failure (决定 Q): a job still pending at the ceiling is reported
  *    as [VideoJobUnsettled] with its job id and poll URL, so the card keeps the job and a later
  *    pass can check on it once. Only a vendor-reported error fails the job;
  *  - a vendor error is surfaced with the vendor's own wording plus its `usage` block when it sends
@@ -163,7 +176,7 @@ class VideoGenerationClient(
             seconds = request.seconds,
         )
         val submitResponse = try {
-            transport.post(submitUrl, body, contentType, headers, callTimeoutMillis)
+            transport.post(submitUrl, body, contentType, headers, callTimeoutMillis, providerId = providerName)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -196,7 +209,7 @@ class VideoGenerationClient(
         val state = pollUntilSettled(handle, request.streamKey) { elapsed, status ->
             emit(VideoProgress(request.streamKey, elapsed, status))
         }
-        // Design decision: running out of the local ceiling is not a failure. The job id is still valid and
+        // 决定 Q: running out of the local ceiling is not a failure. The job id is still valid and
         // the vendor is still rendering, so the card keeps the job instead of telling the user
         // their money is gone (which is what invites a resubmit that bills them twice).
         val unsettled = state as? VideoJobState.Unsettled
@@ -247,6 +260,7 @@ class VideoGenerationClient(
                 headers = VideoWire.downloadHeaders(vendor, apiKey),
                 callTimeoutMillis = downloadTimeoutMillis,
                 readTimeoutMillis = downloadTimeoutMillis,
+                providerId = providerName,
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -299,7 +313,7 @@ class VideoGenerationClient(
     /**
      * Polls until the job is settled or the ceiling is reached.
      *
-     * The ceiling no longer fails closed (design decision): a long clip legitimately outlasts any window a
+     * The ceiling no longer fails closed (决定 Q): a long clip legitimately outlasts any window a
      * phone can hold open, so an exhausted ceiling returns [VideoJobState.Unsettled] and the job id
      * travels out with it. Only a vendor-reported error is a failure.
      */
@@ -316,7 +330,12 @@ class VideoGenerationClient(
                 return VideoJobState.Unsettled(lastStatus)
             }
             val response = try {
-                transport.get(handle.pollUrl, VideoWire.headers(handle.vendor, apiKey), callTimeoutMillis)
+                transport.get(
+                          handle.pollUrl,
+                          VideoWire.headers(handle.vendor, apiKey),
+                          callTimeoutMillis,
+                          providerId = providerName,
+                      )
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
@@ -357,7 +376,7 @@ class VideoGenerationClient(
     private fun validate(request: VideoGenerationRequest): GenerationError? = when {
         request.prompt.isBlank() ->
             GenerationError.Configuration("A video prompt is required.")
-        // Design decision: no local opinion about clip length at all. Not a whitelist, and not a
+        // 决定 R + 决定 Y: no local opinion about clip length at all. Not a whitelist, and not a
         // range either — the input is integer-shaped in the UI, and whatever the user typed reaches
         // the vendor, whose own 4xx is the answer they read. A local refusal can only ever be wrong
         // (vendors change which lengths they accept), and a refusal that stops the request also
@@ -372,7 +391,7 @@ class VideoGenerationClient(
     /**
      * The vendor's own error, plus the URL that produced it, plus its `usage` block when the failure
      * carries one — a failed video job may still be billed, and the user is the one who has to argue
-     * with the console (design decision: surface `usage`).
+     * with the console (决定 G: 错误透出 `usage`).
      */
     private fun HttpClient.TextResponse.toApiError(url: String): GenerationError.Api {
         val base = providerHttpError(code, body)
@@ -425,17 +444,17 @@ class VideoGenerationClient(
 
     companion object {
         /**
-         * Design decision: quick-pick lengths for UI chips only. Nothing validates against this set any
+         * 决定 R: quick-pick lengths for UI chips only. Nothing validates against this set any
          * more — the vendor is the authority on what it accepts.
          */
         val SUGGESTED_SECONDS = listOf(4, 6, 8, 12)
         const val DEFAULT_SECONDS = 8
 
-        /** Design decision: no local bound is enforced any more; kept as the UI's suggested range. */
+        /** 决定 R + 决定 Y: no local bound is enforced any more; kept as the UI's suggested range. */
         const val MIN_SECONDS = 1
         const val MAX_SECONDS = 60
 
-        /** Design decision: 15 s between polls, 30 minutes before the local pass gives up waiting. */
+        /** 决定 G + Q: 15 s between polls, 30 minutes before the local pass gives up waiting. */
         const val DEFAULT_POLL_INTERVAL_MILLIS: Long = 15_000L
         const val DEFAULT_JOB_CEILING_MILLIS: Long = 30 * 60_000L
 

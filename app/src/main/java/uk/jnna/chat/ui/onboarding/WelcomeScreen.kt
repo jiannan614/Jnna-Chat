@@ -120,21 +120,21 @@ fun WelcomeScreen(
 
     // ── Onboarding state ──
     // The built-in adapter first, then every preset, then whatever the user added by hand. One
-    // flat list on purpose (design decision): the build ships to a global audience, so no vendor is
+    // flat list on purpose (决定 V): the build ships to a global audience, so no vendor is
     // promoted or demoted by where its service happens to be operated.
     val builtInProviders = listOf(Constants.PROVIDER_DEEPSEEK)
     // Same list as Settings → Providers: every adapted vendor plus the local Ollama endpoint.
     // A shorter onboarding list used to hide most of what the build supports, which made the
     // first-run screen disagree with the settings the user would see a minute later.
     val presetProviders = uk.jnna.chat.data.ProviderPresets.all
-    // The overseas batch, minus the vendors whose native protocol has no provider class yet: a
+    // The protocol-native batch, minus the vendors whose native protocol has no provider class yet: a
     // first-run screen must not offer a provider that cannot answer.
-    val overseasPresetProviders = uk.jnna.chat.data.OverseasProviderPresets.all.filter { it.available }
+    val protocolNativePresetProviders = uk.jnna.chat.data.ProtocolProviderPresets.all.filter { it.available }
     val customProviders by viewModel.settings.customProviders.collectAsState()
     val allProviders = (
         builtInProviders +
             presetProviders.map { it.displayName } +
-            overseasPresetProviders.map { it.displayName } +
+            protocolNativePresetProviders.map { it.displayName } +
             customProviders.map { it.name }
         ).distinct()
     var selectedProvider by remember { mutableStateOf<String?>(null) }
@@ -310,9 +310,9 @@ fun WelcomeScreen(
                                                     }
                                                 }
                                             }
-                                        // An overseas preset carries its own protocol and Responses
+                                        // A protocol-native preset carries its own protocol and Responses
                                         // transport, which the domestic presets never need.
-                                        ?: overseasPresetProviders.firstOrNull { it.displayName == name }
+                                        ?: protocolNativePresetProviders.firstOrNull { it.displayName == name }
                                             ?.let { preset ->
                                                 if (customProviders.none { it.name == name }) {
                                                     viewModel.customModelConfiguration.addProvider(

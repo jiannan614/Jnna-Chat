@@ -1,6 +1,6 @@
 package uk.jnna.chat.viewmodel
 
-import uk.jnna.chat.api.DomesticRequestAdapter
+import uk.jnna.chat.api.VendorRequestAdapter
 import uk.jnna.chat.api.LlmProvider
 import uk.jnna.chat.data.ThinkingDialect
 import uk.jnna.chat.data.VendorFlavor
@@ -96,19 +96,19 @@ internal fun groupMemberAdmission(
     /** 去污染 §3.3: facts-only provenance notice (the memory section renders its own otherwise). */
     factProvenanceNotice: Boolean = false,
     /**
-     * Group overhaul §2.1 S2: the two transcription settings the member's **own** model is checked
+     * 群聊大修 §2.1 S2: the two transcription settings the member's **own** model is checked
      * against. Passed in rather than read here so this function stays pure and testable; the
      * coordinator owns the settings repository.
      */
     transcriptionEnabled: Boolean = false,
     transcriptionEnabledModels: Set<String> = emptySet(),
     /**
-     * Group overhaul §5.2 / §10.5: the `<image_protocol>` block, or null when this member may not draw
+     * 群聊大修 §5.2 / §10.5: the `<image_protocol>` block, or null when this member may not draw
      * this turn. The coordinator decides (group model configured + the member's own switch + the
      * turn budget), so the same switch gates the UI entry and the prompt.
      */
     imageProtocol: String? = null,
-    /** Group overhaul §10.6: this turn's group budget, shared by reference across every member. */
+    /** 群聊大修 §10.6: this turn's group budget, shared by reference across every member. */
     imageQuota: GroupTurnImageQuota? = null,
 ): GroupMemberAdmission? {
     if (endpoint.providerName !in base.providerInstances) return null
@@ -132,7 +132,7 @@ internal fun groupMemberAdmission(
     ).joinToString("\n\n").takeIf { it.isNotEmpty() }
     // §3.1: the same capability gate the 1:1 path uses, and it fails **closed** — a member whose
     // model cannot search sends no search switch even if the UI toggle is on.
-    val searchSupported = DomesticRequestAdapter.webSearchModelSupported(
+    val searchSupported = VendorRequestAdapter.webSearchModelSupported(
         explicit = endpoint.vendorFlavor,
         baseUrl = endpoint.baseUrl,
         modelId = endpoint.apiModelId,
@@ -183,7 +183,7 @@ internal fun groupMemberAdmission(
         // 思考档位可以关闭——"off" 就是这个成员的思考开关。
         thinkingEnabled = !member.thinkingLevel.equals("off", ignoreCase = true),
         thinkingLevel = member.thinkingLevel,
-        // F2: the conversation's budget must never reach a member. Domestic adapters treat
+        // F2: the conversation's budget must never reach a member. OpenAI-compatible adapters treat
         // `thinking_budget` and `reasoning_effort` as mutually exclusive.
         thinkingBudgetEnabled = false,
         thinkingBudgetTokens = 0,

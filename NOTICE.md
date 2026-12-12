@@ -26,7 +26,7 @@
 |---|---|
 | 名称 | **Jnna** |
 | 应用 ID / 命名空间 | `uk.jnna.chat`（上游为 `com.newoether.agora`） |
-| 版本 | 1.5（versionCode 39） |
+| 版本 | 1.6.0（versionCode 49） |
 | 修改起始 | 2026-11 |
 | 修改方 | Jnna 分支维护者 |
 
@@ -80,9 +80,9 @@
 - **工具语法清洗**（`api/ServerToolMarkup.kt`）：当模型把工具调用写成正文（DSML 方言）时，请求重放与界面渲染都会剥离，
   并在声明服务端工具时追加一段系统提示，说明搜索由服务端执行、没有客户端函数可调。
 - **厂商方言表与供应商预设（1.3.0 重做）**（`data/VendorDialect.kt`、`data/VendorDialectTable.kt`、
-  `data/DomesticProviders.kt`）：思考开关形状、推理强度枚举、联网字段、长度字段与采样剥离策略
+  `data/OpenAiCompatiblePresets.kt`）：思考开关形状、推理强度枚举、联网字段、长度字段与采样剥离策略
   收进一张按官方文档逐条注明来源的方言表，覆盖 10 家供应商，档位按模型级能力表裁剪；
-  `DomesticRequestAdapter` 改为读表投影。内置预设由 3 家扩充到 **9 家**（千问/豆包/混元 +
+  `VendorRequestAdapter` 改为读表投影。内置预设由 3 家扩充到 **9 家**（千问/豆包/混元 +
   智谱 GLM/Kimi/文心/星火/MiniMax/阶跃），手建端点默认按接口地址域名判定方言、可手动指定。
   接口地址非厂商官方域名时一律走标准 OpenAI 兼容请求体，不发联网字段、不按模型名猜方言。
 - **生图桥与媒体查看（1.3.0）**（`viewmodel/ImageBridgeDispatcher.kt`、`ImageJobRegistry.kt`、
@@ -102,7 +102,7 @@
   组与注入预览卡；记忆操作改由 `type` 字段决定进画像还是全局记忆（旧 `key`/`scope` 格式完全
   兼容）；消息记忆卡片显示类型，不加数据库列。
 - **更多供应商预设与原生协议（1.3.1–1.3.2，自研）**（`api/anthropic/`、`api/google/`、
-  `data/OverseasProviders.kt`）：GPT / Grok / Gemini / Claude / MiMo 五条预设开放，与其余预设
+  `data/ProtocolProviderPresets.kt`）：GPT / Grok / Gemini / Claude / MiMo 五条预设开放，与其余预设
   同列一份「内置供应商」列表。**Claude 走 Anthropic 原生 Messages 协议**（`x-api-key` +
   `anthropic-version`、提示缓存 `cache_control` 5m/1h、官方 `web_search` 托管工具），
   **Gemini 走 Google 原生 generateContent 协议**（`x-goog-api-key`、思考按家族
@@ -120,6 +120,9 @@
   本地代理设置首次真正接入 `HttpClient`（仅本应用自身请求；回环与私网段强制 bypass，
   本机 Ollama 不会被绕进代理）；VLESS / Shadowsocks（SIP002 与 legacy）/ Trojan 分享链接
   批量导入解析，缺字段记入 `unparsableFields` 并保留原文，不崩不静默丢弃。
+  **归属说明**：代理装配在上游 2.x 中已有（`ProxyConfig` / `ProxyType` 与
+  `Authenticator` 接线，见 3.1 移除项）；本项目在移除后重新实现，并扩展到隧道节点管理，
+  属于大幅改造与重写，不是从零发明该能力。
 - **内嵌隧道引擎与自定义分流（1.5，自研）**（`tunnel/`、`data/TunnelConfigBuilder.kt`、
   `TunnelRoutingRule.kt`、`TunnelRuleStore.kt`、`ui/settings/SettingsTunnelRulesPage.kt`）：
   内嵌 sing-box libbox 引擎（见第 5 节），节点一键启用，应用自身请求经本机回环 SOCKS 端口
@@ -128,8 +131,18 @@
   端点直连规则可关不可删，私网与回环强制直连。引擎启动失败即回直连；冷启动只提示恢复上次
   节点、不静默启动。视频侧同批加入：超时不判失败（30 分钟上限 + 打开会话只续查一次、绝不
   重复提交）、时长 1–60 秒透传、每次生成先确认 + 独立每日额度闸门（默认 20 可调）。
-- **品牌与标识**：应用名、启动图标（含自适应图标，1.3.0 换新 Logo：标按画布 50% 居中落在
-  66/108 安全区，背景纯黑）、主题名 `Theme.JnnaChat`、相册目录
+  **归属说明**：隧道引擎本身是内嵌的第三方 sing-box libbox（GPL-3.0，见第 5 节），
+  上游 2.x 不含该引擎；本项目编写的是引擎的装配、配置生成、路由策略与界面，
+  不得表述为「从零自研隧道引擎」或「自研协议实现」。
+- **分流判定收口（1.6.0）**（`data/ProviderRoutingPolicy.kt`、`api/HttpClient.kt`、
+  `api/ProviderEgressLog.kt`、`di/ProxySettingsSynchronizer.kt`）：直连 / 隧道 / 本地代理三个出口
+  改由同一份数据判定，网络页参数与分流页选择合为一处（旧数据迁移不丢），每条供应商请求记录
+  实际出口与供应商名供诊断导出；供应商错误按状态类映射为一句人话加下一步，原始状态码只随
+  「复制诊断信息」带出且已脱敏。
+  **归属口径**：在上游代理功能基础上大幅改造，新增内嵌隧道引擎与按供应商分流；
+  上游不含这两项能力，也不是从零自研隧道协议的实现。
+- **品牌与标识**：应用名、启动图标（含自适应图标，1.3.0 与 1.6.0 各换新一次 Logo：标按画布
+  50% / 70% 居中落在 66/108 与 72/108 安全区内，背景纯黑）、主题名 `Theme.JnnaChat`、相册目录
   `Pictures/Jnna`、引导页动画（由内置 MP4 改为 Compose 绘制）、关于页（0.6.0 起为
   「缘起 / 定位 / 重构 / 合规与边界 / 声明」五块叙事 + 许可证全文入口）。
 - **提供商图标**：`res/drawable/provider_*.xml` 取自社区图标库 **lobe-icons**
@@ -240,7 +253,7 @@
 | kotlinx.serialization / coroutines | Apache-2.0 | JSON 与并发 |
 | Coil | Apache-2.0 | 图片加载 |
 | BouncyCastle | MIT | 加密辅助 |
-| **sing-box / libbox**（`app/libs/libbox.aar`） | GPL-3.0 | Copyright (C) 2022-2026 SagerNet (<https://github.com/SagerNet/sing-box>)。1.5（2026-12-09）引入的可选隧道引擎：由本项目从锁定 tag **v1.12.9** 源码自行构建（`scripts/build-libbox.ps1`），仅在用户启用节点时启动，只在本机回环 SOCKS 端口上转发**本应用自身**的请求；不使用 `VpnService` / TUN，不接管其他应用流量，不含任何遥测。构建参数：`gomobile bind -target=android/arm64 -androidapi=24 -tags=with_utls,with_grpc -ldflags="-s -w -checklinkname=0" ./experimental/libbox`（`with_utls` 为 REALITY / uTLS 指纹所必需，`with_grpc` 为完整 gRPC 传输）。供应链记录：模块 `github.com/sagernet/sing-box@v1.12.9` 的 `h1:` 校验和 `h1:g6xLuM27NJR74ZQECveAKPyGDdhW2N1OR5cbDMurSQ8=`；产物 `libbox.aar` SHA-256 `8233FF09092AE206E8FC639DCD496DF6A9D125B72DD9B58B0AEAA93F26BC70A3`（10,544,982 字节，仅 `arm64-v8a`）。上游许可证全文随 APK 收录于 `assets/licenses/LICENSE-GPL-3.0.txt`（与本仓库 `LICENSE` 同一份文本） |
+| **sing-box / libbox**（`app/libs/libbox.aar`） | GPL-3.0 | Copyright (C) 2022-2026 SagerNet (<https://github.com/SagerNet/sing-box>)。1.5（2026-12-09）引入的可选隧道引擎：由本项目从锁定 tag **v1.14.9** 源码自行构建（`scripts/build-libbox.ps1`），仅在用户启用节点时启动，只在本机回环 SOCKS 端口上转发**本应用自身**的请求；不使用 `VpnService` / TUN，不接管其他应用流量，不含任何遥测。构建参数：`gomobile bind -target=android/arm64 -androidapi=24 -tags=with_utls,with_grpc,with_clash_api -ldflags="-s -w -checklinkname=0" ./experimental/libbox`（`with_utls` 为 REALITY / uTLS 指纹所必需；`with_grpc` 为完整 gRPC 传输；`with_clash_api` 为 clash-server / API 所必需，缺该 tag 时 libbox 初始化即失败）。QUIC / WireGuard / v2ray-api / ACME / DHCP / Tailscale 未编译，本应用生成的配置亦不引用它们。供应链记录：模块 `github.com/sagernet/sing-box@v1.14.9` 的 `h1:` 校验和 `h1:q/CkUtdghc6I6zhb4NGQJXKgh/xxFS4iYZkCjvinzsI=`；产物 `libbox.aar` SHA-256 `3321E3695E9A06BC158E367BC52FD0977452ED6F0C3B930CA7428A45ADA33739`（13,967,596 字节，仅 `arm64-v8a`）。版本沿革：1.5（2026-12-09）引入时锁 v1.12.9（`h1:g6xLuM27NJR74ZQECveAKPyGDdhW2N1OR5cbDMurSQ8=`，10,543,657 字节，SHA-256 `03CF8DC3CA43EC75FA34C58D504A51B723AAAC5F4BD1060DE2353BC39136319C`），1.6（2026-12-11）升到 v1.14.9——上游 1.14.5 起移除了对 X25519MLKEM768 的过滤，REALITY 才能连上新版 Xray 服务端。1.14 起 libbox 不再有进程内 `BoxService`，改为本地 gRPC 命令服务（`newCommandServer`）加只读日志客户端（`newCommandClient`），本应用据此适配。上游许可证全文随 APK 收录于 `assets/licenses/LICENSE-GPL-3.0.txt`（与本仓库 `LICENSE` 同一份文本） |
 | **Inter**（拉丁/数字字形） | SIL Open Font License 1.1 | Copyright 2016 The Inter Project Authors（<https://github.com/rsms/inter>）。内置为应用默认字体的拉丁部分 |
 | **MiSans**（汉字/全角标点字形） | MiSans 字体知识产权许可协议（小米，免费商用） | Copyright © 2020-2025 Beijing Xiaomi Mobile Software Co.,Ltd. All Rights Reserved. 本应用在软件中明示使用了 MiSans 字体；字体以 GB2312 子集嵌入，未改变字形外观，版权声明保留在字体文件与本节中 |
 | 其余 Gradle 依赖 | 各自 | 全文见 `app/src/main/assets/licenses/`，应用内「关于 → 开源许可」可查看 |
@@ -299,7 +312,7 @@ reconnect). The full list is in section 3 above.
 
 Upstream's name, logo and screenshots are not covered by the code licence and are not used as a
 claim of origin or endorsement. This build carries one native library and no bundled model runtime:
-the optional sing-box `libbox` tunnel engine (GPL-3.0, built from source at tag v1.12.9, arm64-v8a
+the optional sing-box `libbox` tunnel engine (GPL-3.0, built from source at tag v1.14.9, arm64-v8a
 only), which starts only when the user enables a node, forwards only this app's own requests over a
 loopback SOCKS port, and uses no VpnService / TUN and no VPN permission. There is still no on-device
 inference. Dependencies keep their respective Apache-2.0 / MIT / GPL-3.0 licences, listed in-app

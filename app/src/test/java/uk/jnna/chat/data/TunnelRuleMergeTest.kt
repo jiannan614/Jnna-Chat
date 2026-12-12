@@ -5,7 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Tthe read model of the routing rule list. */
+/** T-E5: the read model of the routing rule list. */
 class TunnelRuleMergeTest {
 
     private val userRule = TunnelRoutingRule(

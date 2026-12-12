@@ -501,7 +501,7 @@ internal class MessageGenerationController(
             report(imageQuotaMessage(appContext, imageVerdict))
             return null
         }
-        // Design decision: same shape for video, with its own ledger and the user's own daily cap. Read-only
+        // 决定 S: same shape for video, with its own ledger and the user's own daily cap. Read-only
         // here; the charge is taken where the job is actually submitted.
         val videoVerdict = admitVideoSend(appContext, modelId)
         if (videoVerdict is VideoGenerationQuota.Verdict.Rejected) {

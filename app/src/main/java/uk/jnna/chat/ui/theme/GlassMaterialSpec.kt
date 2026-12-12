@@ -232,7 +232,7 @@ internal data class GlassIntent(
  * shoulder, an inner bloom and a darker bottom edge for thickness.
  *
  * Numbers are copied verbatim from the painter's old hardcodes, so this row is a refactor and not a
- * restyle — see the material migration table.
+ * restyle — see the migration table in `docs/GUI与主题打磨-需求对接.md` §8.
  */
 private val LiquidSpec = GlassMaterialSpec(
     style = GlassStyle.LIQUID,

@@ -113,9 +113,10 @@ class AnthropicMessagesProvider(
                                 streamingRequest.body,
                                 headers,
                                 streamingRequest.diagnosticJson,
+                                providerId = name,
                             )
                         } else {
-                            HttpClient.streamPost(endpointUrl, requestBodyJson, headers)
+                            HttpClient.streamPost(endpointUrl, requestBodyJson, headers, providerId = name)
                         }
                     } catch (e: CancellationException) {
                         throw e
@@ -333,7 +334,7 @@ class AnthropicMessagesProvider(
 
         repeat(MAX_MODEL_LIST_PAGES) { pageIndex ->
             val page = try {
-                val responseText = HttpClient.fetchModelsResponse(pageUrl, headers)
+                val responseText = HttpClient.fetchModelsResponse(pageUrl, headers, providerId = name)
                     .requireModelFetchBody()
                 decodeModelFetchResponse {
                     json.decodeFromString<AnthropicModelListResponse>(responseText)

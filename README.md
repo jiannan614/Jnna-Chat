@@ -4,13 +4,17 @@ English | [简体中文](README.zh-CN.md)
 
 **A cloud-first, BYOK Android chat client, derived from [newo-ether/Agora](https://github.com/newo-ether/Agora).**
 
-- `uk.jnna.chat` · 1.5 · Android 8.0+ (API 26) · target API 36
+- `uk.jnna.chat` · 1.6.0 · Android 8.0+ (API 26) · target API 36
 - Licensed **GNU GPL-3.0** ([LICENSE](LICENSE)) · modification notice in [NOTICE.md](NOTICE.md)
 
 > This is an independent derivative of Agora. It is **not** an official Agora build and is not
 > affiliated with or endorsed by the upstream project or its author. Upstream's name, logo and
 > screenshots are not covered by the code licence. This app ships its own name, icon, application
 > id and signing key, and installs alongside upstream.
+>
+> **Attribution in one line:** this fork is a substantial rework on top of the upstream proxy
+> feature — an embedded tunnel engine and per-provider egress routing were added, and the rest of the
+> upstream surface was removed or rewritten. See [NOTICE.md](NOTICE.md) for the itemised list.
 
 ---
 
@@ -301,11 +305,14 @@ release history.
   Gemini / Claude / MiMo presets, image generation and video generation were implemented against
   official documentation
   snapshots; no real API key has exercised them end-to-end yet. Expect wording like "supported",
-  not "stable".
+  not "stable". In-app, those preset rows carry a "doc-only · not field-tested" badge; the project
+  site uses the same wording.
 - **Tunnel engine**: arm64-v8a only (32-bit devices stay direct); no background keep-alive (the
   tunnel dies with the process); no per-connection "which rule matched" visibility (the locked
   sing-box version lacks that interface); routing rules have no JSON import/export yet. The engine
-  has passed JVM unit tests and compilation but **has not run on a real device yet**.
+  starts and stops on a real device (Android 17) as of 1.6.0; still unverified are the per-provider
+  egress comparison (direct / tunnel / local proxy) and image fetches that bypass routing — see
+  CHANGELOG 1.6.0.
 - Video: no image-to-video, and no per-vendor billing display for video usage.
 
 ---

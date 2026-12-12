@@ -6,18 +6,18 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import uk.jnna.chat.api.DomesticRequestAdapter
+import uk.jnna.chat.api.VendorRequestAdapter
 import uk.jnna.chat.api.OpenAiChatRequest
 import uk.jnna.chat.api.ProviderConfig
 
 /**
- * Contract for the three overseas dialect entries.
+ * Contract for the three protocol-native dialect entries.
  *
  * Every assertion here is about what reaches the **Chat Completions** body. Search for these vendors
  * lives on the Responses transport, which `ResponsesBodyBuilder` builds; the Chat path must therefore
  * carry no search field at all, which is what keeps the Chat-side switch hidden.
  */
-class VendorDialectTableOverseasTest {
+class VendorDialectTableProtocolTest {
 
     private fun request(maxTokens: Int? = null) =
         OpenAiChatRequest(model = "", messages = emptyList(), maxTokens = maxTokens)
@@ -51,7 +51,7 @@ class VendorDialectTableOverseasTest {
         webSearch: Boolean = false,
         budgetEnabled: Boolean = false,
         maxTokens: Int? = null,
-    ) = DomesticRequestAdapter.apply(
+    ) = VendorRequestAdapter.apply(
         request(maxTokens),
         config(modelId, baseUrl, flavor, thinkingEnabled, thinkingLevel, webSearch, budgetEnabled),
         flavor,

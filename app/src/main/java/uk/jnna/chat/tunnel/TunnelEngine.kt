@@ -1,7 +1,7 @@
 package uk.jnna.chat.tunnel
 
 /**
- * Tthe engine, reduced to what this app needs from it.
+ * T-E3/T-E4: the engine, reduced to what this app needs from it.
  *
  * The interface exists so that everything above it — port selection, proxy hand-off, failure
  * handling, UI state — is testable on the JVM. The real implementation is native code that no unit

@@ -269,6 +269,13 @@ private fun AboutContent(
                             icon = Icons.Default.Warning,
                         )
                     },
+                    {
+                        StoryBlock(
+                            titleRes = R.string.about_story_help_title,
+                            bodyRes = R.string.about_story_help_body,
+                            icon = Icons.Default.HelpOutline,
+                        )
+                    },
                 ),
             )
 

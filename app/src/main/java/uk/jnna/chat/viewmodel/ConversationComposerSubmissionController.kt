@@ -69,7 +69,7 @@ internal class ConversationComposerSubmissionController(
 ) {
 
     /**
-     * Design decision: the last chance to hold a submission before anything is frozen or sent.
+     * 决定 S: the last chance to hold a submission before anything is frozen or sent.
      *
      * The gate lives here rather than at the call site so that **no** submission path can forget it:
      * a video send is confirmed first, always, and there is no "allow without asking" switch. The UI

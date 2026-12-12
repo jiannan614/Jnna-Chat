@@ -36,15 +36,15 @@ data class GroupEntity(
     /** `all` or `program`; [LISTEN_ALL] is the documented default. */
     val listenMode: String = LISTEN_ALL,
     val createdAt: Long,
-    /** Group overhaul §2.4: group avatar; null means the row renders as name only. */
+    /** 群聊大修 §2.4: group avatar; null means the row renders as name only. */
     val avatarUri: String? = null,
     /**
-     * Group overhaul §2.4 / §5.2: the **group-level** image model. Null means the whole image feature is
+     * 群聊大修 §2.4 / §5.2: the **group-level** image model. Null means the whole image feature is
      * invisible in this group — no entry in the UI and no `<image_protocol>` in any member's prompt
      * (§10.5: it must never fall back to the 1:1 default, that would spend the user's key silently).
      */
     val imageGenModel: String? = null,
-    /** Group overhaul §3.3: how many members may draw in one turn. */
+    /** 群聊大修 §3.3: how many members may draw in one turn. */
     val maxImagesPerTurn: Int = 1,
 ) {
     companion object {
@@ -96,12 +96,12 @@ data class GroupMemberEntity(
     val color: Int,
     val triggers: List<String> = emptyList(),
     /**
-     * Group overhaul §2.2: display and speaking order. Existing rows keep 0 and fall back to `rowid`,
+     * 群聊大修 §2.2: display and speaking order. Existing rows keep 0 and fall back to `rowid`,
      * which is monotonically increasing and never reused — so an un-backfilled group keeps exactly
      * the order it has today (§10.2).
      */
     val sortOrder: Int = 0,
-    /** Group overhaul §5.2: whether this member may ask for images. Off by default; costs money. */
+    /** 群聊大修 §5.2: whether this member may ask for images. Off by default; costs money. */
     val imageGeneration: Boolean = false,
 )
 

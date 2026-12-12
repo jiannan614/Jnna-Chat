@@ -153,7 +153,7 @@ internal fun ComposerFunctionDrawer(
     imageGenerationVisible: Boolean = false,
     imageGenerationModelLabel: String = "",
     onImageGenerationClick: () -> Unit = {},
-    /** True only when at least one video model is enabled (design decision: the video config slot). */
+    /** True only when at least one video model is enabled (决定 T: the video config slot). */
     videoGenerationVisible: Boolean = false,
     videoGenerationModelLabel: String = "",
     onVideoGenerationClick: () -> Unit = {},

@@ -366,14 +366,15 @@ class ChatViewModel(
         scope = viewModelScope,
     )
     private val providerModelSyncUi by lazy {
-        ProviderModelSyncUiAdapter(
-            controller = providerModelSync,
-            text = appContext.providerModelSyncUiText(),
-            publishMessage = { message -> _snackbarMessage.emit(SnackbarEvent(message)) },
-        )
+        // 4th arg: a refresh that failed while a node ran is a tunnel question, so the copied
+        // diagnostics carry the engine's redacted log, not just the bare "general failure".
+        ProviderModelSyncUiAdapter(providerModelSync, appContext.providerModelSyncUiText(), { message ->
+            _snackbarMessage.emit(SnackbarEvent(message))
+        }, { uk.jnna.chat.tunnel.tunnelDiagnosticsIfRunning(appContext) })
     }
     val isSyncingModels: StateFlow<Boolean> get() = providerModelSyncUi.isSyncing
-
+    /** Copyable diagnostics of the last failed model refresh (no API key inside). */
+    val modelSyncDiagnostics: StateFlow<String?> get() = providerModelSyncUi.lastFailureDiagnostics
     // replay=0: with replay=1 an Activity recreation (rotation) re-collected the flow and
     // re-showed the last snackbar. The 1-slot buffer keeps tryEmit lossless for slow collectors;
     // events emitted during the brief recreation gap are dropped rather than replayed stale.
@@ -501,7 +502,7 @@ class ChatViewModel(
             memoryDao = { database.memoryDao() }, profileDao = { database.userProfileDao() }, chatDao = { database.chatDao() },
         )
     }
-    /** Design decision: video is always confirmed first; the gate runs before anything is frozen or sent. */
+    /** 决定 S: video is always confirmed first; the gate runs before anything is frozen or sent. */
     internal val conversationComposerSubmission by lazy {
         ConversationComposerSubmissionController(
             scope = viewModelScope,
@@ -666,7 +667,7 @@ class ChatViewModel(
     val groupConversationIds: kotlinx.coroutines.flow.Flow<List<String>> =
         database.groupDao().observeGroupIds()
 
-    /** Group overhaul: every group write goes through one writer (see [GroupSettingsWriter]). */
+    /** 群聊大修: every group write goes through one writer (see [GroupSettingsWriter]). */
     private val groupSettings = GroupSettingsWriter(
         groupDao = { database.groupDao() },
         renameConversation = { id, name -> chatRuntime.conversationLifecycle.rename(id, name) },

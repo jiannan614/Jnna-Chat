@@ -1,6 +1,6 @@
 package uk.jnna.chat.api.openai
 
-import uk.jnna.chat.api.DomesticRequestAdapter
+import uk.jnna.chat.api.VendorRequestAdapter
 import uk.jnna.chat.api.OpenAiChatRequest
 import uk.jnna.chat.api.OpenAiThinking
 import uk.jnna.chat.api.ProviderConfig
@@ -47,7 +47,7 @@ class DeepSeekProvider : BaseOpenAiProvider() {
                 // Thinking mode ignores temperature / presence_penalty / frequency_penalty
                 // ("不会报错，但也不会生效"), and both penalties are deprecated outright. The shared
                 // policy keeps this path and the dialect path identical.
-                DomesticRequestAdapter.stripThinkingUnsafeSampling(
+                VendorRequestAdapter.stripThinkingUnsafeSampling(
                     request = adapted,
                     flavor = VendorFlavor.DEEPSEEK,
                     modelId = config.modelId,

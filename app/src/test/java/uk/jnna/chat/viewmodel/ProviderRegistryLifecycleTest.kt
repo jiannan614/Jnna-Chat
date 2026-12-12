@@ -5,6 +5,7 @@ import uk.jnna.chat.data.ApiKeyEntry
 import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.CustomProviderIdentityMigration
 import uk.jnna.chat.data.CustomProviderIdentityPolicy
+import uk.jnna.chat.data.LocalProviderPresets
 import uk.jnna.chat.data.repository.ConversationRepository
 import uk.jnna.chat.data.repository.SettingsRepository
 import io.mockk.Runs
@@ -123,6 +124,43 @@ class ProviderRegistryLifecycleTest {
         fixture.close()
     }
 
+    @Test
+    fun `a model list seeded by an older build is cleared when no key was ever stored`() = runTest {
+        val fixture = Fixture(this)
+        val localName = LocalProviderPresets.ollama.displayName
+        // The upgrade state: the old build seeded Claude's preset models, no key was ever saved,
+        // and the local endpoint's list came from a sync that legitimately needs no key.
+        val seeded = mapOf(
+            "Claude" to listOf("claude-opus-5-5"),
+            localName to listOf("llama3.2"),
+        )
+        val cleared = mutableListOf<String>()
+        var enabledAfter: Set<String>? = null
+
+        coEvery { fixture.settings.getAvailableModels() } answers {
+            seeded.mapValues { (name, models) -> if (name in cleared) emptyList() else models }
+        }
+        coEvery { fixture.settings.getProviderBaseUrls() } returns
+            mapOf("Claude" to "https://api.anthropic.com/v1")
+        coEvery { fixture.settings.awaitActiveKey(any()) } returns null
+        coEvery { fixture.settings.saveAvailableModels(any(), any()) } answers {
+            cleared += firstArg<String>()
+        }
+        every { fixture.settings.customModels } returns MutableStateFlow(emptySet())
+        every { fixture.settings.enabledModels } returns MutableStateFlow(
+            setOf("claude-opus-5-5", "llama3.2"),
+        )
+        every { fixture.settings.setEnabledModels(any()) } answers { enabledAfter = firstArg() }
+
+        fixture.registry.pruneUnusableModelLists()
+
+        // Only the credentialed-but-unkeyed provider loses its list; the keyless local endpoint
+        // keeps its models because they really are usable without a key.
+        assertEquals(listOf("Claude"), cleared)
+        assertEquals(setOf("llama3.2"), enabledAfter)
+        fixture.close()
+    }
+
     private class Fixture(
         testScope: kotlinx.coroutines.test.TestScope,
         aliases: List<String> = listOf("Relay X"),
@@ -152,6 +190,9 @@ class ProviderRegistryLifecycleTest {
             every { settings.apiKeys } returns MutableStateFlow<List<ApiKeyEntry>>(emptyList())
             every { settings.activeApiKeyIds } returns MutableStateFlow(emptyMap())
             every { settings.providerBaseUrls } returns MutableStateFlow(emptyMap())
+            // The startup prune reads the stored model lists first and returns early when none are
+            // stored, so the default fixture needs exactly this one stub.
+            coEvery { settings.getAvailableModels() } returns emptyMap()
             registry = ProviderRegistry(
                 settings = settings,
                 conversations = conversations,

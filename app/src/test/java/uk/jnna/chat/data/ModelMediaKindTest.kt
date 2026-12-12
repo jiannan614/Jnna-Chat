@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Design decision (2026-12-09): media models must not appear in the conversation picker.
+ * 决定 T (2026-12-09): media models must not appear in the conversation picker.
  *
  * The classification is the contract; the pickers are wired on top of it. The three families are
  * deliberately asserted with real vendor ids, because the whole point of the decision is that

@@ -494,7 +494,7 @@
     <string name="proxy_username">使用者名稱(選填)</string>
     <string name="proxy_password">密碼(選填)</string>
     <string name="proxy_bypass">直連清單</string>
-    <string name="proxy_bypass_desc">直接連線、不經過代理的主機與 CIDR 範圍,每行一個</string>
+    <string name="proxy_bypass_desc">直接連線、不經過代理的主機與位址範圍,每行一個</string>
     <string name="default_service_tier">預設服務層級</string>
     <string name="openai_service_tier_title">服務層級</string>
     <string name="openai_service_tier_desc">控制 OpenAI 協定請求的延遲與處理優先順序。</string>

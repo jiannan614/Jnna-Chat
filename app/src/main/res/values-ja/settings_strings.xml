@@ -470,7 +470,7 @@
     <string name="proxy_username">ユーザー名(任意)</string>
     <string name="proxy_password">パスワード(任意)</string>
     <string name="proxy_bypass">バイパスリスト</string>
-    <string name="proxy_bypass_desc">直接接続するホストと CIDR 範囲(1 行に 1 つ)</string>
+    <string name="proxy_bypass_desc">直接接続するホストとアドレス範囲(1 行に 1 つ)</string>
     <string name="default_service_tier">デフォルトのサービス階層</string>
     <string name="openai_service_tier_title">サービス階層</string>
     <string name="openai_service_tier_desc">OpenAI プロトコルのリクエストの遅延と処理優先度を制御します。</string>

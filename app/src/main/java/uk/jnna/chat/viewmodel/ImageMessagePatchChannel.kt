@@ -21,7 +21,7 @@ import uk.jnna.chat.model.MessageSegmentTypes
  * - **append, never SET**: several jobs may target one message, and a late job must not erase an
  *   earlier one's image;
  * - **jobId idempotency**: the job id lives in the `type = "image"` segment's `toolCallId`, so a
- *   replayed result rewrites its own segment instead of stacking a second card. The resume change widened the
+ *   replayed result rewrites its own segment instead of stacking a second card. 决定 Q widened the
  *   same rule to `type = "video"` segments, so a video job that outlived its local pass is
  *   resumable through this channel by its vendor job id;
  * - **0 rows = gone**: the message was deleted meanwhile, so the patch is dropped and the caller

@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import uk.jnna.chat.R
-import uk.jnna.chat.api.DomesticRequestAdapter
+import uk.jnna.chat.api.VendorRequestAdapter
 import uk.jnna.chat.data.SystemPromptEntry
 import uk.jnna.chat.data.VendorFlavor
 import uk.jnna.chat.data.local.GroupMemberEntity
@@ -59,7 +59,7 @@ import uk.jnna.chat.viewmodel.ChatViewModel
 import java.util.UUID
 
 /**
- * 成员编辑 —— Group overhaul §4.1 第二屏。
+ * 成员编辑 —— 群聊大修 §4.1 第二屏。
  *
  * 身份 → 角色 → 生成 → 触发, with the §4.2 rules applied: nothing is edited in place (U2), the
  * thinking level is a segmented control over exactly the levels the model accepts (§3.2 + U3),
@@ -133,7 +133,7 @@ internal fun GroupMemberEditorScreen(
             val custom = customProviders.firstOrNull {
                 it.name == parsed.providerName || it.ownsIdentity(parsed.providerName)
             }
-            DomesticRequestAdapter.webSearchModelSupported(
+            VendorRequestAdapter.webSearchModelSupported(
                 explicit = custom?.vendorFlavor ?: VendorFlavor.AUTO,
                 baseUrl = null,
                 modelId = parsed.modelName,

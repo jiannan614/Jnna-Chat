@@ -1,6 +1,6 @@
 package uk.jnna.chat.api.openai
 
-import uk.jnna.chat.api.DomesticRequestAdapter
+import uk.jnna.chat.api.VendorRequestAdapter
 import uk.jnna.chat.api.OpenAiChatRequest
 import uk.jnna.chat.api.OpenAiThinking
 import uk.jnna.chat.api.ProviderConfig
@@ -24,7 +24,7 @@ class CustomOpenAiProvider(
      * Projects the user's thinking toggle and web-search switch onto whichever wire dialect this
      * endpoint speaks.
      *
-     * Domestic vendors with an explicit flavor go through [DomesticRequestAdapter], which encodes
+     * OpenAI-compatible vendors with an explicit flavor go through [VendorRequestAdapter], which encodes
      * each vendor's documented request fields exactly (thinking switch shape, effort enum
      * clamping, top-level web-search switches). Everyone else keeps the pre-flavor behaviour: the
      * `ThinkingDialectResolver` picks a wire form from the endpoint host and model id, so an
@@ -39,13 +39,13 @@ class CustomOpenAiProvider(
             baseUrl = config.baseUrl,
             modelId = config.modelId,
         )
-        DomesticRequestAdapter.apply(request, config, flavor)?.let { return it }
+        VendorRequestAdapter.apply(request, config, flavor)?.let { return it }
 
         // Compatibility mode: a provider the user added by hand (or the Ollama preset) sends a
         // plain OpenAI body. No host- or model-name guessing happens here — that is the whole
         // point of the flavor — so an unknown relay can never receive a vendor-private field.
         if (flavor == VendorFlavor.GENERIC) {
-            return DomesticRequestAdapter.applyCompatibilityMode(request, config)
+            return VendorRequestAdapter.applyCompatibilityMode(request, config)
         }
 
         val dialect = ThinkingDialectResolver.resolve(

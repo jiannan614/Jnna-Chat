@@ -25,11 +25,11 @@ import uk.jnna.chat.R
 import uk.jnna.chat.data.CustomEndpointProtocol
 import uk.jnna.chat.data.CustomProviderConfig
 import uk.jnna.chat.data.CustomProviderNamePolicy
-import uk.jnna.chat.data.DomesticProviderPreset
-import uk.jnna.chat.data.DomesticProviderPresets
+import uk.jnna.chat.data.OpenAiCompatiblePreset
+import uk.jnna.chat.data.OpenAiCompatiblePresets
 import uk.jnna.chat.data.LocalProviderPresets
-import uk.jnna.chat.data.OverseasProviderPreset
-import uk.jnna.chat.data.OverseasProviderPresets
+import uk.jnna.chat.data.ProtocolProviderPreset
+import uk.jnna.chat.data.ProtocolProviderPresets
 import uk.jnna.chat.data.ProviderPresets
 import uk.jnna.chat.data.providerRequiresApiKey
 import uk.jnna.chat.data.ThinkingDialect
@@ -88,7 +88,7 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 // Built-ins are limited to the endpoints this build actually registers. Every
                 // other vendor is covered by a preset, each of which creates an ordinary custom
                 // provider with its base URL, reasoning dialect and vendor flavor filled in.
-                val presetNames = ProviderPresets.displayNames + OverseasProviderPresets.displayNames
+                val presetNames = ProviderPresets.displayNames + ProtocolProviderPresets.displayNames
                 // Hand-added endpoints: custom records that no preset owns.
                 val manualProviders = customProviders.filter { it.name !in presetNames }
 
@@ -102,7 +102,7 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                             providerBaseUrls[name] ?: baseUrl,
                         ))
 
-                fun openPreset(preset: DomesticProviderPreset, existing: CustomProviderConfig?) {
+                fun openPreset(preset: OpenAiCompatiblePreset, existing: CustomProviderConfig?) {
                     if (existing == null) {
                         // Every domestic preset is OpenAI-compatible Chat Completions: the protocol
                         // and Responses defaults of `addProvider` are exactly that.
@@ -121,8 +121,8 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                     selectedProvider = preset.displayName
                 }
 
-                fun openOverseasPreset(
-                    preset: OverseasProviderPreset,
+                fun openProtocolNativePreset(
+                    preset: ProtocolProviderPreset,
                     existing: CustomProviderConfig?,
                 ) {
                     // A preset whose protocol has no provider class yet must not create a record:
@@ -153,7 +153,7 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 ) {
                         SettingsGroupColumn {
                             // Cloud providers: the one built-in adapter plus every vendor preset.
-                            // One flat list (design decision, 2026-12-09): the app ships to a global audience,
+                            // One flat list (决定 V, 2026-12-09): the app ships to a global audience,
                             // so splitting vendors by region told users nothing they needed and made
                             // a preset look like a different kind of thing from its neighbours. Every
                             // preset here creates the same kind of record and behaves the same way.
@@ -169,7 +169,7 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                             onClick = { selectedProvider = Constants.PROVIDER_DEEPSEEK },
                                         )
                                     }
-                                    DomesticProviderPresets.all
+                                    OpenAiCompatiblePresets.all
                                         .forEach { preset ->
                                         add {
                                             val existing = customProviders.firstOrNull {
@@ -192,7 +192,7 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                     // Same group, same row design; a preset whose protocol has no
                                     // provider class yet stays visible but non-tappable, with the
                                     // reason, and must never create a record that cannot answer.
-                                    OverseasProviderPresets.all.forEach { preset ->
+                                    ProtocolProviderPresets.all.forEach { preset ->
                                         add {
                                             val existing = customProviders.firstOrNull {
                                                 it.name == preset.displayName
@@ -212,11 +212,24 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                                                 } else {
                                                     stringResource(R.string.provider_preset_native_pending)
                                                 },
-                                                onClick = { openOverseasPreset(preset, existing) },
+                                                // P0-3: the five protocol-carrying presets were
+                                                // written against documentation snapshots; README
+                                                // says exactly this, so the row says it too.
+                                                documentationOnly = true,
+                                                onClick = { openProtocolNativePreset(preset, existing) },
                                             )
                                         }
                                     }
                                 },
+                            )
+
+                            // P0-3: one sentence, three places — this footnote, README and the
+                            // project site. The badge above means exactly what this says.
+                            Text(
+                                text = stringResource(R.string.provider_preset_documentation_only_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                             )
 
                             // Local endpoints. Ollama is not a cloud vendor and needs no key, so it
@@ -323,6 +336,12 @@ private fun ProviderRow(
     onClick: () -> Unit,
     enabled: Boolean = true,
     disabledNote: String? = null,
+    /**
+     * P0-3: the preset exists only against the vendor's documentation snapshot — no real key has
+     * exercised it end to end. One wording for the badge, the README and the project site, so the
+     * app never claims more than the docs do.
+     */
+    documentationOnly: Boolean = false,
 ) {
     val tint = if (configured && enabled) MaterialTheme.colorScheme.primary
     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
@@ -338,15 +357,25 @@ private fun ProviderRow(
             )
         },
         supportingContent = {
-            Text(
-                disabledNote ?: when {
-                    !configured -> stringResource(R.string.not_configured)
-                    keyCount > 0 -> stringResource(R.string.provider_keys_summary, keyCount)
-                    // A custom record can be usable without a key (Ollama, a LAN box), so
-                    // "configured" is not the same question as "has a key".
-                    else -> stringResource(R.string.provider_configured)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    disabledNote ?: when {
+                        !configured -> stringResource(R.string.not_configured)
+                        keyCount > 0 -> stringResource(R.string.provider_keys_summary, keyCount)
+                        // A custom record can be usable without a key (Ollama, a LAN box), so
+                        // "configured" is not the same question as "has a key".
+                        else -> stringResource(R.string.provider_configured)
+                    }
+                )
+                if (documentationOnly) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.provider_preset_documentation_only),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-            )
+            }
         },
         leadingContent = {
             Icon(
@@ -459,7 +488,7 @@ private fun AddCustomProviderDialog(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                // Design decision (2026-12-09): the protocol stays a user choice. It is a fact about the
+                // 决定 X (2026-12-09): the protocol stays a user choice. It is a fact about the
                 // endpoint — what language it speaks — not a preference, and a relay that proxies
                 // Anthropic behind a host the app cannot recognise is exactly the case where guessing
                 // wrong breaks every request with no way for the user to fix it. What is added here

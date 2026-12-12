@@ -1,7 +1,7 @@
 package uk.jnna.chat.viewmodel
 
 /**
- * One video submission waiting for the user's yes (design decision).
+ * One video submission waiting for the user's yes (决定 S).
  *
  * The exact request is carried, not a flag: confirming must send the same text and attachments the
  * user already typed, never "whatever is in the composer by the time they answer".

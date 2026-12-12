@@ -186,7 +186,13 @@ internal class GenerationOutputAccumulator(
                 toolOverlay.settleVideoPlaceholders(ToolExecutionStates.FAILED)
                 retryText = null
                 currentStatus = MessageStatus.ERROR
-                generationErrorMessage = localizedGenerationError(context, event.error)
+                generationErrorMessage = localizedGenerationError(
+                    context,
+                    event.error,
+                    // 49: the exit this provider's last request used, so a timeout can say whether it
+                    // was the tunnel or the direct connection that did not answer.
+                    uk.jnna.chat.api.ProviderEgressLog.lastRouteFor(providerName),
+                )
             }
             // Image events are this client's own output channel, not a tool the model asked for:
             // the bytes are already durable when the event arrives, so the accumulator only
@@ -224,7 +230,7 @@ internal class GenerationOutputAccumulator(
                 toolOverlay.upsertVideoProgress(event.streamKey, event.elapsedMs, event.status)
                 if (currentStatus != MessageStatus.ERROR) currentStatus = MessageStatus.SENDING
             }
-            // Design decision: the pass ran out of time, the vendor has not. The card keeps the vendor job id
+            // 决定 Q: the pass ran out of time, the vendor has not. The card keeps the vendor job id
             // and what a later pass needs to poll it once — no second submission, no fake failure.
             is VideoJobUnsettled -> {
                 flushThoughtSegment()

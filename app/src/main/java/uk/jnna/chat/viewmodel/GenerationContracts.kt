@@ -81,7 +81,7 @@ data class GenerationConfig(
      */
     val senderMemberId: String? = null,
     /**
-     * Group overhaul §10.4 / §10.5 / §10.6: this turn's group image budget, or null for a 1:1 request.
+     * 群聊大修 §10.4 / §10.5 / §10.6: this turn's group image budget, or null for a 1:1 request.
      *
      * Non-null with a blank model id means "this group has no image model" — the bridge then
      * generates nothing and must not fall back to the 1:1 default.

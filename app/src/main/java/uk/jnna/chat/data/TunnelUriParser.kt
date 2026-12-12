@@ -9,12 +9,12 @@ import java.util.Base64
 enum class TunnelType { VLESS, SHADOWSOCKS, TROJAN }
 
 /**
- * One parsed tunnel node.
+ * One parsed tunnel node (G19).
  *
  * [raw] is always kept: it is the only thing that can be copied back out byte-for-byte, and a node
  * whose fields we could not fully understand must still be exportable to an external client.
  * [unparsableFields] is what makes "we could not read this part" visible instead of silently
- * dropping it (design decision).
+ * dropping it (决定 E).
  */
 @Serializable
 data class TunnelNode(
@@ -33,7 +33,7 @@ data class TunnelNode(
     val method: String = "",
     /**
      * REALITY public key (`pbk`) — without it a REALITY node cannot be dialled at all, which is
-     * why it is a field of its own and not a note in [unparsableFields].
+     * why it is a field of its own and not a note in [unparsableFields] (T-E1).
      */
     val publicKey: String = "",
     /** REALITY short id (`sid`); empty is legal and means "no short id". */
@@ -64,14 +64,14 @@ data class TunnelNode(
 sealed interface TunnelParseResult {
     data class Parsed(val node: TunnelNode) : TunnelParseResult
 
-    /** Never thrown: a malformed URI is a value, not an exception (design decision). */
+    /** Never thrown: a malformed URI is a value, not an exception (决定 E). */
     data class Failed(val raw: String, val reason: String) : TunnelParseResult
 }
 
 /**
- * VVLESS / Shadowsocks / Trojan URI parsing.
+ * G19: VLESS / Shadowsocks / Trojan URI parsing.
  *
- * Scope is deliberately parsing and management only (design decision): the app never carries this traffic
+ * Scope is deliberately parsing and management only (决定 B): the app never carries this traffic
  * itself — that would need an embedded Xray/sing-box core, i.e. native `.so` code, which the
  * architecture forbids. What the user gets is a node list they can copy into an external client.
  *
@@ -206,7 +206,7 @@ object TunnelUriParser {
         val password = userInfo.substringAfter(':', "")
         if (method.isEmpty() || password.isEmpty()) unparsable += "method/password"
 
-        // The plugin parameter is a nested `<name>;opt=val` blob: split into name and options
+        // The plugin parameter is a nested `<name>;opt=val` blob (T-E1): split into name and options
         // so a config generator can decide what to do with it, instead of carrying it as a path.
         val params = parseQuery(query, unparsable)
         val plugin = params["plugin"].orEmpty()
@@ -227,7 +227,7 @@ object TunnelUriParser {
     }
 
     /**
-     * The query keys this parser understands.
+     * The query keys this parser understands (T-E1).
      *
      * Anything outside this set is reported in [TunnelNode.unparsableFields] instead of being
      * dropped in silence: with an engine in the picture a parameter we ignored is a connection that
@@ -266,15 +266,41 @@ object TunnelUriParser {
                 unparsable += "query:$decodedKey"
                 continue
             }
-            result[decodedKey] = decode(value)
+            // 45: `pbk`/`sid` are opaque identifiers, not prose. Whitespace and quotes can be picked up
+            // on the way through a chat client or a QR screenshot, and a single stray character is a
+            // different REALITY key — so they are cleaned by rule instead of being trusted as typed.
+            result[decodedKey] = if (decodedKey == "pbk" || decodedKey == "sid") {
+                decodeIdentifier(value)
+            } else {
+                decode(value)
+            }
         }
         return result
     }
 
-    /** URL-decoding is best effort: a stray `%` must not throw away a usable node. */
+    /**
+     * URL-decoding is best effort: a stray `%` must not throw away a usable node.
+     *
+     * `+` is escaped first because a share link's `pbk` is base64, whose standard alphabet contains
+     * `+`; `URLDecoder` would otherwise turn it into a space and hand the core a different REALITY
+     * public key — a node that then fails every handshake with `reality verification failed` (44).
+     */
     private fun decode(text: String): String = runCatching {
-        URLDecoder.decode(text, "UTF-8")
+        URLDecoder.decode(text.replace("+", "%2B"), "UTF-8")
     }.getOrDefault(text)
+
+    /**
+     * 45: identifier cleanup for `pbk` / `sid`.
+     *
+     * Rule order matters: unquote first (a quoted value ends with `"` which is not part of the key),
+     * then drop every whitespace (base64 and hex never contain any, and a wrapped paste inserts them),
+     * then URL-decode. Case is never touched — base64 is case-sensitive, and lower-casing a key is
+     * indistinguishable from a wrong key at the server.
+     */
+    internal fun decodeIdentifier(raw: String): String {
+        val decoded = decode(raw.trim())
+        return decoded.trim('"', '\'', '“', '”', '‘', '’').filterNot(Char::isWhitespace).trim()
+    }
 
     private fun decodeBase64(text: String): String? {
         val cleaned = text.trim().replace('-', '+').replace('_', '/')

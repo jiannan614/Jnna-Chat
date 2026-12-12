@@ -41,6 +41,11 @@ import uk.jnna.chat.ui.motion.iosClickable
  * the licence entry on the About page, so there is no "this application" row here. When a
  * dependency with a copyleft or attribution requirement is added, add it here and to
  * `NOTICE.md` §5 in the same change.
+ *
+ * Reconciled against `app/build.gradle.kts` + `gradle/libs.versions.toml` on 2026-12-11: every
+ * `implementation(...)` runtime dependency is represented here, including the `libs/libbox.aar`
+ * tunnel engine (GPL-3.0, full text in `assets/licenses/LICENSE-GPL-3.0.txt`) and the copyleft
+ * JLaTeXMath (GPL-2.0-or-later).
  */
 internal data class OpenSourceComponent(
     val name: String,
@@ -127,6 +132,83 @@ private val components = listOf(
         license = "MIT License",
         url = "https://github.com/lobehub/lobe-icons",
         icon = Icons.Default.Widgets,
+    ),
+    OpenSourceComponent(
+        name = "sing-box / libbox",
+        scopeRes = R.string.licenses_scope_library,
+        license = "GNU GPL-3.0 (built from source at tag v1.12.9; full text shipped in assets/licenses)",
+        url = "https://github.com/SagerNet/sing-box",
+        icon = Icons.Default.Widgets,
+    ),
+    OpenSourceComponent(
+        name = "Media3 · ExoPlayer",
+        scopeRes = R.string.licenses_scope_library,
+        license = "Apache License 2.0",
+        url = "https://github.com/androidx/media",
+        icon = Icons.Default.Code,
+    ),
+    OpenSourceComponent(
+        name = "CameraX",
+        scopeRes = R.string.licenses_scope_library,
+        license = "Apache License 2.0",
+        url = "https://developer.android.com/media/camera/camerax",
+        icon = Icons.Default.Code,
+    ),
+    OpenSourceComponent(
+        name = "WorkManager · DataStore · Navigation",
+        scopeRes = R.string.licenses_scope_library,
+        license = "Apache License 2.0",
+        url = "https://developer.android.com/jetpack/androidx",
+        icon = Icons.Default.Code,
+    ),
+    OpenSourceComponent(
+        name = "Ktor (server)",
+        scopeRes = R.string.licenses_scope_library,
+        license = "Apache License 2.0",
+        url = "https://ktor.io",
+        icon = Icons.Default.Code,
+    ),
+    OpenSourceComponent(
+        name = "Lottie",
+        scopeRes = R.string.licenses_scope_library,
+        license = "Apache License 2.0",
+        url = "https://github.com/airbnb/lottie-android",
+        icon = Icons.Default.Code,
+    ),
+    OpenSourceComponent(
+        name = "multiplatform-markdown-renderer · JetBrains markdown",
+        scopeRes = R.string.licenses_scope_library,
+        license = "Apache License 2.0",
+        url = "https://github.com/mikepenz/multiplatform-markdown-renderer",
+        icon = Icons.Default.Code,
+    ),
+    OpenSourceComponent(
+        name = "Material Color Utilities (MaterialKolor)",
+        scopeRes = R.string.licenses_scope_library,
+        license = "Apache License 2.0",
+        url = "https://github.com/jordond/materialkolor",
+        icon = Icons.Default.Code,
+    ),
+    OpenSourceComponent(
+        name = "JSch (mwiede fork)",
+        scopeRes = R.string.licenses_scope_library,
+        license = "BSD 3-Clause",
+        url = "https://github.com/mwiede/jsch",
+        icon = Icons.Default.Code,
+    ),
+    OpenSourceComponent(
+        name = "Apache Commons Compress",
+        scopeRes = R.string.licenses_scope_library,
+        license = "Apache License 2.0",
+        url = "https://commons.apache.org/proper/commons-compress/",
+        icon = Icons.Default.Code,
+    ),
+    OpenSourceComponent(
+        name = "JLaTeXMath",
+        scopeRes = R.string.licenses_scope_library,
+        license = "GNU GPL-2.0-or-later",
+        url = "https://github.com/opencollab/jlatexmath",
+        icon = Icons.Default.Code,
     ),
 )
 

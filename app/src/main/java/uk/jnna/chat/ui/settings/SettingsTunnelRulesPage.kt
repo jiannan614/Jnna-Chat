@@ -46,7 +46,7 @@ import uk.jnna.chat.ui.motion.iosClickable
 import uk.jnna.chat.ui.theme.AgoraDialog
 
 /**
- * 设设置 → 网络与代理 → 分流规则.
+ * T-E5/T-E6: 设置 → 网络与代理 → 分流规则.
  *
  * The list is read top to bottom and the first match wins, which is why the rows carry up/down
  * buttons instead of a drag handle: on a list this short, "which rule beats which" has to be

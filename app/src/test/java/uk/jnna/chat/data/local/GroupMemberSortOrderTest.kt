@@ -11,7 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Group overhaul §2.2 / §10.1 / §10.2: `sortOrder` orders members, `rowid` breaks ties.
+ * 群聊大修 §2.2 / §10.1 / §10.2: `sortOrder` orders members, `rowid` breaks ties.
  *
  * The tie-break is what makes the migration safe without a backfill: SQLite's `rowid` is monotonic
  * and never reused, so a group whose rows all carry the default 0 reads in exactly the order it read

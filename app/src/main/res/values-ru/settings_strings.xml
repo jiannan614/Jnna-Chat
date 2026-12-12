@@ -470,7 +470,7 @@
     <string name="proxy_username">Имя пользователя (необязательно)</string>
     <string name="proxy_password">Пароль (необязательно)</string>
     <string name="proxy_bypass">Список исключений</string>
-    <string name="proxy_bypass_desc">Хосты и диапазоны CIDR для прямого подключения, по одному в строке</string>
+    <string name="proxy_bypass_desc">Хосты и диапазоны адресов для прямого подключения, по одному в строке</string>
     <string name="default_service_tier">Уровень обслуживания по умолчанию</string>
     <string name="openai_service_tier_title">Уровень обслуживания</string>
     <string name="openai_service_tier_desc">Управляет задержкой и приоритетом запросов по протоколу OpenAI.</string>

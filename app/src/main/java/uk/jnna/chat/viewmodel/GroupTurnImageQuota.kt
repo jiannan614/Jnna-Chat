@@ -4,7 +4,7 @@ import uk.jnna.chat.data.local.GroupMemberEntity
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Group overhaul §3.3 / §10.4 / §10.6: one group turn's image budget.
+ * 群聊大修 §3.3 / §10.4 / §10.6: one group turn's image budget.
  *
  * Three decisions are frozen into this object:
  *
@@ -35,7 +35,7 @@ class GroupTurnImageQuota(
 }
 
 /**
- * Group overhaul §1-I: which routed members may be told they can draw this turn.
+ * 群聊大修 §1-I: which routed members may be told they can draw this turn.
  *
  * `plan()` cannot predict which member will actually write `<image_ops>` — that is the model's
  * decision at generation time — so the turn budget is spent by *injecting the protocol*, not by

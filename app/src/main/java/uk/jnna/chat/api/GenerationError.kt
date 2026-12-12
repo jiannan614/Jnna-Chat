@@ -112,7 +112,8 @@ sealed class GenerationError {
             401 -> "Authentication failed. Please check your API key."
             429 -> "Rate limit exceeded. Please wait and try again."
             in 500..599 -> "Server error ($statusCode). The service may be temporarily unavailable."
-            else -> "Network error ($statusCode): $message"
+            else -> "Network error ($statusCode): " +
+                (uk.jnna.chat.tunnel.TunnelErrorText.classify(message) ?: message)
         }
         is Api -> buildString {
             if (code != null) append("$code")
@@ -142,7 +143,9 @@ sealed class GenerationError {
         is Embedding -> "Embedding failed: $message"
         is Configuration -> message
         is RequestFormat -> "Request validation failed before sending ($provider): $details"
-        is Unknown -> cause.localizedMessage ?: "An unexpected error occurred."
+        is Unknown -> cause.localizedMessage
+            ?.let { raw -> uk.jnna.chat.tunnel.TunnelErrorText.classify(raw) ?: raw }
+            ?: "An unexpected error occurred."
         Cancelled -> "Generation cancelled."
         Timeout -> "Request timed out."
     }

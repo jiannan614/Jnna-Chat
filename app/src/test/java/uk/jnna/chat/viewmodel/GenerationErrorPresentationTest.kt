@@ -18,10 +18,15 @@ class GenerationErrorPresentationTest {
     @Test
     fun `typed app owned generation failures map to localized resources`() {
         val expected = mapOf(
+            GenerationError.Network(400, "ignored") to R.string.generation_error_bad_request,
             GenerationError.Network(401, "ignored") to R.string.generation_error_authentication,
-            GenerationError.Network(429, "ignored") to R.string.generation_error_rate_limit,
+            GenerationError.Network(402, "ignored") to R.string.generation_error_payment,
+            GenerationError.Network(403, "ignored") to R.string.generation_error_forbidden,
+            GenerationError.Network(404, "ignored") to R.string.generation_error_model_missing,
+            GenerationError.Network(429, "slow down") to R.string.generation_error_rate_limit,
+            GenerationError.Network(429, "insufficient_quota") to R.string.generation_error_quota,
             GenerationError.Network(503, "ignored") to R.string.generation_error_server,
-            GenerationError.Network(418, "teapot") to R.string.generation_error_network_http,
+            GenerationError.Network(418, "teapot") to R.string.generation_error_generic,
             GenerationError.SseParse("raw", "cause") to R.string.generation_error_sse_parse,
             GenerationError.IncompleteStream("Provider", null, false, true) to
                 R.string.generation_error_incomplete_stream,
@@ -109,9 +114,6 @@ class GenerationErrorPresentationTest {
     @Test
     fun `persisted network json displays one decoded human message`() {
         val context = mockk<Context>()
-        val detail = "【账户余额不足】当前可用余额 $0.57\n" +
-            "按量计费需要可用余额 > 0 才能发起请求。\n" +
-            "去充值：https://api.lmuai.com/purchase?recharge=1"
         val rawJson = "{\"balance\":0.57287809,\"code\":\"INSUFFICIENT_BALANCE\"," +
             "\"error\":{\"code\":\"INSUFFICIENT_BALANCE\"," +
             "\"message\":\"【账户余额不足】当前可用余额 $0.57\\n" +
@@ -120,12 +122,12 @@ class GenerationErrorPresentationTest {
             "\"type\":\"billing_error\"}," +
             "\"message\":\"duplicate envelope message\"," +
             "\"reason\":\"insufficient balance\"}"
-        every {
-            context.getString(R.string.generation_error_network_http, 403, detail)
-        } returns "网络错误（403）：$detail"
+        // 49: a 403 whose body is about balance is a billing failure, so this old row now reads as
+        // "top up" instead of replaying the code with the provider's JSON attached.
+        every { context.getString(R.string.generation_error_payment) } returns "余额不足，去充值。"
 
         assertEquals(
-            "网络错误（403）：$detail",
+            "余额不足，去充值。",
             normalizePersistedGenerationErrorText(
                 context,
                 "Network error (403): $rawJson",
@@ -134,18 +136,36 @@ class GenerationErrorPresentationTest {
     }
 
     @Test
-    fun `persisted network wrapper extracts primitive error value`() {
+    fun `a persisted row whose cause cannot be named keeps its detail`() {
         val context = mockk<Context>()
+        // 418 is not a cause this app can advise on, so the detail is all the user has to report.
         every {
-            context.getString(R.string.generation_error_network_http, 400, "Invalid JSON")
-        } returns "Network error (400): Invalid JSON"
+            context.getString(R.string.generation_error_network_http, 418, "Brewing")
+        } returns "网络错误（418）：Brewing"
 
         assertEquals(
-            "Network error (400): Invalid JSON",
+            "网络错误（418）：Brewing",
+            normalizePersistedGenerationErrorText(context, "Network error (418): Brewing"),
+        )
+    }
+
+    @Test
+    fun `persisted network wrapper extracts primitive error value`() {
+        val context = mockk<Context>()
+        // 49: 400 is a cause the table names, so the old row reads as "the parameters were refused"
+        // rather than as a code next to the provider's sentence.
+        every { context.getString(R.string.generation_error_bad_request) } returns "参数被拒绝。"
+
+        assertEquals(
+            "参数被拒绝。",
             normalizePersistedGenerationErrorText(
                 context,
                 """Network error (400): {"error":"Invalid JSON"}""",
             ),
+        )
+        assertEquals(
+            "Invalid JSON",
+            extractStructuredGenerationErrorDetail("""{"error":"Invalid JSON"}"""),
         )
     }
 
@@ -200,9 +220,13 @@ class GenerationErrorPresentationTest {
             "app/src/main/java/uk/jnna/chat/ui/chat/message/GenerationErrorBar.kt",
         )
 
-        assertTrue(generation.contains("localizedGenerationError(context, event.error)"))
+        // 49: every consumer passes the exit the failed request used, so the two transport sentences
+        // can name it instead of saying "network problem".
+        assertTrue(generation.contains("localizedGenerationError("))
+        assertTrue(generation.contains("ProviderEgressLog.lastRouteFor(providerName)"))
         assertFalse(generation.contains("generationErrorMessage = event.message"))
-        assertTrue(transcription.contains("localizedGenerationError(context, event.error)"))
+        assertTrue(transcription.contains("localizedGenerationError("))
+        assertTrue(transcription.contains("ProviderEgressLog.lastRouteFor(ctx.transcriptionProviderName)"))
         assertFalse(transcription.contains("streamError = event.message"))
         assertTrue(bar.contains("normalizePersistedGenerationErrorText("))
     }
@@ -258,6 +282,26 @@ class GenerationErrorPresentationTest {
     fun `every supported locale owns the generation error key set`() {
         val keys = setOf(
             "generation_error_authentication",
+            "generation_error_forbidden",
+            "generation_error_payment",
+            "generation_error_quota",
+            "generation_error_model_missing",
+            "generation_error_bad_request",
+            "generation_error_generic",
+            "generation_error_timeout_exit",
+            "generation_error_connect_exit",
+            "generation_exit_direct",
+            "generation_exit_tunnel",
+            "generation_exit_local_proxy",
+            "generation_exit_unknown",
+            "generation_error_copy_diagnostics",
+            "generation_error_diag_copied",
+            "generation_error_diag_title",
+            "generation_error_diag_provider",
+            "generation_error_diag_exit",
+            "generation_error_diag_status",
+            "generation_error_diag_detail",
+            "generation_error_diag_unknown",
             "generation_error_rate_limit",
             "generation_error_server",
             "generation_error_network",

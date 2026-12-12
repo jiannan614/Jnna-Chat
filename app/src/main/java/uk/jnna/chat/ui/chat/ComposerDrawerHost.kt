@@ -48,7 +48,7 @@ internal fun ComposerDrawerHost(
     val imageModels = remember(enabledModels) {
         ModelImageCapabilityResolver.bridgeImageModels(enabledModels)
     }
-    // Design decision: pure video models are not offered in the conversation picker at all, so this cell is
+    // 决定 T: pure video models are not offered in the conversation picker at all, so this cell is
     // the only way to reach them — the same shape as the image cell above.
     val videoModels = remember(enabledModels) {
         ModelMediaKindResolver.videoSelectable(enabledModels)

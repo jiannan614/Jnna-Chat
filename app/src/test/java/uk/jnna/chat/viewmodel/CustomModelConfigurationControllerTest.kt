@@ -1,6 +1,8 @@
 package uk.jnna.chat.viewmodel
 import uk.jnna.chat.data.local.ChatDao
 
+import uk.jnna.chat.data.ApiKeyEntry
+import uk.jnna.chat.data.LocalProviderPresets
 import uk.jnna.chat.data.repository.ConversationRepository
 import uk.jnna.chat.data.repository.SettingsRepository
 import io.mockk.Runs
@@ -139,12 +141,82 @@ class CustomModelConfigurationControllerTest {
         ioDispatcher = StandardTestDispatcher(testScheduler),
     )
 
-    private fun settings(models: Set<String>): SettingsRepository =
+    private fun kotlinx.coroutines.test.TestScope.seedController(
+        settings: SettingsRepository,
+    ): CustomModelConfigurationController =
+        CustomModelConfigurationController(
+            providers = mockk(),
+            conversations = ConversationRepository(mockk<ChatDao>(relaxed = true), null),
+            settings = settings,
+            scope = this,
+            onModelReferenceReplaced = { _, _ -> },
+        )
+
+    @Test
+    fun `preset seed is skipped until the provider holds a key`() = runTest {
+        val settings = settings(
+            baseUrls = mapOf("Claude" to "https://api.anthropic.com/v1"),
+        )
+
+        seedController(settings).seedDefaultModels("Claude", listOf("claude-opus-5-5"))
+
+        coVerify(exactly = 0) { settings.saveAvailableModels(any(), any()) }
+    }
+
+    @Test
+    fun `preset seed applies once a key is stored`() = runTest {
+        val settings = settings(
+            baseUrls = mapOf("Claude" to "https://api.anthropic.com/v1"),
+            keys = listOf(ApiKeyEntry(id = "k1", name = "main", key = "sk-ant", provider = "Claude")),
+            activeKey = "sk-ant",
+        )
+
+        seedController(settings).seedDefaultModels("Claude", listOf("claude-opus-5-5"))
+
+        coVerify(exactly = 1) { settings.saveAvailableModels("Claude", listOf("claude-opus-5-5")) }
+    }
+
+    @Test
+    fun `keyless local endpoint seeds without a key`() = runTest {
+        val name = LocalProviderPresets.ollama.displayName
+        val settings = settings(baseUrls = mapOf(name to LocalProviderPresets.ollama.baseUrl))
+
+        seedController(settings).seedDefaultModels(name, listOf("llama3.2"))
+
+        coVerify(exactly = 1) { settings.saveAvailableModels(name, listOf("llama3.2")) }
+    }
+
+    @Test
+    fun `seed never overwrites a model list that sync already filled`() = runTest {
+        val settings = settings(
+            baseUrls = mapOf("Claude" to "https://api.anthropic.com/v1"),
+            keys = listOf(ApiKeyEntry(id = "k1", name = "main", key = "sk-ant", provider = "Claude")),
+            activeKey = "sk-ant",
+            available = mapOf("Claude" to listOf("claude-sonnet-live")),
+        )
+
+        seedController(settings).seedDefaultModels("Claude", listOf("claude-opus-5-5"))
+
+        coVerify(exactly = 0) { settings.saveAvailableModels(any(), any()) }
+    }
+
+    private fun settings(
+        models: Set<String> = emptySet(),
+        available: Map<String, List<String>> = emptyMap(),
+        baseUrls: Map<String, String> = emptyMap(),
+        keys: List<ApiKeyEntry> = emptyList(),
+        activeKey: String? = null,
+    ): SettingsRepository =
         mockk<SettingsRepository>().also { settings ->
             every { settings.customModels } returns MutableStateFlow(models)
+            every { settings.availableModels } returns MutableStateFlow(available)
+            every { settings.providerBaseUrls } returns MutableStateFlow(baseUrls)
+            every { settings.apiKeys } returns MutableStateFlow(keys)
+            every { settings.resolveActiveKey(any()) } returns activeKey
             every { settings.stableProviderReference(any()) } answers {
                 firstArg<String>().trim()
             }
             coEvery { settings.replaceCustomModel(any(), any(), any(), any()) } just Runs
+            coEvery { settings.saveAvailableModels(any(), any()) } just Runs
         }
 }

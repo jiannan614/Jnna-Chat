@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Tthe configuration the engine is handed, asserted field by field.
+ * T-E2: the configuration the engine is handed, asserted field by field.
  *
  * These are golden assertions rather than "the JSON parses": a config that is well-formed and wrong
  * produces a tunnel that never connects and an error the user cannot act on, so the shape itself is
@@ -64,7 +64,7 @@ class TunnelConfigBuilderTest {
         assertEquals("socks", inbound["type"]!!.jsonPrimitive.content)
         assertEquals("127.0.0.1", inbound["listen"]!!.jsonPrimitive.content)
         assertEquals("20808", inbound["listen_port"]!!.jsonPrimitive.content)
-        // A TUN inbound would need VpnService; the whole point of this design is that it does not.
+        // A TUN inbound would need VpnService; the whole point of 决定 Z is that it does not.
         assertFalse(json["inbounds"]!!.jsonArray.any { it.jsonObject["type"]?.jsonPrimitive?.content == "tun" })
     }
 
@@ -112,6 +112,8 @@ class TunnelConfigBuilderTest {
         assertEquals("true", reality["enabled"]!!.jsonPrimitive.content)
         assertEquals("PBK", reality["public_key"]!!.jsonPrimitive.content)
         assertEquals("ab12", reality["short_id"]!!.jsonPrimitive.content)
+        // 44: the core's 5 s default connect budget is too short for a cross-border REALITY handshake.
+        assertEquals("10s", p["connect_timeout"]!!.jsonPrimitive.content)
     }
 
     @Test
@@ -205,7 +207,7 @@ class TunnelConfigBuilderTest {
         assertEquals(TunnelConfigBuilder.PROXY_TAG, rules[1]["outbound"]!!.jsonPrimitive.content)
         assertEquals("8.8.8.0/24", rules[2]["ip_cidr"]!!.jsonArray.single().jsonPrimitive.content)
         assertEquals(TunnelConfigBuilder.BLOCK_TAG, rules[2]["outbound"]!!.jsonPrimitive.content)
-        assertEquals("8000-9000", rules[3]["port_range"]!!.jsonArray.single().jsonPrimitive.content)
+        assertEquals("8000:9000", rules[3]["port_range"]!!.jsonArray.single().jsonPrimitive.content)
     }
 
     @Test
@@ -217,21 +219,28 @@ class TunnelConfigBuilderTest {
     }
 
     @Test
-    fun `a single port is emitted without a range`() {
+    fun `a single port goes to port and never to port_range`() {
+        // `port_range: ["443"]` is a configuration the engine refuses to load ("bad port range"),
+        // which took the whole tunnel down for one rule.
         val json = build(node(), rules = listOf(
             TunnelRoutingRule("a", RoutingMatchKind.PORT, "443", RoutingAction.DIRECT),
         ))
-        assertEquals("443", routeRules(json).last()["port_range"]!!.jsonArray.single().jsonPrimitive.content)
+        val rule = routeRules(json).last()
+        assertEquals("443", rule["port"]!!.jsonArray.single().jsonPrimitive.content)
+        assertFalse(rule.containsKey("port_range"))
     }
 
     @Test
-    fun `an unparsable port rule is skipped rather than emitted as garbage`() {
+    fun `an unparsable or out-of-range port rule is skipped rather than emitted as garbage`() {
         val json = build(node(), rules = listOf(
             TunnelRoutingRule("a", RoutingMatchKind.PORT, "not-a-port", RoutingAction.DIRECT),
+            TunnelRoutingRule("b", RoutingMatchKind.PORT, "70000", RoutingAction.DIRECT),
+            TunnelRoutingRule("c", RoutingMatchKind.PORT, "9000-8000", RoutingAction.DIRECT),
+            TunnelRoutingRule("d", RoutingMatchKind.PORT, "1-2-3", RoutingAction.DIRECT),
         ))
         // Only the two forced rules survive: a rule with no matcher would read as "match all".
         assertEquals(2, routeRules(json).size)
-        assertTrue(routeRules(json).none { it.containsKey("port_range") })
+        assertTrue(routeRules(json).none { it.containsKey("port_range") || it.containsKey("port") })
     }
 
     @Test
@@ -242,6 +251,28 @@ class TunnelConfigBuilderTest {
         assertTrue(rules.any { it.value == "api.deepseek.com" })
         assertTrue(rules.any { it.value == "dashscope.aliyuncs.com" })
         assertTrue(rules.none { it.value.startsWith(".") })
+    }
+
+    @Test
+    fun `carried transports are exactly the ones this build can emit`() {
+        // P0-2: a transport outside this set is refused by the controller rather than dropped from
+        // the outbound, because a dropped transport is a tunnel that starts and then fails silently.
+        listOf("", "tcp", "ws", "grpc", "http", "h2", " WS ").forEach {
+            assertTrue("expected carried: '$it'", TunnelConfigBuilder.carriesTransport(it))
+        }
+        listOf("quic", "httpupgrade", "xhttp", "kcp").forEach {
+            assertFalse("expected refused: '$it'", TunnelConfigBuilder.carriesTransport(it))
+        }
+    }
+
+    @Test
+    fun `the engine is never told to bind outbound sockets to an interface`() {
+        // `auto_detect_interface` makes the core bind every dial to the default interface, which on
+        // Android needs a socket `VpnService.protect` this app never has: every provider then failed
+        // with "SOCKS server general failure" while the node worked in other clients (43, §一).
+        val route = build(node()).getValue("route").jsonObject
+        assertFalse(route.containsKey("auto_detect_interface"))
+        assertFalse(route.containsKey("default_interface"))
     }
 
     @Test

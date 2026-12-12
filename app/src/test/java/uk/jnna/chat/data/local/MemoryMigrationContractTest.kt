@@ -18,7 +18,7 @@ class MemoryMigrationContractTest {
 
     @Test
     fun `database is on version 47 with all memory tables registered`() {
-        // Group overhaul Step 1 bumped 45 → 46 (five additive group columns); §15 bumped 46 → 47 for
+        // 群聊大修 Step 1 bumped 45 → 46 (five additive group columns); §15 bumped 46 → 47 for
         // `conversations.isArchived`. The memory tables and their migrations are untouched by
         // either step, so only the version pin moves with them.
         assertTrue(database.contains("const val CURRENT_VERSION = 47"))

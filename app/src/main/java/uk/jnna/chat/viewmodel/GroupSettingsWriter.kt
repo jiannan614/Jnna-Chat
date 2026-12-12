@@ -7,7 +7,7 @@ import uk.jnna.chat.data.local.GroupMemberEntity
 /**
  * Every write the group settings screens perform, in one place.
  *
- * Group overhaul §2.2 / §2.4 / §5.2 added group fields (avatar, image model, per-turn cap, member order),
+ * 群聊大修 §2.2 / §2.4 / §5.2 added group fields (avatar, image model, per-turn cap, member order),
  * and each one would otherwise have cost a setter on [ChatViewModel] — a file that sits at the
  * 800-line hard limit. The reads stay on the view model (they are one-liners over the DAO); the
  * writes live here, where the ordering rule can be stated once and tested directly.
@@ -20,7 +20,7 @@ internal class GroupSettingsWriter(
     /**
      * §6.2: create or edit one member.
      *
-     * Group overhaul §2.2: a member added now goes to the end of the list. Existing rows keep
+     * 群聊大修 §2.2: a member added now goes to the end of the list. Existing rows keep
      * `sortOrder = 0` and fall back to `rowid`, so "the end" has to be expressed as one more than
      * the highest value in use — otherwise a new member would sort before every old one.
      */

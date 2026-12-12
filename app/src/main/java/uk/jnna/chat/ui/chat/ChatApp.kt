@@ -788,7 +788,7 @@ fun ChatApp(
         isCompacting = isCompacting,
     )
     ChatForkConfirmationHost(pendingForkRequest, viewModel) { pendingForkRequest = null }
-    VideoSendConfirmHost(viewModel) // Design decision: every video submission is confirmed first.
+    VideoSendConfirmHost(viewModel) // 决定 S: every video submission is confirmed first.
 }
 
 /**

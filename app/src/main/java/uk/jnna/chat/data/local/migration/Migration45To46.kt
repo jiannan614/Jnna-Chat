@@ -4,7 +4,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 /**
- * Group overhaul §2.2 / §2.4 / §10.1: five additive columns across two tables.
+ * 群聊大修 §2.2 / §2.4 / §10.1: five additive columns across two tables.
  *
  * `group_members.sortOrder` / `group_members.imageGeneration` and
  * `groups.avatarUri` / `groups.imageGenModel` / `groups.maxImagesPerTurn`.
