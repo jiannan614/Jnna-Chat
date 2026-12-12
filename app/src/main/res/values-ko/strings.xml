@@ -1026,7 +1026,7 @@
     <string name="provider_routing_status_tunnel_down">터널이 실행 중이 아님</string>
     <string name="provider_routing_status_local">On this device, always direct</string>
     <string name="provider_routing_hint_title">Before you switch anything on</string>
-    <string name="provider_routing_hint_body">1. Enable a node on the previous screen first; \"through the tunnel\" needs one.\n2. Providers you never set follow the default exit and carry a \"default\" mark at the end of their status.\n3. Changing one provider never changes the others.</string>
+    <string name="provider_routing_hint_body">1. Enable a node on the previous screen first; \"through the tunnel\" needs one.\n2. Providers you never set go direct: the tunnel or the local proxy only carries a provider you pointed at it yourself.\n3. Changing one provider never changes the others.</string>
     <string name="provider_routing_hint_ok">Got it</string>
     <string name="provider_routing_legacy_archived">Older rules based on domains, addresses or ports no longer decide traffic. They were switched off and kept as a record when you upgraded, and every provider now has its own switch above.</string>
     <string name="models_sync_copy_diagnostics">Copy diagnostics</string>

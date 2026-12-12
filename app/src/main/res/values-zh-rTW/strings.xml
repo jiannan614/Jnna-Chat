@@ -1007,7 +1007,7 @@
     <string name="provider_routing_status_tunnel_down">通道未執行</string>
     <string name="provider_routing_status_local">本機端點，始終直連</string>
     <string name="provider_routing_hint_title">開啟之前先說三件事</string>
-    <string name="provider_routing_hint_body">1. 先在上一頁啟用一個節點，這裡的「走通道」才有出口。\n2. 沒有單獨設定的供應商跟隨預設出口，行尾標著「預設」。\n3. 改一家不會影響其他家。</string>
+    <string name="provider_routing_hint_body">1. 先在上一頁啟用一個節點，這裡的「走通道」才有出口。\n2. 沒有單獨設定的供應商一律直連，只有你親手指定的才會走通道或本機代理。\n3. 改一家不會影響其他家。</string>
     <string name="provider_routing_hint_ok">知道了</string>
     <string name="provider_routing_legacy_archived">舊的依網域、位址、連接埠的規則已不再決定流量走向：升級時已停用並留存紀錄，現在由上方每家供應商的開關決定。</string>
     <string name="models_sync_copy_diagnostics">複製診斷資訊</string>
