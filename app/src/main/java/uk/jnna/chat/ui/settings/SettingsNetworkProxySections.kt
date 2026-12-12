@@ -44,8 +44,6 @@ import androidx.compose.ui.unit.dp
 import uk.jnna.chat.R
 import uk.jnna.chat.data.BypassRejection
 import uk.jnna.chat.data.LocalProxyTester
-import uk.jnna.chat.data.ProviderRoute
-import uk.jnna.chat.data.ProviderRoutingInventory
 import uk.jnna.chat.data.ProxyBypassModel
 import uk.jnna.chat.data.ProxyBypassPreset
 import uk.jnna.chat.data.ProxyBypassState
@@ -478,41 +476,6 @@ internal fun CustomDomainSection(
                     }
                 }
             }
-        },
-    )
-}
-
-@Composable
-internal fun ProviderEntryRow(
-    customRefs: List<Pair<String, String>>,
-    baseUrls: Map<String, String>,
-    modes: Map<String, ProviderRoute>,
-    onClick: () -> Unit,
-) {
-    val counts = ProviderRoutingInventory.counts(
-        ProviderRoutingInventory.rows(
-            customRefs.map { (name, id) -> ProviderRoutingInventory.CustomProviderRef(name, id) },
-            baseUrls,
-        ),
-        modes,
-    )
-    SettingsGroup(
-        title = stringResource(R.string.provider_entry_title),
-        items = listOf {
-            SettingsItem(
-                modifier = Modifier.iosClickable(onClick = onClick),
-                headlineContent = { Text(stringResource(R.string.provider_entry_title)) },
-                supportingContent = {
-                    Text(
-                        stringResource(
-                            R.string.provider_entry_summary,
-                            counts.direct,
-                            counts.tunnel,
-                            counts.localProxy,
-                        ),
-                    )
-                },
-            )
         },
     )
 }

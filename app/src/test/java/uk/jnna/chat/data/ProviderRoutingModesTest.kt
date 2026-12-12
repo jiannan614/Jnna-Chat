@@ -48,12 +48,52 @@ class ProviderRoutingModesTest {
     }
 
     @Test
-    fun `nothing stored follows the tunnel while it runs`() {
-        // 48: the default for untouched providers is the default exit, not a hard-coded 直连 —
-        // otherwise turning the tunnel on would stop protecting a user who never chose per provider.
+    fun `nothing stored stays direct even while the tunnel runs and the proxy is on`() {
+        // 51: the "follow the default exit" rule is gone. Turning the tunnel on used to reroute every
+        // provider nobody had chosen for, which made one untouched provider leave three different ways
+        // depending on two switches two screens away. Only a provider's own choice moves it now.
         ProviderRoutingPolicy.updateTunnelReady(true)
-        assertEquals(ProviderRoute.TUNNEL, ProviderRoutingPolicy.resolve(customName))
-        assertEquals(ProviderRoute.TUNNEL, ProviderRoutingPolicy.resolve(presetName))
+        ProviderRoutingPolicy.updateLocalProxyEnabled(true)
+        ProviderRoutingPolicy.updateLocalProxy(LocalProxyConfig(LocalProxyKind.SOCKS5, "127.0.0.1", 7890))
+        assertEquals(ProviderRoute.DIRECT, ProviderRoutingPolicy.resolve(customName))
+        assertEquals(ProviderRoute.DIRECT, ProviderRoutingPolicy.resolve(presetName))
+        assertEquals(ProviderRoute.DIRECT, ProviderRoutingPolicy.modeOf(customName))
+        val decision = ProviderRoutingPolicy.explain(customName)
+        assertEquals(ProviderRoute.DIRECT, decision.route)
+        assertEquals(false, decision.explicit)
+        assertEquals("未单独设置，默认直连", decision.detail)
+    }
+
+    @Test
+    fun `blockOf says why a chosen exit cannot be used and never throws`() {
+        ProviderRoutingPolicy.updateModes(
+            mapOf(ProviderRoutingPolicy.customKey(customId) to ProviderRoute.TUNNEL),
+        )
+        assertEquals(EgressBlock.TUNNEL_NOT_RUNNING, ProviderRoutingPolicy.blockOf(customName))
+        ProviderRoutingPolicy.updateTunnelReady(true)
+        assertEquals(EgressBlock.NONE, ProviderRoutingPolicy.blockOf(customName))
+
+        ProviderRoutingPolicy.updateModes(
+            mapOf(ProviderRoutingPolicy.customKey(customId) to ProviderRoute.LOCAL_PROXY),
+        )
+        assertEquals(EgressBlock.LOCAL_PROXY_OFF, ProviderRoutingPolicy.blockOf(customName))
+        ProviderRoutingPolicy.updateLocalProxyEnabled(true)
+        assertEquals(EgressBlock.LOCAL_PROXY_INCOMPLETE, ProviderRoutingPolicy.blockOf(customName))
+        ProviderRoutingPolicy.updateLocalProxy(LocalProxyConfig(LocalProxyKind.SOCKS5, "127.0.0.1", 7890))
+        assertEquals(EgressBlock.NONE, ProviderRoutingPolicy.blockOf(customName))
+
+        // A local endpoint is never blocked, whatever the choice says: it cannot leave the device.
+        ProviderRoutingPolicy.updateTunnelReady(false)
+        ProviderRoutingPolicy.updateModes(
+            mapOf(ProviderRoutingPolicy.customKey(customId) to ProviderRoute.TUNNEL),
+        )
+        assertEquals(
+            EgressBlock.NONE,
+            ProviderRoutingPolicy.blockOf(customName, "http://127.0.0.1:11434"),
+        )
+        // A provider nobody chose is never blocked either — it is direct.
+        ProviderRoutingPolicy.updateModes(emptyMap())
+        assertEquals(EgressBlock.NONE, ProviderRoutingPolicy.blockOf(customName))
     }
 
     @Test

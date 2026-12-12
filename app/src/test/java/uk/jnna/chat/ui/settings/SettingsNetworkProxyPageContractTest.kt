@@ -20,6 +20,7 @@ class SettingsNetworkProxyPageContractTest {
         "SettingsNetworkProxySections.kt",
         "SettingsNetworkProxyTunnelSection.kt",
         "SettingsNetworkProxyRows.kt",
+        "SettingsProviderRoutingSection.kt",
     )
 
     private fun pageSources(): String = pageFiles.joinToString("\n") { name ->
@@ -86,10 +87,13 @@ class SettingsNetworkProxyPageContractTest {
     }
 
     @Test
-    fun `the provider entry shows the three counts`() {
+    fun `the provider choice is inline and tapping it saves immediately`() {
+        // 51: the counts row only navigated to a second page. What a user needs is the choice itself,
+        // on this page, with the tap saved rather than held in the row until something else happened.
         val page = pageSources()
-        assertTrue(page.contains("R.string.provider_entry_summary"))
-        assertTrue(page.contains("ProviderRoutingInventory.counts("))
+        assertTrue(page.contains("ProviderRoutingSection("))
+        assertTrue(page.contains("routingStore.setMode("))
+        assertFalse(page.contains("R.string.provider_entry_summary"))
     }
 
     @Test

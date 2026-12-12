@@ -14,6 +14,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import uk.jnna.chat.data.BypassRejection
 import uk.jnna.chat.data.LocalProxyConfig
 import uk.jnna.chat.data.LocalProxyKind
 import uk.jnna.chat.data.LocalProxyTester
+import uk.jnna.chat.data.ProviderRoute
 import uk.jnna.chat.data.ProviderRoutingStore
 import uk.jnna.chat.data.ProxyBypassModel
 import uk.jnna.chat.data.StartupAutoEnableStore
@@ -51,16 +53,18 @@ import uk.jnna.chat.ui.theme.AgoraDialog
 import uk.jnna.chat.viewmodel.ChatViewModel
 
 /**
- * 设置 → 网络与代理 (46 layout pass).
+ * 设置 → 网络与代理 (51: one page, three sections, no second screen).
  *
- * Three sections, in the order a person meets the problem: the proxy they already run, the addresses
- * that must never touch it, and the node the app can start itself. The page uses the same scaffold,
- * card surface, corner radius and row metrics as every other settings page — nothing here invents a
- * density of its own. Section titles sit one step above group titles, groups keep the app's 24dp
- * cards, and 40dp between sections is the only spacing value this page adds.
+ * The order is the order a person meets the problem: the proxy they already run (plus the addresses
+ * that must never touch it), the tunnel the app can start itself, then how each provider leaves the
+ * device. 51 folded 供应商连接方式 back into this page — bouncing to a second screen to make a choice
+ * that depends on the two sections above it was the wrong shape — so everything is set here, top to
+ * bottom.
  *
- * The node list is a lazy list: [nodes] can grow to dozens of imported nodes, and each row expands in
- * place instead of navigating away, so the address stays hidden until someone asks for it.
+ * The page uses the same scaffold, card surface, corner radius and row metrics as every other
+ * settings page — nothing here invents a density of its own. The node list stays lazy: [nodes] can
+ * grow to dozens of imported nodes, and each row expands in place so the address stays hidden until
+ * someone asks for it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,12 +100,20 @@ fun SettingsNetworkProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     val customProviders by settings.customProviders.collectAsState()
     val providerBaseUrls by settings.providerBaseUrls.collectAsState()
 
+    // 51: a tap is saved immediately; the row swaps to the new choice on the tap itself and the
+    // override is dropped as soon as the store echoes the same value back. Without this a DataStore
+    // round trip reads as "the button did nothing".
+    var pendingModes by remember { mutableStateOf<Map<String, ProviderRoute>>(emptyMap()) }
+    LaunchedEffect(modes) {
+        pendingModes = pendingModes.filter { (key, route) -> modes[key] != route }
+    }
+    val effectiveModes = modes + pendingModes
+
     var disclaimerExpanded by remember { mutableStateOf(false) }
     var authExpanded by remember { mutableStateOf(false) }
     var domainDraft by remember { mutableStateOf("") }
     var domainRejection by remember { mutableStateOf<BypassRejection?>(null) }
     var showImport by remember { mutableStateOf(false) }
-    var showRouting by remember { mutableStateOf(false) }
     var showDiagnostics by remember { mutableStateOf(false) }
     var probing by remember { mutableStateOf(false) }
     var probeResult by remember { mutableStateOf<String?>(null) }
@@ -110,15 +122,6 @@ fun SettingsNetworkProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
     var testResult by remember { mutableStateOf<LocalProxyTester.Result?>(null) }
     var editingAuth by remember { mutableStateOf<ProxyAuthField?>(null) }
     var expandedNodes by remember { mutableStateOf(setOf<String>()) }
-
-    if (showRouting) {
-        SettingsProviderRoutingPage(
-            viewModel = viewModel,
-            tunnelReady = engineState is TunnelState.Running,
-            onBack = { showRouting = false },
-        )
-        return
-    }
 
     val enableNode: (TunnelNode) -> Unit = { node ->
         scope.launch(Dispatchers.IO) {
@@ -135,6 +138,16 @@ fun SettingsNetworkProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         }
     }
     val customRefs = customProviders.map { it.name to it.providerId }
+    val routingRowsForPage = remember(customRefs, providerBaseUrls) {
+        routingRows(customRefs, providerBaseUrls)
+    }
+    val localProxyConfig = remember(proxyType, proxyHost, proxyPort) {
+        LocalProxyConfig(
+            kind = if (proxyType.equals("http", true)) LocalProxyKind.HTTP else LocalProxyKind.SOCKS5,
+            host = proxyHost.trim(),
+            port = proxyPort.toIntOrNull() ?: 0,
+        )
+    }
 
     CollapsingSettingsLazyScaffold(
         title = stringResource(R.string.settings_network_proxy),
@@ -192,14 +205,8 @@ fun SettingsNetworkProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             )
         }
 
-        // ── ② 哪些地址不走代理 ──────────────────────────────────────────────────────────────────
-        item { SectionGap() }
-        item {
-            SectionHeader(
-                title = stringResource(R.string.bypass_section_title),
-                subtitle = stringResource(R.string.bypass_section_subtitle),
-            )
-        }
+        // ── 仍在「本地代理」分区里：哪些地址不走它 ────────────────────────────────────────────────
+        item { Spacer(modifier = Modifier.height(8.dp)) }
         item {
             BypassSection(
                 state = bypassState,
@@ -242,7 +249,7 @@ fun SettingsNetworkProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             )
         }
 
-        // ── ③ 内置隧道引擎 ──────────────────────────────────────────────────────────────────────
+        // ── ② 内置隧道引擎 ──────────────────────────────────────────────────────────────────────
         item { SectionGap() }
         item { SectionHeader(stringResource(R.string.tunnel_engine_title)) }
         item {
@@ -313,14 +320,25 @@ fun SettingsNetworkProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
             }
         }
 
-        // ── 页底：供应商连接方式 ────────────────────────────────────────────────────────────────
+        // ── ③ 供应商连接方式 ────────────────────────────────────────────────────────────────────
         item { SectionGap() }
         item {
-            ProviderEntryRow(
-                customRefs = customRefs,
-                baseUrls = providerBaseUrls,
-                modes = modes,
-                onClick = { showRouting = true },
+            SectionHeader(
+                title = stringResource(R.string.provider_routing_title),
+                subtitle = stringResource(R.string.provider_routing_intro),
+            )
+        }
+        item {
+            ProviderRoutingSection(
+                rows = routingRowsForPage,
+                modes = effectiveModes,
+                tunnelReady = engineState is TunnelState.Running,
+                localProxyEnabled = proxyEnabled,
+                localProxyUsable = localProxyConfig.isUsable,
+                onSelect = { row, route ->
+                    pendingModes = pendingModes + (row.key to route)
+                    scope.launch { routingStore.setMode(row.key, route) }
+                },
             )
         }
         item {

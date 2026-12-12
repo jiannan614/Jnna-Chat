@@ -162,20 +162,19 @@ class ProviderRoutingWiringTest {
     }
 
     @Test
-    fun `清掉选择后回到默认出口_隧道在跑就是隧道`() {
+    fun `清掉选择立刻回到直连_隧道还在跑也不跟`() {
         switchOn()
         startTunnel()
         val tunnel = HttpClient.callFactoryFor(provider)
         assertEquals(ProviderRoute.TUNNEL, ProviderRoutingPolicy.resolve(provider))
         ProviderRoutingPolicy.updateModes(emptyMap())
-        // 48: the default for an unset provider now follows the running tunnel, so clearing the
-        // choice must NOT drop to direct while the tunnel is up — that would silently unprotect it.
-        assertSame(tunnel, HttpClient.callFactoryFor(provider))
-        assertNotSame(HttpClient.client, tunnel)
-        // Stopping the tunnel does drop it back to direct.
-        ProviderRoutingPolicy.updateTunnelReady(false)
-        HttpClient.setTunnelProxy(null)
+        // 51: "follow the default exit" is gone. An unset provider is direct, so clearing the choice
+        // must drop it to the direct client even while the tunnel is still running — and coming back
+        // through the tunnel then needs a new explicit choice, not a switch flipping underneath.
         assertSame(HttpClient.client, HttpClient.callFactoryFor(provider))
+        assertNotSame(tunnel, HttpClient.client)
+        ProviderRoutingPolicy.updateModes(mapOf(provider to ProviderRoute.TUNNEL))
+        assertSame(tunnel, HttpClient.callFactoryFor(provider))
     }
 
     @Test

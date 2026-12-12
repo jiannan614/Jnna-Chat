@@ -20,6 +20,7 @@ class SettingsNetworkProxyPageLayoutContractTest {
         "SettingsNetworkProxySections.kt",
         "SettingsNetworkProxyTunnelSection.kt",
         "SettingsNetworkProxyRows.kt",
+        "SettingsProviderRoutingSection.kt",
     )
 
     private fun source(name: String): String =
@@ -35,25 +36,34 @@ class SettingsNetworkProxyPageLayoutContractTest {
     }
 
     @Test
-    fun `the page has three titled sections separated by air`() {
+    fun `the page has three titled sections in one scroll, in order`() {
+        // 51: proxy parameters, the tunnel and the per-provider choice are one screen. Two screens
+        // meant a user filled the address on one page and found out it did not work on another.
         val page = source("SettingsNetworkProxyPage.kt")
         val order = listOf(
             "R.string.proxy_section_title",
-            "R.string.bypass_section_title",
             "R.string.tunnel_engine_title",
+            "R.string.provider_routing_title",
         ).map { key ->
             val index = page.indexOf(key)
             assertTrue("page lost $key", index >= 0)
             index
         }
         assertEquals("sections are out of order", order.sorted(), order)
-        // Both gaps and headers are sectioning primitives, not styling: every section is opened by a
-        // header and preceded by a gap, so the spacing cannot drift apart per section.
         assertTrue(page.split("SectionGap()").size >= 4)
         assertTrue(page.split("SectionHeader(").size >= 4)
-        assertTrue(page.contains("SectionHeader(\n                title = stringResource(R.string.bypass_section_title)"))
-        // Provider routing stays at the bottom, after the last section.
-        assertTrue(page.indexOf("ProviderEntryRow(") > order.last())
+        // The bypass switches are a sub-block of the local proxy, not a section of their own: a third
+        // top-level section for "what does not go through the proxy" was what made the page long.
+        assertTrue("bypass switches render before the tunnel section", page.indexOf("BypassSection(") < order[1])
+        assertFalse(page.contains("R.string.bypass_section_title"))
+        // The provider choice renders here, after the last header, and nothing opens a second page.
+        assertTrue(page.indexOf("ProviderRoutingSection(") > order.last())
+        assertFalse(page.contains("ProviderEntryRow("))
+        assertFalse("no navigation to a second routing screen", page.contains("showRouting"))
+        assertFalse(
+            "the old second page is gone",
+            File("app/src/main/java/uk/jnna/chat/ui/settings/SettingsProviderRoutingPage.kt").exists(),
+        )
     }
 
     @Test
@@ -201,19 +211,51 @@ class SettingsNetworkProxyPageLayoutContractTest {
     }
 
     @Test
-    fun `the routing page picks a route and never edits the proxy parameters`() {
+    fun `the routing section picks a route and never edits the proxy parameters`() {
         // 48: two editable copies of one address could only drift apart, and the request path read
-        // whichever had been published last. The parameters stay on the network page.
-        val routing = source("SettingsProviderRoutingPage.kt")
+        // whichever had been published last. The parameters stay on the network page (51: same page,
+        // different section, still one owner).
+        val routing = source("SettingsProviderRoutingSection.kt")
         assertFalse(routing.contains("LocalProxyValueRow("))
         assertFalse(routing.contains("saveLocalProxy("))
         assertFalse(routing.contains("RoutingFieldDialog("))
         assertFalse(routing.contains("local_proxy_port"))
-        assertTrue("points at the one place that owns them", routing.contains("provider_routing_local_proxy_edit"))
-        // The three-way choice itself is still here, per provider.
+        assertFalse("no text field in the choice section", routing.contains("OutlinedTextField("))
+        // The three-way choice itself is still here, per provider, and tapping it saves at once.
         assertTrue(routing.contains("provider_route_direct"))
         assertTrue(routing.contains("provider_route_tunnel"))
         assertTrue(routing.contains("provider_route_local_proxy"))
+        assertTrue(routing.contains("onSelect("))
+    }
+
+    @Test
+    fun `the three-way choice fills the card and never wraps`() {
+        // 51: three equal segments across the card, one line each. "走本地代理" wrapped on a narrow
+        // screen, so the labels are just the exit's name.
+        val routing = source("SettingsProviderRoutingSection.kt")
+        assertTrue(routing.contains("SingleChoiceSegmentedButtonRow("))
+        assertTrue(routing.contains("Modifier.fillMaxWidth()"))
+        assertTrue(routing.contains("Modifier.weight(1f)"))
+        assertTrue(routing.contains("maxLines = 1"))
+        assertTrue(routing.contains("softWrap = false"))
+        // The styles are the ones the other settings pages already use, not a new component.
+        assertTrue(routing.contains("SettingsGroup("))
+        assertTrue(routing.contains("SettingsItem("))
+        assertTrue(routing.contains("animateColorAsState"))
+    }
+
+    @Test
+    fun `an exit that is not ready says so on its own card`() {
+        // 51: the reason shows before the request, not as a failed request afterwards.
+        val routing = source("SettingsProviderRoutingSection.kt")
+        assertTrue(routing.contains("ProviderRoutingPolicy.blockOf("))
+        listOf(
+            "EgressBlock.TUNNEL_NOT_RUNNING",
+            "EgressBlock.LOCAL_PROXY_OFF",
+            "EgressBlock.LOCAL_PROXY_INCOMPLETE",
+        ).forEach { block -> assertTrue("missing $block", routing.contains(block)) }
+        assertTrue(routing.contains("provider_routing_status_local_proxy_off"))
+        assertTrue(routing.contains("provider_routing_status_tunnel_down"))
     }
 
     private fun sourceFile(relativePath: String): File {

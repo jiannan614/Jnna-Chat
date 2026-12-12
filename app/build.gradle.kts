@@ -29,7 +29,7 @@ android {
         applicationId = "uk.jnna.chat"
         minSdk = 26
         targetSdk = 36
-        versionCode = 49
+        versionCode = 50
         // Locked by the user: 1.6.0 is the version line, and only the patch digit may move from here
         // on. 1.7.0 needs an explicit decision, so this build does not take it.
         versionName = "1.6.0"

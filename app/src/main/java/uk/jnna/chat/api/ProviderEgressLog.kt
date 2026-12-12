@@ -117,11 +117,11 @@ object ProviderEgressLog {
                     },
                 )
             }
-            appendLine("默认出口：" + when (val route = ProviderRoutingPolicy.defaultRoute()) {
-                ProviderRoute.DIRECT -> "直连（未单独设置的供应商）"
-                ProviderRoute.TUNNEL -> "走隧道（未单独设置的供应商）"
-                ProviderRoute.LOCAL_PROXY -> "走本地代理（未单独设置的供应商）"
-            })
+            appendLine("未单独设置的供应商：一律直连（不跟随隧道或本地代理开关）")
+            appendLine(
+                "出口状态：隧道" + if (ProviderRoutingPolicy.isTunnelReady()) "在运行" else "未运行" +
+                    " · 本地代理" + if (ProviderRoutingPolicy.isLocalProxyEnabled()) "已开启" else "未开启",
+            )
         }.trimEnd()
     }
 }

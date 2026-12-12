@@ -140,8 +140,9 @@ corporate proxy — scoped to this app only.
   back on its own. When that route cannot be used the request stops with a sentence naming the
   provider and the way out — "set to tunnel, but no tunnel is running: enable a node, or set this
   provider back to direct". Nothing is silently re-routed to look healthy.
-- **Providers you left unset** follow the default: the tunnel while one is running, then the local
-  proxy while its switch is on and it has an address, then direct.
+- **Providers you left unset are always direct**: 1.6.0 removed the "follow the default exit" layer.
+  Turning the tunnel or the local proxy on or off no longer changes where any provider goes — only
+  that provider's own three-way choice does. Endpoints on this device or your LAN are always direct.
 - **Advanced: sing-box routing rules** for domain suffix / keyword / IP range / port matchers with
   proxy / direct / block actions; add, delete, reorder, toggle. Built-in direct rules for major
   provider endpoints can be disabled but not deleted; private ranges and loopback are always direct.

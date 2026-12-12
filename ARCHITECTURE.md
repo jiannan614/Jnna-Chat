@@ -304,8 +304,9 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
 - **按供应商出口**（`data/ProviderRoutingPolicy.kt`）：`DIRECT` / `TUNNEL` / `LOCAL_PROXY` 三选一，
   按**供应商身份**（内置与预设 `preset:`，自定义 `custom:<id>`，改名不改键）存一个 map。
   `resolve()` 是唯一判定点：显式选择的出口不可用时**抛** `TunnelRouteUnavailableException` /
-  `LocalProxyUnavailableException`，不静默回落；没选择的走 `defaultRoute()`（隧道在跑 → 本地
-  代理开关开且有地址 → 直连）。回环与私网段、`.local` / `.lan` / `.home` / `.internal` 一律直连。
+  `LocalProxyUnavailableException`，不静默回落；没选择的**一律直连**（1.6.0 删掉了「跟随默认
+  出口」，隧道或本地代理开关的启停不再改变任何一家供应商的路由，`blockOf()` 用同一份规则给界面
+  一行原因）。回环与私网段、`.local` / `.lan` / `.home` / `.internal` 一律直连。
   1.5 及以前隧道直接占用 `HttpClient` 唯一代理槽，导致标了直连的供应商照样走隧道——这一点由本层
   终结。`api/ProviderEgressLog.kt` 记录每条请求实际出口与供应商名，供「复制诊断信息」导出（不含
   节点地址与 UUID）。`data/RoutingModeCodec.kt` 负责存储编码。

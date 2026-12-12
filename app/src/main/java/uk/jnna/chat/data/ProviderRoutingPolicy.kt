@@ -7,6 +7,19 @@ enum class ProviderRoute {
     LOCAL_PROXY,
 }
 
+/**
+ * Why a provider's chosen exit cannot be used right now.
+ *
+ * The page labels a row with it; [ProviderRoutingPolicy.resolve] raises from the same answer. The
+ * codes are deliberately few: each one is a sentence the user can act on, not an error taxonomy.
+ */
+enum class EgressBlock {
+    NONE,
+    TUNNEL_NOT_RUNNING,
+    LOCAL_PROXY_OFF,
+    LOCAL_PROXY_INCOMPLETE,
+}
+
 /** Raised when a provider is set to the tunnel but the tunnel cannot carry its traffic. */
 class TunnelRouteUnavailableException(message: String) : IllegalStateException(message)
 
@@ -64,11 +77,12 @@ data class EgressDecision(
  * accepted and did nothing. Now:
  *
  *  - a provider the user gave a route to uses exactly that route, and an unavailable route raises
- *  instead of silently going direct;
- *  - a provider with no stored choice follows [defaultRoute], which is tunnel while the tunnel runs,
- *  then the local proxy while its master switch is on and it is configured, then direct. That keeps
- *  the old "everything through the tunnel" behaviour for untouched providers while making the
- *  three-way choice real;
+ *    instead of silently going direct;
+ *  - a provider with no stored choice is **direct**, always. 51 removed the "follow the default
+ *    exit" rule: turning the tunnel on used to reroute every provider the user never touched, so the
+ *    same untouched provider reached the internet three different ways depending on two switches two
+ *    screens away. Nothing here changes when the tunnel starts, stops or switches nodes — the only
+ *    thing that changes a provider's route is that provider's own three-way choice;
  *  - local endpoints (loopback, private ranges, `.local` style LAN names) never leave the device.
  *
  * Modes are stored by **provider identity**, not by display name: a custom provider keeps its choice
@@ -142,19 +156,27 @@ object ProviderRoutingPolicy {
 
     fun modeOf(providerId: String?): ProviderRoute {
         if (providerId.isNullOrBlank()) return ProviderRoute.DIRECT
-        return explicitModeOf(providerId) ?: defaultRoute()
+        return explicitModeOf(providerId) ?: ProviderRoute.DIRECT
     }
 
     /**
-     * Where a provider nobody configured goes.
+     * Why the provider's own choice cannot be carried out right now, or [EgressBlock.NONE].
      *
-     * Tunnel first (a running tunnel is the strongest statement of intent), then the local proxy when
-     * its switch is on and it has an endpoint, then direct.
+     * The page asks this per row so a chosen-but-unavailable exit is visible on the card before a
+     * request is ever made, and [resolve] raises from the same answer — one rule, two readers.
      */
-    fun defaultRoute(): ProviderRoute = when {
-        tunnelReadyFlag -> ProviderRoute.TUNNEL
-        localProxyEnabledFlag && localProxy?.isUsable == true -> ProviderRoute.LOCAL_PROXY
-        else -> ProviderRoute.DIRECT
+    fun blockOf(providerId: String?, baseUrl: String? = null): EgressBlock {
+        if (providerId.isNullOrBlank()) return EgressBlock.NONE
+        if (isLocalEndpoint(baseUrl)) return EgressBlock.NONE
+        return when (explicitModeOf(providerId) ?: ProviderRoute.DIRECT) {
+            ProviderRoute.DIRECT -> EgressBlock.NONE
+            ProviderRoute.TUNNEL -> if (tunnelReadyFlag) EgressBlock.NONE else EgressBlock.TUNNEL_NOT_RUNNING
+            ProviderRoute.LOCAL_PROXY -> when {
+                !localProxyEnabledFlag -> EgressBlock.LOCAL_PROXY_OFF
+                localProxy?.isUsable != true -> EgressBlock.LOCAL_PROXY_INCOMPLETE
+                else -> EgressBlock.NONE
+            }
+        }
     }
 
     fun isSwitchedOn(providerId: String): Boolean = modeOf(providerId) == ProviderRoute.TUNNEL
@@ -169,8 +191,7 @@ object ProviderRoutingPolicy {
     fun resolve(providerId: String?, baseUrl: String? = null): ProviderRoute {
         if (providerId.isNullOrBlank()) return ProviderRoute.DIRECT
         if (isLocalEndpoint(baseUrl)) return ProviderRoute.DIRECT
-        val explicit = explicitModeOf(providerId) ?: return defaultRoute()
-        return when (explicit) {
+        return when (explicitModeOf(providerId) ?: ProviderRoute.DIRECT) {
             ProviderRoute.DIRECT -> ProviderRoute.DIRECT
             ProviderRoute.TUNNEL -> {
                 if (!tunnelReadyFlag) {
@@ -215,8 +236,6 @@ object ProviderRoutingPolicy {
                 explicit = explicit != null,
                 detail = when {
                     explicit != null -> "按这家供应商的选择"
-                    route == ProviderRoute.TUNNEL -> "未单独设置，跟随默认出口（隧道在运行）"
-                    route == ProviderRoute.LOCAL_PROXY -> "未单独设置，跟随默认出口（本地代理已开启）"
                     else -> "未单独设置，默认直连"
                 },
             )

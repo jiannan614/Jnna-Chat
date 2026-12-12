@@ -36,8 +36,8 @@ class TunnelEngineController(
      *
      * Until 47 this hook wrote into `HttpClient`'s single proxy configuration, which the base client
      * read for every request — so a provider set to 直连 still left through the tunnel. The slot is
-     * gone; `ProviderRoutingPolicy.defaultRoute` and the explicit per-provider choice are what put
-     * traffic on the tunnel now.
+     * gone; since 51 only a provider's own choice puts traffic on the tunnel — an untouched provider
+     * is direct whether the tunnel runs or not.
      */
     private val applyProxy: (HttpClient.ProxyConfig?) -> Unit = HttpClient::setTunnelProxy,
     /** Kept so a caller can react to the tunnel ending; no proxy slot is handed back any more. */

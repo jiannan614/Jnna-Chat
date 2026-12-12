@@ -1018,11 +1018,11 @@
     <string name="tunnel_engine_unsupported">Dieses Gerät kann die integrierte Tunnel-Engine nicht ausführen (nur arm64-Geräte).</string>
     <string name="provider_routing_title">Provider connection</string>
     <string name="provider_routing_summary">Which providers go through the tunnel</string>
-    <string name="provider_routing_intro">Each provider has three ways out: direct, through the tunnel, or through your local proxy. A provider you never set follows the default exit - the tunnel while it is running, otherwise the local proxy while it is on. A chosen exit that is not ready stops the request with a clear message instead of quietly connecting directly. Endpoints on this device or your own network always connect directly.</string>
+    <string name="provider_routing_intro">Jeder Anbieter wählt seinen eigenen Ausgang, voreingestellt ist direkt. Ist der gewählte Tunnel oder lokale Proxy nicht bereit, schlägt die Anfrage mit klarem Grund fehl, statt still direkt zu verbinden. Endpunkte auf diesem Gerät oder in deinem eigenen Netz verbinden immer direkt.</string>
     <string name="provider_routing_group">Providers</string>
     <string name="provider_routing_status_direct">Direct</string>
     <string name="provider_routing_status_tunnel">Through tunnel</string>
-    <string name="provider_routing_status_tunnel_down">Switched on, tunnel not running</string>
+    <string name="provider_routing_status_tunnel_down">Tunnel läuft nicht</string>
     <string name="provider_routing_status_local">On this device, always direct</string>
     <string name="provider_routing_hint_title">Before you switch anything on</string>
     <string name="provider_routing_hint_body">1. Enable a node on the previous screen first; \"through the tunnel\" needs one.\n2. Providers you never set follow the default exit and carry a \"default\" mark at the end of their status.\n3. Changing one provider never changes the others.</string>
@@ -1032,9 +1032,10 @@
     <string name="models_sync_copied">Copied</string>
     <string name="provider_route_direct">Direct</string>
     <string name="provider_route_tunnel">Tunnel</string>
-    <string name="provider_route_local_proxy">Local proxy</string>
+    <string name="provider_route_local_proxy">Lokaler Proxy</string>
     <string name="provider_routing_status_local_proxy">Via local proxy</string>
-    <string name="provider_routing_status_local_proxy_missing">Local proxy selected, address not set</string>
+    <string name="provider_routing_status_local_proxy_missing">Keine Adresse für den lokalen Proxy</string>
+    <string name="provider_routing_status_local_proxy_off">Lokaler Proxy ist aus</string>
     <string name="local_proxy_group">Local proxy</string>
     <string name="local_proxy_hint">Providers set to Local proxy send chat, model refresh and uploads through this proxy, and the proxy resolves the addresses.</string>
     <string name="local_proxy_kind">Type</string>
