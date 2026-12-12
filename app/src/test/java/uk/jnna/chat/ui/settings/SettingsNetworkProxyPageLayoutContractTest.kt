@@ -21,6 +21,7 @@ class SettingsNetworkProxyPageLayoutContractTest {
         "SettingsNetworkProxyTunnelSection.kt",
         "SettingsNetworkProxyRows.kt",
         "SettingsProviderRoutingSection.kt",
+        "SettingsFade.kt",
     )
 
     private fun source(name: String): String =
@@ -94,9 +95,37 @@ class SettingsNetworkProxyPageLayoutContractTest {
         assertTrue(card.contains("node.type.name"))
         // The endpoint lives behind the expansion, never in the collapsed row.
         val detailIndex = card.indexOf("TunnelNodeDetails(node = node)")
-        val visibleIndex = card.indexOf("AnimatedVisibility(visible = expanded)")
+        val visibleIndex = card.indexOf("SettingsFade(visible = expanded)")
         assertTrue(visibleIndex in 0 until detailIndex)
         assertFalse("collapsed row leaks the address", card.substring(0, visibleIndex).contains("node.server"))
+    }
+
+    @Test
+    fun `every reveal on the page goes through the one fade`() {
+        // 53: the page had three reveal behaviours — a hard switch for the compliance note, another
+        // for the credentials, and AnimatedVisibility's default expand+fade for a node — while the
+        // provider and model pages faded. One settings surface, one reveal.
+        val fade = source("SettingsFade.kt")
+        assertTrue("the shared fade decides by the motion policy", fade.contains("LocalAgoraMotionPolicy"))
+        assertTrue(
+            "height may only travel when motion is allowed",
+            fade.contains("if (allowSpatialTransitions) expandVertically() + fadeIn() else fadeIn()"),
+        )
+        assertTrue(fade.contains("shrinkVertically() + fadeOut() else fadeOut()"))
+        listOf("tween(", "spring(").forEach { spec ->
+            assertFalse("the fade invents its own $spec", fade.contains(spec))
+        }
+        val note = source("SettingsNetworkProxySections.kt").substringAfter("internal fun DisclaimerBlock(")
+            .substringBefore("internal fun LocalProxySection(")
+        assertTrue("the note reveals through the shared fade", note.contains("SettingsFade(visible = expanded)"))
+        assertFalse("the note no longer switches between frames", note.contains("if (expanded) {"))
+        assertTrue(
+            "a node reveals through the shared fade",
+            source("SettingsNetworkProxyTunnelSection.kt").contains("SettingsFade(visible = expanded)"),
+        )
+        pageFiles.filterNot { it == "SettingsFade.kt" }.forEach { name ->
+            assertFalse("$name animates its own visibility", source(name).contains("AnimatedVisibility("))
+        }
     }
 
     @Test

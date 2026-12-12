@@ -41,6 +41,12 @@ class ProviderRegistryLifecycleTest {
             fixture.events += "normalize"
             listOf(migration)
         }
+        // 53: the preset rename runs first, because it is the only step that still sees a provider
+        // name; normalization only rewrites model references.
+        coEvery { fixture.settings.retireLegacyPresetNames() } answers {
+            fixture.events += "retire"
+            emptyList()
+        }
         coEvery {
             fixture.conversations.renameConfiguredProviderModelReferences("Relay X", fixture.providerId)
         } answers {
@@ -66,7 +72,7 @@ class ProviderRegistryLifecycleTest {
         runCurrent()
 
         assertEquals(
-            listOf("normalize", "migrate", "clear", "settings-wait"),
+            listOf("retire", "normalize", "migrate", "clear", "settings-wait"),
             fixture.events,
         )
         assertFalse("Relay X" in fixture.registry.all)
@@ -79,6 +85,7 @@ class ProviderRegistryLifecycleTest {
 
         assertEquals(
             listOf(
+                "retire",
                 "normalize",
                 "migrate",
                 "clear",
@@ -190,9 +197,10 @@ class ProviderRegistryLifecycleTest {
             every { settings.apiKeys } returns MutableStateFlow<List<ApiKeyEntry>>(emptyList())
             every { settings.activeApiKeyIds } returns MutableStateFlow(emptyMap())
             every { settings.providerBaseUrls } returns MutableStateFlow(emptyMap())
-            // The startup prune reads the stored model lists first and returns early when none are
-            // stored, so the default fixture needs exactly this one stub.
+            // Startup prunes the picker before it can be read; the default fixture stores no lists.
             coEvery { settings.getAvailableModels() } returns emptyMap()
+            // Preset names retired by the 53 row rename; the default fixture has nothing to rename.
+            coEvery { settings.retireLegacyPresetNames() } returns emptyList()
             registry = ProviderRegistry(
                 settings = settings,
                 conversations = conversations,
