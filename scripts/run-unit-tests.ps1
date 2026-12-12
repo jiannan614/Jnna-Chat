@@ -14,14 +14,14 @@
 #  pwsh -File scripts\run-unit-tests.ps1 -TestFilter "*TunnelConfigBuilderTest"
 #  pwsh -File scripts\run-unit-tests.ps1 -JavaHome C:\path\to\jdk-21
 #
-# 输出：末行打印 "tests=N failures=M" 与失败清单，并与基线（2585 / 5）对比。
+# 输出：末行打印 "tests=N failures=M" 与失败清单，并与基线（2730 / 5）对比。
 
 param(
     [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
     [string]$WorktreePath = "C:\jnna-test",
     [string]$JavaHome = "",
     [string]$TestFilter = "",
-    [int]$BaselineTests = 2679,
+    [int]$BaselineTests = 2730,
     [int]$BaselineFailures = 5
 )
 

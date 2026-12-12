@@ -101,7 +101,7 @@ class MemoryMigrationContractTest {
 
     @Test
     fun `messages still gain no memory columns`() {
-        // development/memory.md §5: the card reads its own table, so the message row stays unchanged
+        // The memory card reads its own table, so the message row stays unchanged
         // in both upgrade steps. A new `memory_ops` column here would be the contract breaking.
         assertFalse(memoryMigration.contains("messages"))
         assertFalse(recordsMigration.contains("ALTER TABLE `messages`"))

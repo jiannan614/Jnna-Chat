@@ -39,7 +39,7 @@ Key differences from upstream (full list in [NOTICE.md](NOTICE.md)):
 | Provider adaptation | — | presets are adapted per provider and per model: thinking levels, search switches and length fields map onto each provider's official documented fields; Claude speaks native Anthropic Messages (prompt caching, hosted web search), Gemini speaks native generateContent (family-specific thinking, grounding search with citations), GPT / Grok use the Responses API for search (MiMo's search field is undocumented, so it stays off); other endpoints run in compatibility mode |
 | On-device inference | — | none. No llama.cpp, JNI or GGUF; Ollama is reached only as an OpenAI-compatible endpoint, and model output is still moderated by the provider |
 | Web search | pluggable search providers + fetch tools | server-side search routed by vendor protocol: DeepSeek flash hosted tool (with citations), GLM/Spark nested tools, Qwen/Hunyuan/ERNIE body switches, MiniMax/GPT/Grok Responses, Anthropic `web_search`, Gemini `googleSearch` grounding; compatibility-mode endpoints get no search |
-| Network proxy | system-wide proxy assembly | app-scoped only: a local proxy that actually applies, plus an embedded tunnel engine (sing-box libbox) with custom routing rules — no VPN permission, no device-wide traffic |
+| Network proxy | system-wide proxy assembly | app-scoped only: per-provider egress — direct, embedded tunnel (sing-box libbox) or your own local proxy, all driven by one source of truth — plus sing-box routing rules; no VPN permission, no device-wide traffic |
 | Automation / sandbox / WebUI / remote | yes | removed |
 | Memory / semantic index | agent memory + RAG | upstream systems removed; a lightweight long-term memory of our own (local, off by default — see Features), no semantic index |
 | Application id | `com.newoether.agora` | `uk.jnna.chat` |
@@ -132,12 +132,25 @@ corporate proxy — scoped to this app only.
 - **Embedded tunnel engine** (sing-box libbox, built from source at a locked tag): enable a node
   with one tap and this app's requests go through it. The engine only listens on a loopback SOCKS
   port — **no VpnService / TUN, no VPN permission, no device-wide traffic**.
-- **Custom routing rules**: domain suffix / keyword / IP range / port matchers with proxy / direct /
-  block actions; add, delete, reorder, toggle. Built-in direct rules for major provider endpoints
-  can be disabled but not deleted; private ranges and loopback are always direct.
-- **Fail-direct**: any engine failure hands the proxy slot back and connectivity returns to normal.
-  Cold start never reconnects silently — the last node is offered as an explicit "restore" action.
-  No background keep-alive: the tunnel lives and dies with the app process.
+- **Per-provider egress, three ways**: each provider is set to **direct**, **tunnel** or **local
+  proxy** on the network page, and that one choice is the only thing every layer reads. (Through
+  1.5 the tunnel quietly occupied the app's single proxy slot, so a provider marked "direct" still
+  left through it; 1.6.0 gives the three egresses one owner.)
+- **Explicit is explicit**: a provider you pointed at the tunnel or at the local proxy never falls
+  back on its own. When that route cannot be used the request stops with a sentence naming the
+  provider and the way out — "set to tunnel, but no tunnel is running: enable a node, or set this
+  provider back to direct". Nothing is silently re-routed to look healthy.
+- **Providers you left unset** follow the default: the tunnel while one is running, then the local
+  proxy while its switch is on and it has an address, then direct.
+- **Advanced: sing-box routing rules** for domain suffix / keyword / IP range / port matchers with
+  proxy / direct / block actions; add, delete, reorder, toggle. Built-in direct rules for major
+  provider endpoints can be disabled but not deleted; private ranges and loopback are always direct.
+- **Engine failure is fail-safe, not fail-silent**: the engine stops and the proxy slot goes back to
+  your manual setting, so nothing is left half-routed. Cold start never reconnects silently — the
+  last node is offered as an explicit "restore" action. No background keep-alive: the tunnel lives
+  and dies with the app process.
+- **Diagnostics**: every request records which egress it actually took, with the provider name, in a
+  copyable log — the direct answer to "so which way did it leave?".
 - Engine is **arm64-v8a only**; on 32-bit devices it reports "unsupported" and stays direct.
 
 **Composer and the "+" drawer**
@@ -308,11 +321,12 @@ release history.
   not "stable". In-app, those preset rows carry a "doc-only · not field-tested" badge; the project
   site uses the same wording.
 - **Tunnel engine**: arm64-v8a only (32-bit devices stay direct); no background keep-alive (the
-  tunnel dies with the process); no per-connection "which rule matched" visibility (the locked
-  sing-box version lacks that interface); routing rules have no JSON import/export yet. The engine
-  starts and stops on a real device (Android 17) as of 1.6.0; still unverified are the per-provider
-  egress comparison (direct / tunnel / local proxy) and image fetches that bypass routing — see
-  CHANGELOG 1.6.0.
+  tunnel dies with the process); no per-connection "which rule matched" visibility (the shipped
+  libbox exposes a command/log interface, not a per-connection rule tag); routing rules have no
+  JSON import/export yet. The engine starts and stops on a real device (Android 17) as of 1.6.0;
+  still unverified are the four per-provider egress checks (non-quick port persisting, auto-start
+  after a process kill, same egress three times in a row, an unreachable provider failing on direct
+  and succeeding through the tunnel) and image fetches that bypass routing — see CHANGELOG 1.6.0.
 - Video: no image-to-video, and no per-vendor billing display for video usage.
 
 ---
@@ -330,7 +344,7 @@ Released under the **GNU General Public License v3.0**, full text in [LICENSE](L
 - AndroidX, Compose, Room, OkHttp and other dependencies keep their own Apache-2.0 / MIT terms,
   listed in-app under About → open-source licences.
 - The optional tunnel engine is **sing-box / libbox** (Copyright SagerNet, **GPL-3.0**), built from
-  source at tag v1.12.9; build script, parameters and checksums are in [NOTICE.md](NOTICE.md).
+  source at tag v1.14.9; build script, parameters and checksums are in [NOTICE.md](NOTICE.md).
 
 If you redistribute this app or a modified version, keep these notices, state your changes, and
 provide the complete source under GPL-3.0.

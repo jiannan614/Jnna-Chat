@@ -19,7 +19,7 @@ Pipeline per weight:
 Usage (from the repo root):
     python scripts/build-app-font.py /path/to/inter-dir /path/to/misans-ttf-dir
 
-Sources (keep these in sync with development/字体-Inter-MiSans.md):
+Sources (keep these in sync with the font notes in the project wiki):
   * Inter  — https://github.com/rsms/inter (SIL OFL 1.1). TTF static weights, e.g. via the
              @expo-google-fonts/inter npm package.
   * MiSans — https://hyperos.mi.com/font/download (free for commercial use). MiSans.zip contains

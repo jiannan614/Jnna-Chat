@@ -50,10 +50,6 @@ test-classpath.txt
 # Working documents kept on the maintainer disk, never published.
 /HANDOFF.md
 /HANDOFF-*.md
-/development/**/交接-*.md
-/development/**/需求拆解-*.md
-/development/**/待落地-*.md
-/development/**/*交付说明.md
 /docs/*施工*.md
 /docs/*交接*.md
 /docs/厂商*.md

@@ -1,6 +1,6 @@
 # Jnna 架构说明
 
-**适用版本：1.5（`uk.jnna.chat`）**
+**适用版本：1.6（`uk.jnna.chat`）**
 本文描述**当前代码**的结构与所有权边界，不描述上游 Agora 的智能体平台。上游遗留的架构说明已随
 `docs/` 与相关模块契约一并清理；需要追溯上游设计时请查阅上游仓库。
 
@@ -295,21 +295,32 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
   记入 `unparsableFields` 并保留 `raw` 原文。节点存独立 DataStore `tunnel_nodes`，按
   `dedupeKey` 去重。REALITY（公钥 / short id）、uTLS 指纹、ALPN、WS Host、gRPC 服务名、
   SS 插件参数均结构化收敛，未知 query 键进 `unparsableFields` 而非静默丢弃。
-- **引擎**（`tunnel/LibboxTunnelEngine.kt`）：sing-box v1.12.9 源码自建的 `libbox.aar`
+- **引擎**（`tunnel/LibboxTunnelEngine.kt`）：sing-box v1.14.9 源码自建的 `libbox.aar`
   （仅 arm64-v8a，构建脚本与校验和见 NOTICE）。只起**本地 SOCKS inbound（127.0.0.1:动态端口）**，
   不使用 VpnService / TUN / `BIND_VPN_SERVICE`，只服务本应用自身请求。32 位设备先查
-  `Build.SUPPORTED_ABIS`，不支持则报本地化的「仅支持 arm64 设备」，保持直连。
+  `Build.SUPPORTED_ABIS`，不支持则报本地化的「仅支持 arm64 设备」，保持直连。1.14 起 libbox
+  没有进程内 `BoxService`，改为本地 gRPC 命令服务（`newCommandServer`）加只读日志客户端，
+  本应用据此适配；15 个 `PlatformInterface` 方法在出站路径上返回空对象而不是抛异常。
+- **按供应商出口**（`data/ProviderRoutingPolicy.kt`）：`DIRECT` / `TUNNEL` / `LOCAL_PROXY` 三选一，
+  按**供应商身份**（内置与预设 `preset:`，自定义 `custom:<id>`，改名不改键）存一个 map。
+  `resolve()` 是唯一判定点：显式选择的出口不可用时**抛** `TunnelRouteUnavailableException` /
+  `LocalProxyUnavailableException`，不静默回落；没选择的走 `defaultRoute()`（隧道在跑 → 本地
+  代理开关开且有地址 → 直连）。回环与私网段、`.local` / `.lan` / `.home` / `.internal` 一律直连。
+  1.5 及以前隧道直接占用 `HttpClient` 唯一代理槽，导致标了直连的供应商照样走隧道——这一点由本层
+  终结。`api/ProviderEgressLog.kt` 记录每条请求实际出口与供应商名，供「复制诊断信息」导出（不含
+  节点地址与 UUID）。`data/RoutingModeCodec.kt` 负责存储编码。
 - **生命周期**（`tunnel/TunnelEngineController.kt`）：停旧引擎 → `ServerSocket(0)` 探端口 →
-  `TunnelConfigBuilder` 生成配置 → 启引擎 → `HttpClient.setProxy(SOCKS)`。**任何失败都停引擎
-  并把代理槽位还给手动代理设置（失败即直连）**。启用中节点持久化在 `TunnelSelectionStore`，
-  冷启只提示恢复、不静默启动。无前台 Service：隧道与进程同生共死，不存在代理残留中间态。
+  `TunnelConfigBuilder` 生成配置 → 启引擎 → `HttpClient.setProxy(SOCKS)`。**引擎内部任何失败都
+  停引擎并把代理槽位还给手动代理设置（安全兜底）**；而「供应商显式要求走隧道」这一层不走兜底，
+  由出口判定层报错并说明下一步。启用中节点持久化在 `TunnelSelectionStore`，冷启只提示恢复、
+  不静默启动；启动时自动开启失败会明示，不静默。无前台 Service：隧道与进程同生共死。
 - **分流**（`data/TunnelRoutingRule.kt` / `TunnelRuleStore.kt`）：独立 DataStore `tunnel_rules`；
   `mergeRules` 纯函数，内置 12 个主流供应商端点直连规则**可关不可删**；私网段 / loopback 与
   `.local` 后缀强制前插 direct；`route.final = proxy`。端口规则解析失败整条丢弃（空 matcher
   会被引擎读成「匹配全部」）。用户规则可加 / 删 / 排序 / 开关，UI 在
   `ui/settings/SettingsTunnelRulesPage.kt`。
-- **已知边界**：无连接级「命中哪条规则」可解释性（v1.12.9 经典 BoxService 无该接口）；
-  规则导入导出（JSON）未做；引擎真机验证待完成（见 CHANGELOG 1.5 验证节）。
+- **已知边界**：无连接级「命中哪条规则」可解释性（随包 libbox 的命令/日志接口不提供连接级规则
+  标签）；规则导入导出（JSON）未做；四项真机对照与图片直连拉取未验（见 CHANGELOG 1.6.0）。
 
 ## 12. UI 层
 
@@ -348,11 +359,11 @@ DeepSeek flash 系声明 `[{"type":"deepseek_web_search"}]`；GLM 与星火 X2/X
 
 - `./gradlew :app:assembleFdroidRelease` 产出 release APK；`:app:compileFdroidReleaseKotlin` 可单独做编译检查。
 - **原生依赖仅一处**：`app/libs/libbox.aar`（预编译入库，普通 Gradle 构建无需网络与 Go 工具链）；
-  重建方式见 `scripts/build-libbox.ps1`（锁定 tag v1.12.9，gomobile bind，android/arm64）。
+  重建方式见 `scripts/build-libbox.ps1`（锁定 tag v1.14.9，gomobile bind，android/arm64）。
   应用本体仍无 NDK/CMake/JNI 源码。
 - `verifyKotlinFileSize`：手写 Kotlin 单文件上限 **800 行**，超限按职责拆分（基线见 `config/kotlin-source-size-baseline.txt`）。
 - 单元测试覆盖状态机、分支、导入导出、请求组装、源码合约（如启动路径无阻塞调用）。
-  当前基线：**2636 条 / 5 条历史遗留失败**（群迁移合约 / 消息来源 / 记忆操作卡 / 数据控制导入策略×2），
+  当前基线：**2730 条 / 5 条历史遗留失败**（群迁移合约 / 消息来源 / 记忆操作卡 / 数据控制导入策略×2），
   2026-12-11 实测（43 号包批次，比 42 号包批次多 51 条用例）零新增失败。
   其中 43 批次新增：隧道自检 5、诊断脱敏 6、本地代理测试 6、三选一策略 8、持久化编码 7、
   错误文案 3、宿主机导出钩子 1、配置回归 1、路由通电 2、诊断随复制 2。
