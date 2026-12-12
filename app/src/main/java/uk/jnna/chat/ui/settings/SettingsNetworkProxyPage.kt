@@ -35,6 +35,7 @@ import uk.jnna.chat.data.LocalProxyConfig
 import uk.jnna.chat.data.LocalProxyKind
 import uk.jnna.chat.data.LocalProxyTester
 import uk.jnna.chat.data.ProviderRoute
+import uk.jnna.chat.data.ProviderRoutingPolicy
 import uk.jnna.chat.data.ProviderRoutingStore
 import uk.jnna.chat.data.ProxyBypassModel
 import uk.jnna.chat.data.StartupAutoEnableStore
@@ -138,8 +139,10 @@ fun SettingsNetworkProxyPage(viewModel: ChatViewModel, onBack: () -> Unit) {
         }
     }
     val customRefs = customProviders.map { it.name to it.providerId }
+    // 52: rows are the providers that exist, keyed exactly as the request path keys them. Recomputed
+    // when the provider list or its endpoints change, since both feed the identity map.
     val routingRowsForPage = remember(customRefs, providerBaseUrls) {
-        routingRows(customRefs, providerBaseUrls)
+        routingRows(ProviderRoutingPolicy.identityEntries(), providerBaseUrls)
     }
     val localProxyConfig = remember(proxyType, proxyHost, proxyPort) {
         LocalProxyConfig(

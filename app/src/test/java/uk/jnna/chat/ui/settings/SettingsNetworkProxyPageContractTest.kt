@@ -93,6 +93,9 @@ class SettingsNetworkProxyPageContractTest {
         val page = pageSources()
         assertTrue(page.contains("ProviderRoutingSection("))
         assertTrue(page.contains("routingStore.setMode("))
+        // 52: the tap has to store under the row's own key — the same key its requests look up.
+        // Writing any other key is the reported defect: 隧道 selected, request still direct.
+        assertTrue(page.contains("routingStore.setMode(row.key, route)"))
         assertFalse(page.contains("R.string.provider_entry_summary"))
     }
 
@@ -139,8 +142,10 @@ class SettingsNetworkProxyPageContractTest {
             "tunnel_compat_running", "tunnel_compat_untried", "tunnel_compat_current",
             "tunnel_compat_node_default", "tunnel_compat_reset",
             "provider_entry_title", "provider_entry_summary",
+            // 52: the routing list is the running providers, so it can legitimately be empty.
+            "provider_routing_empty",
         )
-        assertEquals(46, newKeys.size)
+        assertEquals(47, newKeys.size)
 
         val en = stringResources("")
         val zh = stringResources("-zh")

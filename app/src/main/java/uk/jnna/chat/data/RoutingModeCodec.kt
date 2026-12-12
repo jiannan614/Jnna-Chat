@@ -60,4 +60,27 @@ internal object RoutingModeCodec {
         val allowed = existingIds.mapTo(mutableSetOf()) { ProviderRoutingPolicy.customKey(it) }
         return modes.filterKeys { key -> !key.startsWith("custom:") || key in allowed }
     }
+
+    /**
+     * 52: follows a choice that an earlier build stored under a **preset** key onto the key the
+     * provider actually runs under.
+     *
+     * The connection page used to draw a row per preset and store under `preset:<display name>`, while
+     * a provider created from that preset sends its requests under `custom:custom-provider-<uuid>`.
+     * Nothing read the preset key, so "已选隧道" and "proxy=DIRECT" were both true at once. When both
+     * keys hold a choice the running key wins and the preset key is dropped, so the table never keeps
+     * a key two places could disagree about.
+     */
+    fun adoptPresetKeys(
+        modes: Map<String, ProviderRoute>,
+        identities: Map<String, String>,
+    ): Map<String, ProviderRoute> {
+        var next = modes
+        identities.forEach { (name, key) ->
+            val preset = ProviderRoutingPolicy.presetKey(name)
+            if (key == preset || next[preset] == null) return@forEach
+            next = if (next[key] == null) rename(next, preset, key) else next - preset
+        }
+        return next
+    }
 }

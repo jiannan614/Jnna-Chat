@@ -85,4 +85,39 @@ class RoutingModeCodecTest {
         assertEquals(after, ProviderRoutingPolicy.keyOf("New name"))
         ProviderRoutingPolicy.updateIdentities(emptyMap())
     }
+
+    @Test
+    fun `a preset key written by an older build moves onto the key the provider runs under`() {
+        // 52: the choice was stored as `preset:Gemini (Google)` while the provider runs as
+        // `custom:custom-provider-<uuid>`. Without this migration the fix would leave the visible
+        // selection sitting under a key nothing reads.
+        val preset = ProviderRoutingPolicy.presetKey("Gemini (Google)")
+        val custom = ProviderRoutingPolicy.customKey("custom-provider-2b0d1c9e")
+        val migrated = RoutingModeCodec.adoptPresetKeys(
+            mapOf(preset to ProviderRoute.TUNNEL),
+            mapOf("Gemini (Google)" to custom),
+        )
+        assertEquals(mapOf(custom to ProviderRoute.TUNNEL), migrated)
+    }
+
+    @Test
+    fun `the key the provider runs under wins when both hold a choice`() {
+        val preset = ProviderRoutingPolicy.presetKey("Claude (Anthropic)")
+        val custom = ProviderRoutingPolicy.customKey("custom-provider-aaaa")
+        val migrated = RoutingModeCodec.adoptPresetKeys(
+            mapOf(preset to ProviderRoute.LOCAL_PROXY, custom to ProviderRoute.TUNNEL),
+            mapOf("Claude (Anthropic)" to custom),
+        )
+        assertEquals(mapOf(custom to ProviderRoute.TUNNEL), migrated)
+    }
+
+    @Test
+    fun `a preset that really runs as a preset keeps its own key`() {
+        val preset = ProviderRoutingPolicy.presetKey("DeepSeek")
+        val untouched = RoutingModeCodec.adoptPresetKeys(
+            mapOf(preset to ProviderRoute.TUNNEL),
+            mapOf("DeepSeek" to preset),
+        )
+        assertEquals(mapOf(preset to ProviderRoute.TUNNEL), untouched)
+    }
 }

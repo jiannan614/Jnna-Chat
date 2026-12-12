@@ -502,27 +502,24 @@ class ProviderRegistry(
     private fun routingStore(): uk.jnna.chat.data.ProviderRoutingStore? = providerRoutingStore
 
     /**
-     * Runtime name → routing key. Built-in and preset providers use [ProviderRoutingPolicy.presetKey];
-     * a custom provider uses its stable id, which is why a rename cannot lose the choice.
+     * Runtime name → routing key, built from the providers that actually exist in the registry.
+     *
+     * 52: the map is the *only* source the connection page lists from, and it is published from
+     * [providers] rather than from a table of presets. A preset-created provider runs under
+     * `custom:custom-provider-<uuid>`; while the page drew preset rows, the choice was written under
+     * `preset:<display name>` and no request ever read it.
      */
-    private fun publishRoutingIdentities(custom: List<uk.jnna.chat.data.CustomProviderConfig>) {
+    private suspend fun publishRoutingIdentities(custom: List<uk.jnna.chat.data.CustomProviderConfig>) {
         val next = mutableMapOf<String, String>()
-        // Built-in protocol providers (DeepSeek / OpenAI / Google / Anthropic) and every preset the
-        // page lists share the preset key space; the display name is their identity and is fixed by
-        // the build, so a preset key never moves.
-        listOf(
-            uk.jnna.chat.util.Constants.PROVIDER_DEEPSEEK,
-            uk.jnna.chat.util.Constants.PROVIDER_OPENAI,
-            uk.jnna.chat.util.Constants.PROVIDER_GOOGLE,
-            uk.jnna.chat.util.Constants.PROVIDER_ANTHROPIC,
-        ).forEach { name -> next[name] = uk.jnna.chat.data.ProviderRoutingPolicy.presetKey(name) }
-        (uk.jnna.chat.data.ProviderPresets.displayNames +
-            uk.jnna.chat.data.ProtocolProviderPresets.displayNames)
-            .forEach { name -> next[name] = uk.jnna.chat.data.ProviderRoutingPolicy.presetKey(name) }
+        builtInProviders.keys.forEach { name ->
+            next[name] = uk.jnna.chat.data.ProviderRoutingPolicy.presetKey(name)
+        }
         custom.forEach { config ->
             next[config.name] = uk.jnna.chat.data.ProviderRoutingPolicy.customKey(config.providerId)
         }
         uk.jnna.chat.data.ProviderRoutingPolicy.updateIdentities(next)
+        // A choice an earlier build stored against a preset row follows the provider to its real key.
+        routingStore()?.adoptPresetKeys(next)
     }
 
     private suspend fun collectCredentialChanges() {

@@ -60,12 +60,20 @@ data class LocalProxyConfig(
  *
  * [explicit] separates "the user chose this" from "this is what happens when nobody chose", which is
  * the difference between a setting that is broken and a default that is doing its job.
+ *
+ * 52 added the three fields a 隧道选过却不生效 report needs: the **storage key** the runtime name was
+ * mapped to, the **mode stored under that key**, and whether the name is registered at all. When the
+ * page wrote `preset:Gemini (Google)` and the request looked up `custom:custom-provider-<uuid>`, the
+ * export could only say "直连" — the two keys were never both in one line.
  */
 data class EgressDecision(
     val provider: String,
     val route: ProviderRoute,
     val explicit: Boolean,
     val detail: String,
+    val key: String = "",
+    val storedMode: ProviderRoute? = null,
+    val identityFound: Boolean = false,
 )
 
 /**
@@ -142,6 +150,31 @@ object ProviderRoutingPolicy {
 
     /** The routing key a runtime provider name resolves to. */
     fun keyOf(providerId: String): String = identities[providerId] ?: providerId
+
+    /** True when this runtime name is registered, i.e. its key came from [updateIdentities]. */
+    fun isRegistered(providerId: String?): Boolean =
+        !providerId.isNullOrBlank() && identities.containsKey(providerId)
+
+    /**
+     * Every running provider as `runtime name → routing key`, in registration order.
+     *
+     * 52: this — not a table of presets — is what the connection section lists. The page used to
+     * draw one row per preset with a `preset:<display name>` key, while a provider created from that
+     * preset runs under `custom:custom-provider-<uuid>`; the row and the request never shared a key,
+     * so the choice was written where nothing reads it.
+     */
+    fun identityEntries(): Map<String, String> = identities.toMap()
+
+    /**
+     * Stored choices that no running provider points at — a choice that exists but can never be read.
+     *
+     * Printed in the diagnostics export, because an orphaned key is exactly what "I selected the
+     * tunnel and it still goes direct" looks like from the inside.
+     */
+    fun orphanModeKeys(): Set<String> {
+        val live = identities.values.toSet()
+        return modes.keys.filterNot { it in live }.toSet()
+    }
 
     /** Stable key for a custom provider, so its mode survives renames and endpoint edits. */
     fun customKey(stableId: String): String = "custom:$stableId"
@@ -222,12 +255,31 @@ object ProviderRoutingPolicy {
     fun explain(providerId: String?, baseUrl: String? = null): EgressDecision {
         val name = providerId ?: "(未命名请求)"
         if (providerId.isNullOrBlank()) {
-            return EgressDecision(name, ProviderRoute.DIRECT, explicit = false, detail = "没有供应商身份，按直连")
+            return EgressDecision(
+                provider = name,
+                route = ProviderRoute.DIRECT,
+                explicit = false,
+                detail = "没有供应商身份，按直连",
+                key = "",
+                storedMode = null,
+                identityFound = false,
+            )
         }
+        val key = keyOf(providerId)
+        val registered = identities.containsKey(providerId)
+        val stored = modes[key]
         if (isLocalEndpoint(baseUrl)) {
-            return EgressDecision(name, ProviderRoute.DIRECT, explicit = false, detail = "本机或局域网地址，始终直连")
+            return EgressDecision(
+                provider = name,
+                route = ProviderRoute.DIRECT,
+                explicit = false,
+                detail = "本机或局域网地址，始终直连",
+                key = key,
+                storedMode = stored,
+                identityFound = registered,
+            )
         }
-        val explicit = explicitModeOf(providerId)
+        val explicit = stored
         return try {
             val route = resolve(providerId, baseUrl)
             EgressDecision(
@@ -236,8 +288,12 @@ object ProviderRoutingPolicy {
                 explicit = explicit != null,
                 detail = when {
                     explicit != null -> "按这家供应商的选择"
+                    !registered -> "未登记的分流键：没有选择记在这个名字上，按直连"
                     else -> "未单独设置，默认直连"
                 },
+                key = key,
+                storedMode = stored,
+                identityFound = registered,
             )
         } catch (failure: IllegalStateException) {
             EgressDecision(
@@ -245,6 +301,9 @@ object ProviderRoutingPolicy {
                 route = explicit ?: ProviderRoute.DIRECT,
                 explicit = true,
                 detail = "无法按设置出去：" + (failure.message ?: "原因未知"),
+                key = key,
+                storedMode = stored,
+                identityFound = registered,
             )
         }
     }

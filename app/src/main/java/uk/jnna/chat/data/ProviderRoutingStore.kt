@@ -88,6 +88,24 @@ class ProviderRoutingStore(private val context: Context) {
         }
     }
 
+    /**
+     * 52: moves a choice stored under a preset key onto the key that provider actually runs under.
+     *
+     * Called right after the identity map is published, so a selection made against the old preset
+     * row starts being read by the request path instead of sitting in the table unread.
+     */
+    suspend fun adoptPresetKeys(identities: Map<String, String>) {
+        if (identities.isEmpty()) return
+        context.providerRoutingDataStore.edit { preferences ->
+            val current = RoutingModeCodec.decode(preferences[MODES_KEY], preferences[LEGACY_SWITCHES_KEY])
+            val next = RoutingModeCodec.adoptPresetKeys(current, identities)
+            if (next != current) {
+                preferences[MODES_KEY] = RoutingModeCodec.encode(next)
+                preferences.remove(LEGACY_SWITCHES_KEY)
+            }
+        }
+    }
+
     suspend fun setLocalProxy(config: LocalProxyConfig?) {
         context.providerRoutingDataStore.edit { preferences ->
             if (config == null || !config.isUsable) {

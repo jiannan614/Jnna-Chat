@@ -256,4 +256,54 @@ class ProviderRoutingWiringTest {
         val lines = ProviderEgressLog.snapshot().map { it.detail }
         assertTrue("失败也要留证据", lines.any { it.contains("出口不可用") })
     }
+
+    @Test
+    fun `自定义实例按自己的键取出口_记录里键与存储和实际一致`() {
+        // 52 regression from a device: the request was written as `proxy=DIRECT` although 隧道 was
+        // selected. The row had been stored under a preset-shaped key while this provider runs under
+        // its own custom key, so the choice was never read. Here the choice lives under the key the
+        // provider actually runs under, and the record has to name all three values.
+        val runtimeName = "Gemini (Google)"
+        val key = ProviderRoutingPolicy.customKey("custom-provider-2b0d1c9e")
+        ProviderRoutingPolicy.updateIdentities(mapOf(runtimeName to key))
+        startTunnel()
+        ProviderRoutingPolicy.updateModes(mapOf(key to ProviderRoute.TUNNEL))
+
+        val client = HttpClient.callFactoryFor(runtimeName)
+        assertEquals(ProviderRoute.TUNNEL, ProviderRoutingPolicy.resolve(runtimeName))
+        assertEquals(
+            tunnelPort,
+            ((client.proxy!!.address() as java.net.InetSocketAddress)).port,
+        )
+
+        val entry = ProviderEgressLog.snapshot().last { it.provider == runtimeName }
+        assertEquals(key, entry.key)
+        assertEquals(ProviderRoute.TUNNEL, entry.storedMode)
+        assertEquals(ProviderRoute.TUNNEL, entry.route)
+        assertEquals(true, entry.identityFound)
+        val line = entry.line()
+        assertTrue("行里要能直接看出键", line.contains("键 $key（登记）"))
+        assertTrue("行里要能直接看出存的出口", line.contains("存储 隧道"))
+        ProviderRoutingPolicy.updateIdentities(emptyMap())
+    }
+
+    @Test
+    fun `诊断段开头列出分流表_键与存储的出口对不上时点名`() {
+        val runtimeName = "Claude (Anthropic)"
+        val key = ProviderRoutingPolicy.customKey("custom-provider-aaaa")
+        ProviderRoutingPolicy.updateIdentities(mapOf(runtimeName to key))
+        startTunnel()
+        // A choice parked under a key nothing reads: this is exactly what the reported build produced.
+        ProviderRoutingPolicy.updateModes(
+            mapOf(ProviderRoutingPolicy.presetKey(runtimeName) to ProviderRoute.TUNNEL),
+        )
+        HttpClient.callFactoryFor(runtimeName)
+
+        val section = ProviderEgressLog.diagnosticsSection()
+        assertTrue(section.contains("路由判定"))
+        assertTrue("分流表要逐条列出键", section.contains(key))
+        assertTrue("存了没人读的键要点名", section.contains("孤儿"))
+        assertEquals(ProviderRoute.DIRECT, ProviderRoutingPolicy.resolve(runtimeName))
+        ProviderRoutingPolicy.updateIdentities(emptyMap())
+    }
 }

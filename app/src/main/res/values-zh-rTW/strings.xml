@@ -1001,6 +1001,7 @@
     <string name="provider_routing_summary">哪些供應商走隧道</string>
     <string name="provider_routing_intro">每家單獨選出口，預設直連。選了通道或本機代理但出口還沒準備好時，請求會直接報錯並說明原因，不會偷偷改成直連。本機與區域網路端點始終直連。</string>
     <string name="provider_routing_group">供應商</string>
+    <string name="provider_routing_empty">還沒有供應商。先在供應商設定裡新增一個；這一頁只列 App 真正在跑的供應商。</string>
     <string name="provider_routing_status_direct">直連</string>
     <string name="provider_routing_status_tunnel">經隧道</string>
     <string name="provider_routing_status_tunnel_down">通道未執行</string>

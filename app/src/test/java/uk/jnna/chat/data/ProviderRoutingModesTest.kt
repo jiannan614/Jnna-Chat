@@ -3,6 +3,7 @@ package uk.jnna.chat.data
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
@@ -62,6 +63,76 @@ class ProviderRoutingModesTest {
         assertEquals(ProviderRoute.DIRECT, decision.route)
         assertEquals(false, decision.explicit)
         assertEquals("未单独设置，默认直连", decision.detail)
+    }
+
+    @Test
+    fun `a preset-created provider is routed by its custom key, not by a preset row`() {
+        // 52 regression, the one reported from a device: 隧道 was selected, the Gemini request left
+        // 直连. The page stored `preset:Gemini (Google)` (one row per preset) while the provider that
+        // was created from that preset sends under `custom:custom-provider-<uuid>`. Both halves are
+        // asserted here so the pair can never drift apart again.
+        val stableId = "custom-provider-2b0d1c9e-8f4a-4c1b-9a3d-5e6f7a8b9c0d"
+        val runtimeName = "Gemini (Google)"
+        ProviderRoutingPolicy.updateIdentities(
+            mapOf(runtimeName to ProviderRoutingPolicy.customKey(stableId)),
+        )
+        ProviderRoutingPolicy.updateTunnelReady(true)
+
+        // The preset-shaped key is a key nothing reads: it must not move the request.
+        ProviderRoutingPolicy.updateModes(
+            mapOf(ProviderRoutingPolicy.presetKey(runtimeName) to ProviderRoute.TUNNEL),
+        )
+        assertEquals(ProviderRoute.DIRECT, ProviderRoutingPolicy.resolve(runtimeName))
+        assertEquals(
+            listOf(ProviderRoutingPolicy.presetKey(runtimeName)),
+            ProviderRoutingPolicy.orphanModeKeys().toList(),
+        )
+
+        // The key the provider actually runs under is the one that carries the choice.
+        ProviderRoutingPolicy.updateModes(
+            mapOf(ProviderRoutingPolicy.customKey(stableId) to ProviderRoute.TUNNEL),
+        )
+        assertEquals(ProviderRoute.TUNNEL, ProviderRoutingPolicy.resolve(runtimeName))
+        assertEquals(emptySet<String>(), ProviderRoutingPolicy.orphanModeKeys())
+        val decision = ProviderRoutingPolicy.explain(runtimeName)
+        assertEquals(ProviderRoutingPolicy.customKey(stableId), decision.key)
+        assertEquals(ProviderRoute.TUNNEL, decision.storedMode)
+        assertEquals(ProviderRoute.TUNNEL, decision.route)
+        assertEquals(true, decision.identityFound)
+        assertEquals(true, decision.explicit)
+    }
+
+    @Test
+    fun `an unregistered name says so instead of pretending a choice was read`() {
+        // The export has to be able to show "this request never had a key", which is what a rename or
+        // a provider created while the identity map was stale looks like.
+        val decision = ProviderRoutingPolicy.explain("Some Provider nobody registered")
+        assertEquals("Some Provider nobody registered", decision.key)
+        assertEquals(null, decision.storedMode)
+        assertEquals(false, decision.identityFound)
+        assertEquals(ProviderRoute.DIRECT, decision.route)
+        assertTrue(decision.detail.contains("未登记"))
+    }
+
+    @Test
+    fun `the routing table is the identity map, so a row always has a key a request can hit`() {
+        ProviderRoutingPolicy.updateIdentities(
+            mapOf(
+                customName to ProviderRoutingPolicy.customKey(customId),
+                presetName to ProviderRoutingPolicy.customKey("custom-provider-x"),
+            ),
+        )
+        val entries = ProviderRoutingPolicy.identityEntries()
+        assertEquals(
+            mapOf(
+                customName to ProviderRoutingPolicy.customKey(customId),
+                presetName to ProviderRoutingPolicy.customKey("custom-provider-x"),
+            ),
+            entries,
+        )
+        entries.forEach { (name, key) ->
+            assertEquals("a row's key must be the key its own requests read", key, ProviderRoutingPolicy.keyOf(name))
+        }
     }
 
     @Test

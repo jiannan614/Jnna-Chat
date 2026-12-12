@@ -258,6 +258,25 @@ class SettingsNetworkProxyPageLayoutContractTest {
         assertTrue(routing.contains("provider_routing_status_tunnel_down"))
     }
 
+    @Test
+    fun `the rows come from the running providers, never from a table of presets`() {
+        // 52: `preset:<display name>` was the reported bug — the row wrote a key no request read, so
+        // 隧道 looked selected while the request went direct. The list must be built from the same
+        // identity map the request path resolves through.
+        val routing = source("SettingsProviderRoutingSection.kt")
+        val page = source("SettingsNetworkProxyPage.kt")
+        assertTrue(
+            "rows must be built from the identity map",
+            routing.contains("identities: Map<String, String>"),
+        )
+        assertTrue(page.contains("ProviderRoutingPolicy.identityEntries()"))
+        listOf("presetKey(", "OpenAiCompatiblePresets", "ProtocolProviderPresets", "ProviderPresets")
+            .forEach { forbidden ->
+                assertFalse("the section must not invent keys/tables: $forbidden", routing.contains(forbidden))
+            }
+        assertTrue("an empty list has to say something", routing.contains("provider_routing_empty"))
+    }
+
     private fun sourceFile(relativePath: String): File {
         var directory = File(requireNotNull(System.getProperty("user.dir"))).absoluteFile
         repeat(8) {
