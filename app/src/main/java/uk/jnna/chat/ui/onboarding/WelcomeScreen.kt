@@ -120,7 +120,7 @@ fun WelcomeScreen(
 
     // ── Onboarding state ──
     // The built-in adapter first, then every preset, then whatever the user added by hand. One
-    // flat list on purpose (决定 V): the build ships to a global audience, so no vendor is
+    // flat list on purpose: the build ships to a global audience, so no vendor is
     // promoted or demoted by where its service happens to be operated.
     val builtInProviders = listOf(Constants.PROVIDER_DEEPSEEK)
     // Same list as Settings → Providers: every adapted vendor plus the local Ollama endpoint.

@@ -17,9 +17,9 @@ data class RunMessagePresentation(
  * Edit and Regenerate are two independent structural branch dimensions:
  *
  *  - edited USER messages are siblings under the preceding message, so their selector belongs
- *    only to the generation's input;
+ *  only to the generation's input;
  *  - regenerated MODEL roots are siblings under one shared USER input, so their selector belongs
- *    only to the selected generation's terminal output.
+ *  only to the selected generation's terminal output.
  *
  * Each real USER and each durable Assistant Run boundary starts a generation. The USER and the
  * last ordinary assistant in each boundary expose actions. Compact and synthetic tool/result rows never expose their own bars.

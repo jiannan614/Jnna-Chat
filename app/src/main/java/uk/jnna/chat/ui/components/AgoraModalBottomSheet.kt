@@ -25,7 +25,7 @@ internal const val AGORA_SHEET_PANE_TAG = "agoraSheetPane"
  * The app's modal bottom sheet: one window setup, one pane, one blur probe.
  *
  * Every direct `ModalBottomSheet` call used to repeat the same four lines — transparent container,
- * `agoraSheetGlass()` on the modifier, edge-to-edge, kill the system dim — and they had already
+ * `agoraSheetGlass` on the modifier, edge-to-edge, kill the system dim — and they had already
  * drifted. It also could not blur its backdrop, because the glass modifier is *evaluated* at the
  * call site (in the activity window) while it is *applied* inside the sheet's own window.
  *

@@ -139,7 +139,7 @@ internal object MemoryPromptSection {
 
     /**
      * @param autoWrite false keeps the read-only half: every memory list is still injected, but the
-     *   model is not told it may write (the owner may only want recall, not new rows).
+     *  model is not told it may write (the owner may only want recall, not new rows).
      * @param profile global user-profile fields; rendered in whitelist order, empty fields skipped.
      * @param globalRows enabled global events (`scope = user:local`), any order; sorted here.
      * @param sourceNames group member id → display name, for conversation-row provenance.

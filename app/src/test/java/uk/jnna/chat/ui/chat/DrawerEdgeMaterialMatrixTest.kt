@@ -38,7 +38,7 @@ import uk.jnna.chat.ui.theme.glassMaterialSpec
  *  - the last pixel of the right edge has to be the backdrop again (the fade reached zero);
  *  - the fade band must be a ramp, never a step (a step *is* the visible vertical line);
  *  - the top, left and bottom edges must not be brighter than the pane a few dp inside — that
- *    difference is exactly what a 1 dp hairline or a rim stroke looks like.
+ *  difference is exactly what a 1 dp hairline or a rim stroke looks like.
  *
  * The 20 dp overscan is why the last three can pass: the plate's outline is drawn off-screen.
  */

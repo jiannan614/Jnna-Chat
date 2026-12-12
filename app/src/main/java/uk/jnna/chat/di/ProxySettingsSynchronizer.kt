@@ -13,7 +13,7 @@ import uk.jnna.chat.data.repository.SettingsRepository
 import uk.jnna.chat.util.DebugLog
 
 /**
- * G18 / 48: the one bridge between the network page's proxy fields and the live routing layer.
+ * the one bridge between the network page's proxy fields and the live routing layer.
  *
  * **48 merged two proxies into one.** There used to be two independent configurations: seven
  * `settings.proxy*` keys that were applied to every request through a global proxy slot, and a
@@ -28,10 +28,10 @@ import uk.jnna.chat.util.DebugLog
  * Two rules it must never break:
  *
  *  - **Invalid means unavailable, not broken.** A blank host or a port outside `1..65535` makes the
- *    local proxy unusable; the policy then refuses 走本地代理 with a sentence the user can act on
- *    instead of dialing something that cannot answer.
- *  - **Bypass is additive safety.** Loopback and the private ranges are always kept (决定 F): a user
- *    who points a provider at their own proxy must still reach a local Ollama.
+ *  local proxy unusable; the policy then refuses 走本地代理 with a sentence the user can act on
+ *  instead of dialing something that cannot answer.
+ *  - **Bypass is additive safety.** Loopback and the private ranges are always kept: a user
+ *  who points a provider at their own proxy must still reach a local Ollama.
  */
 class ProxySettingsSynchronizer(
     private val settings: SettingsRepository,
@@ -112,7 +112,7 @@ class ProxySettingsSynchronizer(
     )
 
     companion object {
-        /** Loopback and RFC1918 ranges, always bypassed (决定 F). */
+        /** Loopback and RFC1918 ranges, always bypassed. */
         val MANDATORY_BYPASS = listOf(
             "localhost",
             "127.0.0.1",

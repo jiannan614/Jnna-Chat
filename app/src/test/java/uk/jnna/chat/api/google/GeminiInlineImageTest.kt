@@ -12,7 +12,7 @@ import uk.jnna.chat.api.StreamEvent
 import uk.jnna.chat.model.ModelThinkingCapabilities
 
 /**
- * W5 · G14 范式 B: a Gemini image tier answers inside the chat turn.
+ *  · 范式 B: a Gemini image tier answers inside the chat turn.
  *
  * The body must ask for the image modality (without it the reply is text only and reads as a
  * refusal to draw), and the parser must collect the image parts without inventing a new event for

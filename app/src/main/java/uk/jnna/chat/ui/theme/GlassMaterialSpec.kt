@@ -17,9 +17,9 @@ import androidx.compose.ui.unit.dp
  *
  * Now a material is a row in this table:
  *  - [GlassMaterialSpec.family] picks the painter (refraction or film) — the two-path split is a
- *    decision paid for in bug reports and is **kept**;
+ *  decision paid for in bug reports and is **kept**;
  *  - the capability fields (`blursBehind`, `drawerFeatherCap`, …) answer "what is this material's
- *    character" so call sites stop guessing;
+ *  character" so call sites stop guessing;
  *  - the paint fields carry every number, so a painter contains arithmetic and no tuning.
  *
  * Rule for the next person: to make a pane look different, change a spec field or add a
@@ -232,7 +232,7 @@ internal data class GlassIntent(
  * shoulder, an inner bloom and a darker bottom edge for thickness.
  *
  * Numbers are copied verbatim from the painter's old hardcodes, so this row is a refactor and not a
- * restyle — see the migration table in `docs/GUI与主题打磨-需求对接.md` §8.
+ * restyle.
  */
 private val LiquidSpec = GlassMaterialSpec(
     style = GlassStyle.LIQUID,

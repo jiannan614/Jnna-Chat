@@ -12,7 +12,7 @@ import uk.jnna.chat.data.TunnelRoutingRule
 import uk.jnna.chat.data.TunnelType
 
 /**
- * T-E4/T-E7: the controller's contract, exercised against a fake engine.
+ * the controller's contract, exercised against a fake engine.
  *
  * What is asserted is not "the engine works" — no JVM test can say that — but the part that decides
  * what the user experiences when it does not: the proxy is handed over only after a successful

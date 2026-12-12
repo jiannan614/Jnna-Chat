@@ -22,7 +22,7 @@ enum class CustomEndpointProtocol(val wireValue: String) {
          *
          * OpenAI-compatible is the adapter that has existed all along. Google and Anthropic are the
          * vendors' **native** protocols: a config, its keys and its base URL can be stored for them,
-         * and their providers are wired later in this same batch (G11 / G12). Until those land,
+         * and their providers are wired later in this same batch. Until those land,
          * [createCustomProvider] still returns null for both, so a native-protocol record cannot
          * chat or sync models yet — the entry exists so a user can prepare the endpoint instead of
          * being told the vendor is unsupported.

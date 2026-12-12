@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * 群聊大修 §10.1: 45 → 46 adds five columns and rewrites nothing.
+ * Group model: 45 → 46 adds five columns and rewrites nothing.
  *
  * The dangerous part of a group migration is not the `ALTER` itself but what an upgraded row may
  * gain: `imageGeneration` must stay off and `sortOrder` must stay 0, otherwise an upgrade would

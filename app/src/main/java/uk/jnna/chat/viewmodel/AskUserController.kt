@@ -22,11 +22,11 @@ import java.util.concurrent.atomic.AtomicLong
  * A request is either blocking or not, and that choice belongs to the caller:
  *
  * - blocking: the tool call suspends until the answer arrives. There is no timeout, because a
- *   question the user has not seen yet must not decide itself; stopping the generation is what ends
- *   an unwanted wait.
+ *  question the user has not seen yet must not decide itself; stopping the generation is what ends
+ *  an unwanted wait.
  * - non-blocking: the tool call returns at once and the model keeps working. The answer is
- *   published through [deferredAnswers] and reaches the model as a queued user message, the same
- *   path a message typed during a generation takes.
+ *  published through [deferredAnswers] and reaches the model as a queued user message, the same
+ *  path a message typed during a generation takes.
  */
 class AskUserController {
     data class Request(

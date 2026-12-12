@@ -14,14 +14,14 @@ import uk.jnna.chat.model.ModelThinkingCapability
  * Three rules the whole table depends on:
  *
  *  1. **Model-level overrides vendor-level.** One endpoint routinely serves models with different
- *     enums (TokenHub hosts Hy3, Hy4, DeepSeek and GLM; Ark hosts Doubao, DeepSeek and GLM;
- *     Moonshot ships K2.x with an object switch and K3 with an effort enum only). Every model-aware
- *     lookup falls back to the vendor default, so a brand-new model id still gets a usable slider.
+ *  enums (TokenHub hosts Hy3, Hy4, DeepSeek and GLM; Ark hosts Doubao, DeepSeek and GLM;
+ *  Moonshot ships K2.x with an object switch and K3 with an effort enum only). Every model-aware
+ *  lookup falls back to the vendor default, so a brand-new model id still gets a usable slider.
  *  2. **An unlisted model never means "no control".** It falls back to the vendor entry, which is
- *     what every model got before this table existed.
+ *  what every model got before this table existed.
  *  3. **Absent means absent.** When a vendor documents no value for a field, the entry sends
- *     nothing rather than a plausible-looking guess: an unknown enum is a 400, a missing field is
- *     the vendor's own default.
+ *  nothing rather than a plausible-looking guess: an unknown enum is a 400, a missing field is
+ *  the vendor's own default.
  */
 internal object VendorDialectTable {
 

@@ -75,7 +75,7 @@ class CustomOpenAiProvider(
                 thinkingBudget = resolved.budgetTokens,
             )
 
-            // AUTO cannot reach here (resolve() infers it away); listing it keeps the branch total.
+            // AUTO cannot reach here (resolve infers it away); listing it keeps the branch total.
             ThinkingDialect.REASONING_EFFORT, ThinkingDialect.AUTO -> {
                 val effort = if (resolved.disabled) {
                     "none".takeIf { resolved.capability.supportsEffort }

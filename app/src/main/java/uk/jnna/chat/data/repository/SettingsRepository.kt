@@ -474,7 +474,7 @@ class SettingsRepository(
         }
     }
 
-    /** 决定 W: writes a dialect the user picked; nothing calls it on load or import (a pin is user data). */
+    /** writes a dialect the user picked; nothing calls it on load or import (a pin is user data). */
     fun setCustomProviderVendorFlavor(name: String, flavor: VendorFlavor) {
         if (!CustomProviderNamePolicy.isAllowed(name)) return
         scope.launch { settingsManager.saveCustomProviders(updateCustomProvider(name) { it.copy(vendorFlavor = flavor) }) }

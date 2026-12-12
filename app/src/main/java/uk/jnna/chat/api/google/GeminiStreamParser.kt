@@ -21,11 +21,11 @@ import uk.jnna.chat.model.TokenUsage
  * reason at once. Each frame is projected onto the app's existing [StreamEvent] set — no
  * protocol-specific event reaches the pipeline:
  *
- *  - `parts[].text`                    → [StreamEvent.TextChunk]
+ *  - `parts[].text` → [StreamEvent.TextChunk]
  *  - `parts[].text` with `thought:true` → [StreamEvent.ThoughtChunk]
- *  - `parts[].functionCall`            → [StreamEvent.ToolCallRequest]
- *  - `groundingMetadata`               → [StreamEvent.CitationUpdate] (+ a hosted-tool segment)
- *  - `usageMetadata`                   → [StreamEvent.UsageUpdate]
+ *  - `parts[].functionCall` → [StreamEvent.ToolCallRequest]
+ *  - `groundingMetadata` → [StreamEvent.CitationUpdate] (+ a hosted-tool segment)
+ *  - `usageMetadata` → [StreamEvent.UsageUpdate]
  *  - `finishReason` / `promptFeedback.blockReason` / `error` → terminal marker or a held error
  *
  * Completion is proven by `finishReason`, never by socket EOF: a relay that cuts the connection

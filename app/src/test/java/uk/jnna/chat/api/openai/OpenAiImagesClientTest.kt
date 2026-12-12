@@ -508,7 +508,7 @@ class OpenAiImagesClientTest {
         assertEquals(0, folder.root.listFiles()?.size ?: 0)
     }
 
-    // ---- 决定 L: the vendor's own error text, plus one Chinese note for the account gate -----
+    // the vendor's own error text, plus one Chinese note for the account gate -----
 
     @Test
     fun `the verification gate keeps the vendor wording and adds the Chinese note`() = runBlocking {

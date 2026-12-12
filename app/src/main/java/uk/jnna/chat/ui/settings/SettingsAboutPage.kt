@@ -32,11 +32,11 @@ private const val AUTHOR_WEBSITE = "https://agora.newoether.com"
  *
  * Two halves, both required:
  *  - the story of this build in five blocks — why it exists, what it is, what was rebuilt, where
- *    the legal boundary sits, and what it is not;
+ *  the legal boundary sits, and what it is not;
  *  - the GPL-3.0 attribution this derivative work must carry: upstream author, repository and
- *    website, a statement that this is a modified version with the date, and the full licence
- *    text that ships in the APK. Removing that group would be a licence problem, not a design
- *    choice — see NOTICE.md §3.4.
+ *  website, a statement that this is a modified version with the date, and the full licence
+ *  text that ships in the APK. Removing that group would be a licence problem, not a design
+ *  choice — see NOTICE.md §3.4.
  *
  * The version row still owns the developer-options unlock gesture.
  */

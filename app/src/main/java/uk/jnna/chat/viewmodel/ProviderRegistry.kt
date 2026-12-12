@@ -42,10 +42,10 @@ internal fun createCustomProvider(
     if (!CustomProviderNamePolicy.isAllowed(config.name)) return null
     return when (config.protocol) {
         CustomEndpointProtocol.OPENAI -> CustomOpenAiProvider(config.name, baseUrl)
-        // Native Anthropic Messages protocol (G11). Its endpoint path, auth header and SSE framing
+        // Native Anthropic Messages protocol. Its endpoint path, auth header and SSE framing
         // are its own, so it is a sibling provider rather than an OpenAI-compatible dialect.
         CustomEndpointProtocol.ANTHROPIC -> AnthropicMessagesProvider(config.name, baseUrl)
-        // Native Gemini generateContent protocol (G12): the model is part of the path, the key
+        // Native Gemini generateContent protocol: the model is part of the path, the key
         // travels in x-goog-api-key and every frame is a whole GenerateContentResponse.
         CustomEndpointProtocol.GOOGLE -> GeminiGenerateContentProvider(config.name, baseUrl)
         CustomEndpointProtocol.UNKNOWN -> null

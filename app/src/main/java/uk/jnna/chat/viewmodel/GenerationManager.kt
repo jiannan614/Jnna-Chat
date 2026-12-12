@@ -278,7 +278,7 @@ class GenerationManager internal constructor(
             if (output.currentStatus != MessageStatus.ERROR &&
                 ModelVideoCapabilityResolver.isVideoModel(config.modelId)
             ) {
-                // 决定 S: the video ledger is separate from the image ledger, and this is the one
+                // the video ledger is separate from the image ledger, and this is the one
                 // place a video job is authorised to spend — immediately before submission, because
                 // a job the user stops afterwards still costs the vendor.
                 val cap = VideoGenerationSettings(context).dailyCapNow()
@@ -328,7 +328,7 @@ class GenerationManager internal constructor(
                     store = GeneratedVideoStore(app.filesDir),
                     owner = generatedImageOwner,
                     vendorFlavor = providerConfig.vendorFlavor,
-                    // 决定 Y: the length the user picked in the confirmation dialog. It is read here,
+                    // the length the user picked in the confirmation dialog. It is read here,
                     // at submission time, because the dialog has already written it by then.
                     seconds = VideoSecondsSelection.seconds,
                 )
@@ -526,7 +526,7 @@ val providerRequestIndex = providerRequestOrdinal
             }
             } // else { // called buildApiPath when output.currentStatus == ERROR
         } catch (e: CancellationException) {
-            // transcribe() owns its mutable segment list until it returns. If cancellation lands
+            // transcribe owns its mutable segment list until it returns. If cancellation lands
             // mid-transcription, copy the latest durable/UI snapshot into the terminal accumulator
             // so the final upsert does not overwrite that checkpoint with empty content.
             adoptIncompleteTranscriptionSnapshot()

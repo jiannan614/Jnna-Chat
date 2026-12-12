@@ -37,11 +37,11 @@ import java.util.concurrent.ConcurrentHashMap
  * Two phases on purpose, because the two halves of the feature have opposite risk profiles:
  *
  * 1. **Settle** — when the assistant row is persisted, the markup is stripped and one card per
- *    request is written through [ImageMessagePatchChannel]. With "ask" on (the default) the card
- *    waits; nothing has been spent yet.
+ *  request is written through [ImageMessagePatchChannel]. With "ask" on (the default) the card
+ *  waits; nothing has been spent yet.
  * 2. **Run** — only after the user confirms (or immediately when "allow" is set) does a job call
- *    the images endpoint. It never touches the Run, the mailbox or the conversation reducer: the
- *    text already settled, and an image arriving late must not reopen a finished generation.
+ *  the images endpoint. It never touches the Run, the mailbox or the conversation reducer: the
+ *  text already settled, and an image arriving late must not reopen a finished generation.
  *
  * Every job is registered in [ImageJobRegistry] before its request goes out, so the card's
  * [取消], a deleted message, a deleted conversation and a conversation switch all cancel it, and

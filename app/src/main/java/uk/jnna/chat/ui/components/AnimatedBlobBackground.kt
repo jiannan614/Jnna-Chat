@@ -51,7 +51,7 @@ fun AnimatedBlobBackground(
     dark: Boolean = true,
     // When false, neither the RenderEffect blur nor the ~16ms animation loop run. This is the
     // root-cause fix for the system photo picker being composited as transparent on some HWC
-    // paths (e.g. Moto g84 / Android 15): an unconditional, every-frame RenderEffect layer on the
+    // paths (e.g. Moto / Android 15): an unconditional, every-frame RenderEffect layer on the
     // bottom-most background got promoted to an overlay and clobbered the picker's z-order. Gating
     // it on the existing "Blur Effects" setting both gives the user a real escape hatch (the
     // setting previously had no effect on this layer) and restores correct composition when off.

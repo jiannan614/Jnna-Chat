@@ -35,7 +35,7 @@ signing.properties
 *.jks
 *.keystore
 
-# Internal assistant notes / handoff data (must never be published)
+# Local editor-assistant state (must never be published)
 .workbuddy/
 
 # Claude Code
@@ -47,23 +47,16 @@ release-build.log
 junit-args.txt
 test-classpath.txt
 
-# Internal handoff / dispatch documents: kept on local disk, never published.
+# Working documents kept on the maintainer disk, never published.
 /HANDOFF.md
 /HANDOFF-*.md
-/development/历史更新文档/交接-2026-11-27-边缘与字号-遗留问题.md
-/development/历史更新文档/归档 · 历史施工文档.md
-/development/历史更新文档/需求拆解-2026-11-27-边缘与字号.md
-/development/待落地归档区/实施交接-2026-11-28.md
-/development/待落地归档区/需求拆解-2026-11-28-Qwen平台DeepSeek适配.md
-/development/待落地归档区/需求拆解-2026-11-28-记忆折叠卡片.md
-/development/待落地归档区/待落地-群聊式多智能体记忆与上下文方案.md
-/development/待落地归档区/群聊去污染与记忆导入交付说明.md
-/development/待落地归档区/群聊与记忆新功能说明书-前端设计.md
-
-# 内部施工/交接记录：仅本地保留，不入库（2026-12-11）
+/development/**/交接-*.md
+/development/**/需求拆解-*.md
+/development/**/待落地-*.md
+/development/**/*交付说明.md
 /docs/*施工*.md
 /docs/*交接*.md
 /docs/厂商*.md
 /docs/项目分区-*.md
 /docs/群聊*.md
-/docs/GUI与主题打磨-需求对接.md
+

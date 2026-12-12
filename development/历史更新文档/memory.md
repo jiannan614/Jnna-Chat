@@ -1,7 +1,7 @@
 # 记忆功能契约
 
 > 权威依据：`development/记忆功能-评审结论.md`（分域决策 + 执行要点）与
-> `development/proposals/memory-feature-proposal.md`（路线 B 输出协议）。
+> `development/proposals/memory-feature-proposal.md`（路生图与媒体 输出协议）。
 > 本文写「代码由谁负责、什么不许做、失败怎么办、怎么验证」，与实现同批维护。
 >
 > 2026-11-28 追加 §9：对话内记忆折叠卡片（DB v40）。

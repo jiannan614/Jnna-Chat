@@ -358,5 +358,5 @@ internal fun AnsweringHapticEffect(
     }
 }
 
-// isVisibleAnswerSegment() / hasActiveAnswerSegment() are shared (internal) from
+// isVisibleAnswerSegment / hasActiveAnswerSegment are shared (internal) from
 // MessageItemSegments.kt.

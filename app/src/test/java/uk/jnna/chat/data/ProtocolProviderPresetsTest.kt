@@ -68,7 +68,7 @@ class ProtocolProviderPresetsTest {
 
     @Test
     fun `a preset is unavailable exactly while its protocol has no provider class`() {
-        // Both native protocols landed: Anthropic in W3, Gemini in W4.
+        // Both native protocols landed: Anthropic in, Gemini in.
         val unavailable = ProtocolProviderPresets.all.filter { !it.available }
         assertTrue("every preset must be usable now", unavailable.isEmpty())
         assertTrue(ProtocolProviderPresets.claude.available)
@@ -114,7 +114,7 @@ class ProtocolProviderPresetsTest {
     @Test
     fun `the settings page lists every preset in the built-in group with no region split`() {
         val settings = readAppSource("ui/settings/SettingsProviderPage.kt")
-        // 决定 V (2026-12-09): one flat built-in list. The app ships to a global audience, so the
+        //  (2026-12-09): one flat built-in list. The app ships to a global audience, so the
         // The legacy two-section partition of this object is gone.
         assertTrue(
             "every preset must be rendered from the single list",

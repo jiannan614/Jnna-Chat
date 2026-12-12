@@ -45,12 +45,12 @@ internal data class ForegroundServiceLeaseTransition(
 /**
  * Thread-safe owner and lifecycle state machine for the shared generation foreground service.
  *
- * A call to startForegroundService() creates a platform obligation that remains until this
- * Service has actually called startForeground(). Stopping the Service while it is STARTING, or
+ * A call to startForegroundService creates a platform obligation that remains until this
+ * Service has actually called startForeground. Stopping the Service while it is STARTING, or
  * starting it again while the previous ServiceRecord is being destroyed, can therefore produce
- * ForegroundServiceDidNotStartInTimeException even though onCreate() promotes immediately.
+ * ForegroundServiceDidNotStartInTimeException even though onCreate promotes immediately.
  *
- * STARTING deliberately survives a zero-owner interval so onStartCommand() can promote and then
+ * STARTING deliberately survives a zero-owner interval so onStartCommand can promote and then
  * stop with its exact startId. Acquires during STOPPING/DESTROYING wait until destruction has
  * completed before a replacement start is allowed.
  */
@@ -99,7 +99,7 @@ internal class ForegroundOwnerLeases {
     }
 
     /**
-     * Called only after onCreate() has promoted the Service. A zero-owner STARTING service must
+     * Called only after onCreate has promoted the Service. A zero-owner STARTING service must
      * still reach this point before it can be stopped, satisfying the platform FGS obligation.
      */
     fun serviceCommandReceived(startId: Int): ForegroundServiceLeaseAction = synchronized(lock) {
@@ -123,14 +123,14 @@ internal class ForegroundOwnerLeases {
         }
     }
 
-    /** Prevents acquires from restarting the component until onDestroy() has fully returned. */
+    /** Prevents acquires from restarting the component until onDestroy has fully returned. */
     fun serviceDestroyed() = synchronized(lock) {
         latestStartId = null
         lifecycleState = ForegroundServiceLifecycleState.DESTROYING
     }
 
     /**
-     * Runs from the next main-loop turn after onDestroy(). Only now is the old ServiceRecord safe
+     * Runs from the next main-loop turn after onDestroy. Only now is the old ServiceRecord safe
      * to replace; owners may have appeared or disappeared while destruction was in progress.
      */
     fun completeServiceDestroyed(): ForegroundServiceLeaseAction = synchronized(lock) {
@@ -234,7 +234,7 @@ class AgoraForegroundService : Service() {
 
         /**
          * Releases only [owner]'s lease. A running Service stops with its exact startId; a Service
-         * that is still starting is allowed to promote first and stops from onStartCommand().
+         * that is still starting is allowed to promote first and stops from onStartCommand.
          */
         fun release(owner: String) {
             val transition = ownerLeases.release(owner)
@@ -382,9 +382,9 @@ class AgoraForegroundService : Service() {
         CrashReporter.note("FGS.onCreate")
         createGenerationChannel(this)
         val notification = buildGenerationNotification(currentText ?: getString(R.string.generating_response))
-        // Must NOT catch exceptions here: if startForeground() fails, the real
+        // Must NOT catch exceptions here: if startForeground fails, the real
         // exception (SecurityException, ForegroundServiceStartNotAllowed, etc.)
-        // must propagate so Crashlytics/logs capture it. Catching + stopSelf()
+        // must propagate so Crashlytics/logs capture it. Catching + stopSelf
         // leaves the system's 5-second timeout to fire, which only surfaces the
         // useless ForegroundServiceDidNotStartInTimeException instead.
         ServiceCompat.startForeground(
@@ -398,7 +398,7 @@ class AgoraForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // startForeground() already ran in onCreate(). Only now do we have the platform startId
+        // startForeground already ran in onCreate. Only now do we have the platform startId
         // required to stop without racing the ServiceRecord's foreground-start obligation.
         val action = ownerLeases.serviceCommandReceived(startId)
         CrashReporter.note(
@@ -419,7 +419,7 @@ class AgoraForegroundService : Service() {
         super.onDestroy()
 
         val appContext = applicationContext
-        // Posting is essential: starting from inside onDestroy() can target the ServiceRecord that
+        // Posting is essential: starting from inside onDestroy can target the ServiceRecord that
         // is still being brought down. The next main-loop turn runs after destruction completion.
         mainHandler.post {
             val action = ownerLeases.completeServiceDestroyed()

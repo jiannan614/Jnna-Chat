@@ -6,11 +6,11 @@ package uk.jnna.chat.data
  * This is a separate type from [OpenAiCompatiblePreset] on purpose, for two reasons:
  *
  *  1. `OpenAiCompatiblePresets.all` is a *claim* — "every vendor here has an entry in
- *     `VendorDialectTable`" — and `ProviderPresetsTest` asserts that list verbatim. The protocol-native
- *     batch must never be able to change what the domestic list asserts.
+ *  `VendorDialectTable`" — and `ProviderPresetsTest` asserts that list verbatim. The protocol-native
+ *  batch must never be able to change what the domestic list asserts.
  *  2. These presets carry two fields the domestic ones never need: the wire [protocol] and whether
- *     the Responses transport is opened. A domestic vendor is always OpenAI-compatible Chat
- *     Completions, so those fields would be dead weight there.
+ *  the Responses transport is opened. A domestic vendor is always OpenAI-compatible Chat
+ *  Completions, so those fields would be dead weight there.
  *
  * Choosing a preset creates an ordinary custom provider, exactly like a domestic one: model sync,
  * API-key storage and per-model overrides keep working through the existing custom-provider path,
@@ -103,7 +103,7 @@ object ProtocolProviderPresets {
 
     /**
      * Google Gemini — native `generateContent` protocol, served by
-     * [uk.jnna.chat.api.google.GeminiGenerateContentProvider] (batch W4).
+     * [uk.jnna.chat.api.google.GeminiGenerateContentProvider] (batch).
      *
      * No [VendorFlavor] is claimed: a native protocol builds its own body, so the OpenAI-shaped
      * dialect table has nothing to say here. Thinking comes from the model's own family (2.5 takes
@@ -125,7 +125,7 @@ object ProtocolProviderPresets {
 
     /**
      * Anthropic Claude — native `/v1/messages` protocol, served by
-     * [uk.jnna.chat.api.anthropic.AnthropicMessagesProvider] (batch W3).
+     * [uk.jnna.chat.api.anthropic.AnthropicMessagesProvider] (batch).
      *
      * No [VendorFlavor] is claimed: a native protocol builds its own body, so the OpenAI-shaped
      * dialect table has nothing to say here. Thinking, hosted search and prompt caching all come
@@ -147,7 +147,7 @@ object ProtocolProviderPresets {
     /**
      * Xiaomi MiMo — a domestic vendor that joined this batch because its OpenAI-compatible endpoint
      * needs no protocol work. It sits in the same flat built-in list as every other preset
-     * (决定 V, 2026-12-09): the settings page no longer splits vendors by region.
+     * (2026-12-09): the settings page no longer splits vendors by region.
      *
      * The Responses transport is opened because MiMo documents `reasoning.effort` and
      * `max_completion_tokens` on its Responses endpoint (mimo.mi.com/docs/zh-CN/api/chat/responses-post).

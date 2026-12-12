@@ -21,10 +21,10 @@ import uk.jnna.chat.model.ThinkingResolution
  * the fields this body sends from disagreeing:
  *
  *  - level family → `thinkingLevel` (`LOW` / `MEDIUM` / `HIGH` / `XHIGH` / `MINIMAL`), always on:
- *    these models cannot turn thinking off, and the resolution already clamps a request for "off"
- *    to the model's cheapest accepted level;
+ *  these models cannot turn thinking off, and the resolution already clamps a request for "off"
+ *  to the model's cheapest accepted level;
  *  - budget family → `thinkingBudget: 0` when thinking is off and the model allows it, the clamped
- *    budget when one is requested, and nothing at all (the model's dynamic default) otherwise.
+ *  budget when one is requested, and nothing at all (the model's dynamic default) otherwise.
  *
  * `includeThoughts` is what makes the stream carry thought parts; without it a thinking model
  * answers with no reasoning at all and the UI's thinking section stays empty.

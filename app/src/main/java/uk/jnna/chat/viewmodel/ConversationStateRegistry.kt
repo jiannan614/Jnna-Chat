@@ -17,7 +17,7 @@ import java.util.concurrent.ConcurrentHashMap
  * the conversation is deleted.
  *
  * This is the structural fix for the process-global single-slot generation state that caused
- * cross-conversation races (G2–G10): two conversations now hold independent runtime hosts,
+ * cross-conversation races: two conversations now hold independent runtime hosts,
  * resources and guidance leases, so a generation on conversation B cannot clobber conversation
  * A's UI mirror, skip A's DB persist, or get killed by A's Stop.
  *

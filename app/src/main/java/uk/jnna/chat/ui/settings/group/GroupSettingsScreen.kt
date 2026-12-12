@@ -58,7 +58,7 @@ import uk.jnna.chat.ui.theme.ChatType
 import uk.jnna.chat.viewmodel.ChatViewModel
 
 /**
- * 群设置（**独立设置界面**，不是悬浮窗）—— 群聊大修 §4.1 第一屏。
+ * 群设置（**独立设置界面**，不是悬浮窗）—— Group model: 第一屏。
  *
  * Information architecture, top to bottom: 群信息 → 发言方式 → 成员 → 群级生成. Every rule of §4.2
  * that applies here is honoured: the group name appears exactly once (U1), nothing is edited in

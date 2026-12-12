@@ -8,11 +8,11 @@ import org.junit.Test
 import uk.jnna.chat.data.LocalProxyKind
 
 /**
- * G18: the proxy decision table.
+ * the proxy decision table.
  *
  * Every case here is one the engine cannot defend against on its own: a proxy that is half
  * configured must go direct rather than make every request look like a dead network, and the
- * loopback/private ranges must stay bypassed no matter what the user typed (决定 F).
+ * loopback/private ranges must stay bypassed no matter what the user typed.
  *
  * 48: [ProxySettingsSynchronizer.resolve] now returns the switch, the endpoint and the bypass list
  * together, because one resolved value feeds both the per-provider routing decision and the HTTP

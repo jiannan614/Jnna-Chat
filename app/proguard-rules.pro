@@ -43,7 +43,7 @@
 -dontwarn java.lang.management.ManagementFactory
 -dontwarn java.lang.management.RuntimeMXBean
 
-# 决定 Z: the embedded sing-box core (app/libs/libbox.aar) reaches these classes from JNI and
+# The embedded sing-box core (app/libs/libbox.aar) reaches these classes from JNI and
 # looks methods up by name. The AAR's own consumer rules keep `go.**` and `libbox.**`; what they
 # cannot know about is this app's implementation of the core's platform interfaces.
 -keep class uk.jnna.chat.tunnel.LibboxTunnelEngine { *; }

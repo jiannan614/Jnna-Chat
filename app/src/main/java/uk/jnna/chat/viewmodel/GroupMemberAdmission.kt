@@ -55,7 +55,7 @@ internal data class GroupMemberAdmission(
  * A member owns exactly these request fields:
  *  - model / provider / key / endpoint → from [endpoint];
  *  - system position → the assembled L1 + L2 (+ L4 facts); the conversation's own system prompt is
- *    not re-injected, because the role prompt *is* this member's system instruction (§8 L1);
+ *  not re-injected, because the role prompt *is* this member's system instruction (§8 L1);
  *  - `temperature` → the member's own stability knob (D7);
  *  - `maxTokens` → the member's own `maxOutput` (D15);
  *  - thinking → on, at the member's level (the member model has no separate on/off field);
@@ -96,19 +96,19 @@ internal fun groupMemberAdmission(
     /** 去污染 §3.3: facts-only provenance notice (the memory section renders its own otherwise). */
     factProvenanceNotice: Boolean = false,
     /**
-     * 群聊大修 §2.1 S2: the two transcription settings the member's **own** model is checked
+     * Group model: the two transcription settings the member's **own** model is checked
      * against. Passed in rather than read here so this function stays pure and testable; the
      * coordinator owns the settings repository.
      */
     transcriptionEnabled: Boolean = false,
     transcriptionEnabledModels: Set<String> = emptySet(),
     /**
-     * 群聊大修 §5.2 / §10.5: the `<image_protocol>` block, or null when this member may not draw
+     * Group model: the `<image_protocol>` block, or null when this member may not draw
      * this turn. The coordinator decides (group model configured + the member's own switch + the
      * turn budget), so the same switch gates the UI entry and the prompt.
      */
     imageProtocol: String? = null,
-    /** 群聊大修 §10.6: this turn's group budget, shared by reference across every member. */
+    /** Group model: this turn's group budget, shared by reference across every member. */
     imageQuota: GroupTurnImageQuota? = null,
 ): GroupMemberAdmission? {
     if (endpoint.providerName !in base.providerInstances) return null

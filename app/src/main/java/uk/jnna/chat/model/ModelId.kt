@@ -17,7 +17,7 @@ data class ModelId(
 
     companion object {
         /**
-         * Parse a "ProviderName:modelId" string.  Falls back to heuristics
+         * Parse a "ProviderName:modelId" string. Falls back to heuristics
          * for unprefixed legacy model IDs (e.g. "gpt-4", "claude-3-opus").
          */
         fun parse(prefixed: String): ModelId {

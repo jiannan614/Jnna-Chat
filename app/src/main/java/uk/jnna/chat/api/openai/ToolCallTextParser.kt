@@ -45,12 +45,12 @@ private fun JsonElement?.effectiveResponseMetadata(): JsonElement? = when (this)
  *
  * Recognized forms:
  *  - One or more tagged blocks anywhere in the content (the standard form emitted by
- *    Hermes / Qwen / llama.cpp tool-aware templates). The inner JSON may use
- *    `{"name":...,"arguments":...}` or `{"name":...,"parameters":...}`, or nest them under
- *    `"function"`.
+ *  Hermes / Qwen / llama.cpp tool-aware templates). The inner JSON may use
+ *  `{"name":...,"arguments":...}` or `{"name":...,"parameters":...}`, or nest them under
+ *  `"function"`.
  *  - As a last resort, the *entire* trimmed content being a single JSON object or array of the
- *    same tool-call shape (some templates emit the JSON with no surrounding tags). Only attempted
- *    when the whole content is JSON, so prose answers are never misread as tool calls.
+ *  same tool-call shape (some templates emit the JSON with no surrounding tags). Only attempted
+ *  when the whole content is JSON, so prose answers are never misread as tool calls.
  *
  * The inner `arguments`/`parameters` value is preserved verbatim as a JSON string for the
  * downstream tool executor, matching how structured tool calls carry arguments.
@@ -108,8 +108,8 @@ internal object ToolCallTextParser {
 
         // Some Anthropic relays and prompt-based tool shims serialize a native tool_use block as
         // XML in ordinary assistant text. Recover both the bare and namespaced forms:
-        //   <invoke name="tool"><parameter name="arg">value</parameter></invoke>
-        //   <antml:invoke ...><antml:parameter ...>...</antml:parameter></antml:invoke>
+        //  <invoke name="tool"><parameter name="arg">value</parameter></invoke>
+        //  <antml:invoke ...><antml:parameter ...>...</antml:parameter></antml:invoke>
         // Without this branch the model believes it called a tool while Agora renders the markup
         // as answer text and executes nothing.
         XML_INVOKE_BLOCK.findAll(content).forEach { match ->

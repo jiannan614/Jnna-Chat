@@ -27,7 +27,7 @@ import uk.jnna.chat.ui.theme.AgoraDialog
 import uk.jnna.chat.ui.theme.ChatType
 
 /**
- * The video-model picker behind the drawer's "Generate video" cell (决定 T: the video config slot).
+ * The video-model picker behind the drawer's "Generate video" cell (the video config slot).
  *
  * It only ever lists models whose output is a video, so the cell can never hand a chat model to a
  * job endpoint. Picking a row selects that model for the conversation — the same contract as the

@@ -72,7 +72,7 @@ class ChatRuntime(
         }
     }
 
-    /** 决定 Q: one-shot check of video jobs that outlived their local pass. Never submits. */
+    /** one-shot check of video jobs that outlived their local pass. Never submits. */
     internal val videoJobResumer: VideoJobResumer? by lazy {
         val dao = chatDao ?: return@lazy null
         VideoJobResumer(

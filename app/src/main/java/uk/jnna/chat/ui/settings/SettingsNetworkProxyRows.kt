@@ -79,7 +79,7 @@ internal fun isLanHost(host: String): Boolean {
     return text.endsWith(".local", ignoreCase = true) || !text.contains('.')
 }
 
-/** T-E6: one row that says what the engine is doing, and the one action that changes it. */
+/** one row that says what the engine is doing, and the one action that changes it. */
 @Composable
 internal fun TunnelEngineStatusRow(
     state: TunnelState,
@@ -102,7 +102,7 @@ internal fun TunnelEngineStatusRow(
             } else {
                 R.string.tunnel_engine_status_failed
             },
-            *(if (state.reason == TunnelFailure.UNSUPPORTED_ABI) emptyArray() else arrayOf(state.reason)),
+            *(if (state.reason == TunnelFailure.UNSUPPORTED_ABI) emptyArray else arrayOf(state.reason)),
         ) to null
     }
     SettingsItem(

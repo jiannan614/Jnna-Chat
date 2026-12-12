@@ -10,9 +10,9 @@ package uk.jnna.chat.api
  *
  * Two jobs, both pure and both tested:
  *  - [statusCodeOf] recovers the code from a persisted error line, in either the English or the
- *    Chinese wrapper the app has written over its lifetime.
+ *  Chinese wrapper the app has written over its lifetime.
  *  - [scrub] removes anything credential-shaped: `sk-…`, `AIza…`, bearer tokens, and any `key=…`
- *    style pair. The provider's original sentence is otherwise kept verbatim.
+ *  style pair. The provider's original sentence is otherwise kept verbatim.
  */
 object ProviderErrorDiagnostics {
 

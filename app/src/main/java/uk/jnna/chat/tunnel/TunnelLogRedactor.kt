@@ -10,9 +10,9 @@ package uk.jnna.chat.tunnel
  *
  * Two layers, because they catch different leaks:
  *  - [secrets] — the active node's own host, uuid, password, public key and short id, matched
- *    literally. These are known at start time and are exact.
+ *  literally. These are known at start time and are exact.
  *  - the patterns below — anything shaped like a credential even when it arrived from a log line we
- *    did not expect (a new engine version printing a different format).
+ *  did not expect (a new engine version printing a different format).
  */
 object TunnelLogRedactor {
 

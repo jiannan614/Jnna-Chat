@@ -1,7 +1,7 @@
 package uk.jnna.chat.data
 
 /**
- * 决定 Z / 44: the "免代理" list as three switches instead of a free-text CIDR box.
+ *  / 44: the "免代理" list as three switches instead of a free-text CIDR box.
  *
  * A hand-typed bypass list is a power feature with a sharp edge: one wrong digit silently sends
  * 192.168.1.0/24 traffic to a remote node, and on a phone keyboard a typo is the normal case. Three

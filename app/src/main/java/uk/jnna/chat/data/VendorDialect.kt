@@ -12,7 +12,7 @@ import uk.jnna.chat.model.ModelThinkingCapability
  *
  *  - [thinking]: the shape of the reasoning switch and the field carrying effort levels;
  *  - [thinkingCapability]: which efforts the model accepts — **model-level**, because the same
- *    vendor documents different enums per model;
+ *  vendor documents different enums per model;
  *  - [search]: how web search is declared;
  *  - [token]: which length-limit field the endpoint reads;
  *  - [sampling]: which sampling parameters the endpoint pins or silently ignores.
@@ -202,11 +202,11 @@ internal enum class TokenField {
  * Two different vendor behaviours are modelled separately because they need different treatment:
  *
  *  - [dropWhenThinking]: the endpoint accepts the field and ignores it while thinking is on
- *    (DeepSeek: "will not trigger an error but will also have no effect"). Sending it makes a UI
- *    control look effective when it is not, so the adapter drops it.
+ *  (DeepSeek: "will not trigger an error but will also have no effect"). Sending it makes a UI
+ *  control look effective when it is not, so the adapter drops it.
  *  - [dropAlways]: the endpoint pins the value and **rejects** anything else (Moonshot: temperature
- *    fixed at 1.0, top_p at 0.95, penalties at 0 — "passing any other value returns an error, so do
- *    not pass it explicitly"). Here the field must never reach the wire at all.
+ *  fixed at 1.0, top_p at 0.95, penalties at 0 — "passing any other value returns an error, so do
+ *  not pass it explicitly"). Here the field must never reach the wire at all.
  */
 internal data class SamplingSpec(
     /** Request fields to omit while thinking is on. */

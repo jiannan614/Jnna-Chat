@@ -18,8 +18,8 @@ import uk.jnna.chat.util.DebugLog
  * Two rules:
  *
  *  - **Nothing silent.** A start that fails leaves its reason in [TunnelAutoStartStatus], which the
- *    first screen shows as a dialog and the diagnostics export prints. A tunnel that quietly is not
- *    there is worse than one that says why.
+ *  first screen shows as a dialog and the diagnostics export prints. A tunnel that quietly is not
+ *  there is worse than one that says why.
  *  - **Never during a first run.** No remembered node and no switch means nothing happens at all.
  */
 object TunnelAutoStartStatus {

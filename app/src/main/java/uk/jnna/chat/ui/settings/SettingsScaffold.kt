@@ -57,7 +57,7 @@ import uk.jnna.chat.ui.components.CircularBackButton
 import uk.jnna.chat.ui.components.clearFocusOnTap
 
 // ── Shared geometry for the iOS-style collapsing large title, used by the
-//    Settings home page and every settings sub-page so the morph is identical. ──
+//  Settings home page and every settings sub-page so the morph is identical. ──
 internal val SettingsBarHeight = 64.dp          // fixed top bar height (below the status bar)
 internal val SettingsTitleDockTop = 18.dp       // docked title's top inside the bar
 internal val SettingsTitleBottomInset = 40.dp   // big title's top-left, measured up from the header bottom
@@ -114,7 +114,7 @@ internal fun CollapsingSettingsTitleBar(
                 verticalAlignment = Alignment.CenterVertically,
                 content = actions
             )
-            // offset() and the default TopStart alignment both mirror for RTL, so the title sits
+            // offset and the default TopStart alignment both mirror for RTL, so the title sits
             // beside the back arrow on the correct side without extra work.
             Text(
                 text = title,

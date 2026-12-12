@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.map
 import uk.jnna.chat.viewmodel.VideoGenerationQuota
 
 /**
- * The video gate's one user-facing knob (决定 S).
+ * The video gate's one user-facing knob.
  *
  * Only the daily cap is stored. "Ask before generating" is **not** a setting for video: a clip is a
  * multi-minute job billed on the user's own key, so every submission is confirmed first and there

@@ -119,7 +119,7 @@ class AppContainer(
     }
 
     /**
-     * G18 / 48: the stored proxy settings → live routing bridge.
+     * the stored proxy settings → live routing bridge.
      *
      * Started at process start rather than from a screen, because a proxy the user configured
      * yesterday has to be in force for a background generation too — not only while the settings
@@ -134,7 +134,7 @@ class AppContainer(
         ProxySettingsSynchronizer(settingsRepository, appScope)
     }
 
-    /** T-E4: the single engine controller; the tunnel outlives any screen that starts it. */
+    /** the single engine controller; the tunnel outlives any screen that starts it. */
     val tunnelEngineController: TunnelEngineController by lazy {
         TunnelEngineProvider.get(appContext)
     }

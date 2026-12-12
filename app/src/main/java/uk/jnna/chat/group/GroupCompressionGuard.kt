@@ -9,7 +9,7 @@ package uk.jnna.chat.group
  * Two clauses need a definition the specification does not spell out, and both are recorded in
  * stated explicitly rather than hidden in code:
  *  - "专有名词" is read as **quoted spans** (`""`, `“”`, `《》`, backticks) plus Latin/CJK tokens with
- *    digits or capitals, because the client has no part-of-speech model and must not invent one;
+ *  digits or capitals, because the client has no part-of-speech model and must not invent one;
  *  - "否定词" uses the documented hard-rule negations plus the bare negatives 不 / 没 / 别 / 勿.
  */
 internal object GroupCompressionGuard {

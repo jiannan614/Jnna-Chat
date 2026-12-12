@@ -1,6 +1,6 @@
 # 应用字体：Inter + MiSans 合并方案
 
-日期：2026-11-26（接力 #42）
+日期：2026-11-26（交办 #42）
 适用：Android 客户端默认字体（`fontPreference = "app_default"`）
 
 ## 一、结论

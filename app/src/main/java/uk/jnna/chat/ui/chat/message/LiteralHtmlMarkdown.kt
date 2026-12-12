@@ -39,8 +39,8 @@ internal val literalHtmlMarkdownAnnotator: MarkdownAnnotator = markdownAnnotator
  *
  * - Inline HTML stays literal text.
  * - A LaTeX image keeps the renderer's inline-content tag, so placeholders and block promotion are
- *   unchanged, but its alternate text is the formula's original source instead of its `latex://`
- *   URL. Selection copies that alternate text.
+ *  unchanged, but its alternate text is the formula's original source instead of its `latex://`
+ *  URL. Selection copies that alternate text.
  */
 internal val chatMarkdownAnnotator: MarkdownAnnotator = markdownAnnotator { content, child ->
     if (appendLiteralHtml(content, child)) return@markdownAnnotator true

@@ -47,14 +47,14 @@ internal object GroupTranscript {
      * Member userPrompts are API-only and never durable, so they cannot appear here at all —
      * "别人的 userPrompt 不入窗口" holds by construction.
      *
-     * 群聊大修 §5.2: an image is a visual product and the transcript is plain text, so every
+     * Group model: an image is a visual product and the transcript is plain text, so every
      * generated image gets a synthesized placeholder line. The member learns that somebody drew
      * something without receiving the bytes or the model's own description.
      */
     fun render(messages: List<ChatMessage>): String = buildString {
         messages.forEach { message ->
-            // 群聊大修 §10.7 H: defensive strip. The live path already removes `<image_ops>` before
-            // project() (GenerationApiPathBuilder:131), so today nothing leaks — but a future caller
+            // Group model: defensive strip. The live path already removes `<image_ops>` before
+            // project (GenerationApiPathBuilder:131), so today nothing leaks — but a future caller
             // that renders straight from history would put one member's markup into *every* other
             // member's context and bill N images per turn. Stripping here makes that impossible by
             // construction instead of by call-site discipline.

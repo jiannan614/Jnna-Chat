@@ -12,15 +12,15 @@ import uk.jnna.chat.viewmodel.ChatViewModel
  *
  * Two facts shape this:
  *  - The switch is only offered for a model the request layer will actually search with. Turning
- *    it on for a model that cannot carry it would persist a flag the request builder has to ignore
- *    anyway, so the glyph would light up while the request carried nothing. Telling the user is the
- *    honest answer; the capability question itself is asked of
- *    [uk.jnna.chat.api.VendorRequestAdapter.webSearchModelSupported], never re-derived here.
+ *  it on for a model that cannot carry it would persist a flag the request builder has to ignore
+ *  anyway, so the glyph would light up while the request carried nothing. Telling the user is the
+ *  honest answer; the capability question itself is asked of
+ *  [uk.jnna.chat.api.VendorRequestAdapter.webSearchModelSupported], never re-derived here.
  *  - search + deep thinking is *DeepSeek's* enhanced-search mode: it plans multiple search steps
- *    and is slower and less reliable than plain search. DashScope/Qwen pairs the two switches with
- *    no such mode, so the warning is gated on the endpoint's flavor instead of on the model name.
- *    It is worth one interruption, not one per tap, so callers pass whether it was already shown
- *    for this conversation.
+ *  and is slower and less reliable than plain search. DashScope/Qwen pairs the two switches with
+ *  no such mode, so the warning is gated on the endpoint's flavor instead of on the model name.
+ *  It is worth one interruption, not one per tap, so callers pass whether it was already shown
+ *  for this conversation.
  */
 internal fun toggleDeepSeekWebSearch(
     context: Context,

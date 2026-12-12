@@ -230,7 +230,7 @@ internal class GenerationOutputAccumulator(
                 toolOverlay.upsertVideoProgress(event.streamKey, event.elapsedMs, event.status)
                 if (currentStatus != MessageStatus.ERROR) currentStatus = MessageStatus.SENDING
             }
-            // 决定 Q: the pass ran out of time, the vendor has not. The card keeps the vendor job id
+            // the pass ran out of time, the vendor has not. The card keeps the vendor job id
             // and what a later pass needs to poll it once — no second submission, no fake failure.
             is VideoJobUnsettled -> {
                 flushThoughtSegment()

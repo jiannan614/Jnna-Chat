@@ -7,7 +7,7 @@ import org.junit.Test
 import java.util.Base64
 
 /**
- * G19: the tunnel URI grammar.
+ * the tunnel URI grammar.
  *
  * The fixtures are deliberately the shapes real relay software emits — SIP002 and legacy Shadowsocks,
  * VLESS with `reality` + `ws`, Trojan with an SNI — because the point of the parser is that a node
@@ -157,14 +157,14 @@ class TunnelUriParserTest {
     fun `a shadowsocks plugin parameter is kept verbatim`() {
         val userInfo = Base64.getEncoder().encodeToString("aes-128-gcm:pw".toByteArray(Charsets.UTF_8))
         val node = parsed("ss://$userInfo@example.invalid:8388?plugin=obfs-local%3Bobfs%3Dhttp#P")
-        // T-E1: the blob is split into name and options, and no longer parked in `path`.
+        // the blob is split into name and options, and no longer parked in `path`.
         assertEquals("obfs-local", node.pluginMethod)
         assertEquals("obfs=http", node.pluginOpts)
         assertEquals("", node.path)
         assertTrue(node.unparsableFields.isEmpty())
     }
 
-    // ---- T-E1: the fields an engine needs -------------------------------------------------
+    // the fields an engine needs -------------------------------------------------
 
     @Test
     fun `a reality node keeps the public key, short id and fingerprint`() {

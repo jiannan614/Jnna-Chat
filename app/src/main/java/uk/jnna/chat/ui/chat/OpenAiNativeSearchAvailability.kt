@@ -11,8 +11,8 @@ import uk.jnna.chat.viewmodel.ChatViewModel
  * Two conditions, both about "can this request actually search":
  *  - the endpoint has the Responses transport open — search for these vendors exists nowhere else;
  *  - the provider's pinned dialect does not declare a different (or no) search transport. MiMo
- *    documents no verified search field, so its switch stays hidden instead of showing a control
- *    that silently does nothing.
+ *  documents no verified search field, so its switch stays hidden instead of showing a control
+ *  that silently does nothing.
  *
  * A provider with no pinned dialect (the built-in OpenAI provider, hand-added relays) is not
  * silenced by the second condition: nothing about it is known, so the OpenAI-native switch stays.

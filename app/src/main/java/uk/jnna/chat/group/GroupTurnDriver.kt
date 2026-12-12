@@ -48,11 +48,11 @@ internal data class GroupTurnResult(
  * `groupMemberAdmission`; this class owns only the order, the parent chain and the failure policy:
  *
  *  - **Serial**: member *n+1* starts only after member *n* has settled, so it sees the earlier
- *    replies through the ordinary conversation history.
+ *  replies through the ordinary conversation history.
  *  - **Chained**: the next parent is the previous reply's id. When a member is skipped, the chain
- *    keeps the last successful reply as the parent rather than abandoning the turn.
+ *  keeps the last successful reply as the parent rather than abandoning the turn.
  *  - **Cancellation**: once the turn's coroutine is cancelled (Stop), no further member is started.
- *    A cancelled launch is not counted as skipped and never throws out of the driver.
+ *  A cancelled launch is not counted as skipped and never throws out of the driver.
  */
 internal class GroupTurnDriver(
     private val launcher: GroupMemberLauncher,

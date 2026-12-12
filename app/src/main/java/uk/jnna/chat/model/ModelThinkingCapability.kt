@@ -9,16 +9,16 @@ package uk.jnna.chat.model
  *
  * @param canDisableThinking whether the endpoint accepts a "thinking off" request for this model.
  * @param supportedEfforts ordered subset of [ThinkingLevels.effortValues]; empty means the model
- *   has no effort selector at all.
+ *  has no effort selector at all.
  * @param supportsThinkingBudget whether an explicit thinking token budget is accepted.
  * @param minBudgetTokens lowest accepted budget value when budgets are supported.
  * @param maxBudgetTokens highest accepted budget value, or null when the endpoint does not document
- *   a fixed ceiling (the model's own output limit applies).
+ *  a fixed ceiling (the model's own output limit applies).
  * @param supportsEffortWithBudget whether effort and budget may be sent in the same request.
  * @param supportsSamplingParams whether temperature / top_p are accepted for this model.
  * @param supportsAutoMode whether the endpoint documents a third "let the model decide" state for
- *   the thinking switch (Volcengine Ark: `thinking.type: "auto"`). It is a property of the
- *   endpoint, not of the effort enum, so it never appears in [supportedEfforts].
+ *  the thinking switch (Volcengine Ark: `thinking.type: "auto"`). It is a property of the
+ *  endpoint, not of the effort enum, so it never appears in [supportedEfforts].
  */
 data class ModelThinkingCapability(
     val canDisableThinking: Boolean = true,

@@ -19,13 +19,13 @@ import uk.jnna.chat.model.MessageSegmentTypes
  *
  * - **per-conversation [Mutex]**, never held across network IO (invariant 9);
  * - **append, never SET**: several jobs may target one message, and a late job must not erase an
- *   earlier one's image;
+ *  earlier one's image;
  * - **jobId idempotency**: the job id lives in the `type = "image"` segment's `toolCallId`, so a
- *   replayed result rewrites its own segment instead of stacking a second card. 决定 Q widened the
- *   same rule to `type = "video"` segments, so a video job that outlived its local pass is
- *   resumable through this channel by its vendor job id;
+ *  replayed result rewrites its own segment instead of stacking a second card. widened the
+ *  same rule to `type = "video"` segments, so a video job that outlived its local pass is
+ *  resumable through this channel by its vendor job id;
  * - **0 rows = gone**: the message was deleted meanwhile, so the patch is dropped and the caller
- *   deletes the file it just wrote — no resurrection, no leak (invariants 4 and 8).
+ *  deletes the file it just wrote — no resurrection, no leak (invariants 4 and 8).
  */
 internal class ImageMessagePatchChannel(
     private val chatDao: ChatDao,
@@ -138,7 +138,7 @@ internal class ImageMessagePatchChannel(
         }
     }
 
-    /** Removes a job's card (an ignored or cancelled job leaves no trace, §10.7). */    suspend fun removeJobSegment(
+    /** Removes a job's card (an ignored or cancelled job leaves no trace, §10.7). */ suspend fun removeJobSegment(
         conversationId: String,
         messageId: String,
         jobId: String,

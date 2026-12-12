@@ -550,7 +550,7 @@ internal fun ChatBottomBar(
                     // Grouped by provider, then alphabetical: the enabled set is insertion-ordered,
                     // which would otherwise scramble providers together in the picker.
                     //
-                    // 决定 T: the conversation picker offers chat models only. A standalone image
+                    // the conversation picker offers chat models only. A standalone image
                     // model or a pure video model answers a turn with no text at all, which reads as
                     // a broken chat; those two families are reachable from the drawer's own cells.
                     // The validity check above still reads the full enabled set, so a model picked

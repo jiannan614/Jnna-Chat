@@ -11,7 +11,7 @@ import uk.jnna.chat.viewmodel.VideoGenerationQuota
 import java.util.Calendar
 
 /**
- * Device-local ledger of the videos generated today (决定 S).
+ * Device-local ledger of the videos generated today.
  *
  * Deliberately **not** the image ledger: a clip and a picture are different money and different
  * cadences, and folding them into one counter would let a day of images hide a video — or let a

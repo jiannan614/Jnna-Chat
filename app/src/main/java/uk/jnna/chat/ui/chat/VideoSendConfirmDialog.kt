@@ -32,15 +32,15 @@ import uk.jnna.chat.ui.theme.ChatType
 import uk.jnna.chat.viewmodel.VideoSecondsSelection
 
 /**
- * The one confirmation every video submission passes through (决定 S), now with the clip length
- * (决定 Y).
+ * The one confirmation every video submission passes through, now with the clip length
+ * .
  *
  * It says the two things that actually matter before money moves: a clip is billed on the user's own
  * key, and it can take minutes — so the card will not look frozen while the vendor renders. There is
  * no "don't ask again" box on purpose: a clip costs far more than a picture, and a remembered
  * "always allow" is how a surprise bill happens.
  *
- * The length row exists because 决定 R made the length a pass-through: a capability with no input is
+ * The length row exists because made the length a pass-through: a capability with no input is
  * a capability nobody has. The chips are the four values most vendors document; the field takes any
  * integer, and a value outside the suggested range is still sent — the vendor's 4xx is the answer.
  */

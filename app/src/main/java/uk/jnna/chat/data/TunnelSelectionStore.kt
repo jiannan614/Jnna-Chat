@@ -8,11 +8,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/** T-E4: which node the user last switched on, in its own file so nothing else has to change. */
+/** which node the user last switched on, in its own file so nothing else has to change. */
 internal val Context.tunnelSelectionDataStore by preferencesDataStore(name = "tunnel_selection")
 
 /**
- * T-E4: remembers the node the user enabled, and nothing else.
+ * remembers the node the user enabled, and nothing else.
  *
  * A tunnel does not survive the process being killed — the engine is in-process native code and this
  * app deliberately does not hold a foreground service open for it — so the stored key is the only

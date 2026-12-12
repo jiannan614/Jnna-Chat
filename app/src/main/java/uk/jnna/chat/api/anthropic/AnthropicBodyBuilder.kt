@@ -36,8 +36,8 @@ internal fun anthropicCacheControl(config: ProviderConfig): JsonObject? {
  * ([uk.jnna.chat.model.ModelThinkingCapabilityDefaults]) through [ThinkingResolution], so the
  * controls the UI offers and the fields this body sends can never disagree:
  *
- *  - thinking off          → `thinking: {"type": "disabled"}` (only when the model allows it);
- *  - budget requested      → `thinking: {"type": "enabled", "budget_tokens": N}`;
+ *  - thinking off → `thinking: {"type": "disabled"}` (only when the model allows it);
+ *  - budget requested → `thinking: {"type": "enabled", "budget_tokens": N}`;
  *  - effort selector model → `output_config: {"effort": …}` and **no** `thinking` object.
  *
  * Budget and effort are never sent together even when a capability claims both are allowed: the

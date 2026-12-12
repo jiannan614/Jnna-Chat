@@ -308,7 +308,7 @@ data class OpenAiChatRequest(
     @SerialName("presence_penalty") val presencePenalty: Float? = null,
     @SerialName("prompt_cache_key") val promptCacheKey: String? = null,
     // ── OpenAI-compatible vendor web-search fields. Each is emitted only for the flavor that reads it;
-    //    explicitNulls=false keeps them off every other vendor's wire payload. ──
+    //  explicitNulls=false keeps them off every other vendor's wire payload. ──
     /** Hunyuan (TokenHub): `web_search_options: {"enable": true, "search_source": ...}`. */
     @SerialName("web_search_options") val webSearchOptions: JsonObject? = null,
     /** Qwen (DashScope compatible-mode): non-standard top-level `enable_search`. */

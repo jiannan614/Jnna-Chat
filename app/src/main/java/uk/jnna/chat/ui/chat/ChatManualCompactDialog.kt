@@ -106,7 +106,7 @@ internal fun ChatManualCompactDialog(
                         expanded = modelMenu,
                         onDismissRequest = { modelMenu = false },
                     ) {
-                        // 决定 T: compaction is a text task. A standalone image model or a pure video
+                        // compaction is a text task. A standalone image model or a pure video
                         // model answers a turn with no text at all, so offering one here would produce
                         // an empty summary and look like a broken dialog.
                         ModelMediaKindResolver.chatSelectable(enabledModels).sorted().forEach { candidate ->

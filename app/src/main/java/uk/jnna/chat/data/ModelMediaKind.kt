@@ -1,7 +1,7 @@
 package uk.jnna.chat.data
 
 /**
- * What a model is for, as far as a picker is concerned (决定 T, 2026-12-09).
+ * What a model is for, as far as a picker is concerned (2026-12-09).
  *
  * The three are not interchangeable and the difference is not cosmetic: a chat model answers with
  * text, a standalone image model answers with pixels from a job endpoint, and a pure video model

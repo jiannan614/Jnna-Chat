@@ -42,7 +42,7 @@ class AutoBackupManager(
          *
          * Must run before any notification is built on this channel. AutoBackupWorker promotes the
          * export to a foreground service *before* [checkAndBackup] posts its result notification, so
-         * if the channel were only created by [sendNotification] the worker's startForeground() would
+         * if the channel were only created by [sendNotification] the worker's startForeground would
          * fail with `CannotPostForegroundServiceNotificationException: Bad notification for
          * startForeground` on Android 8+.
          */

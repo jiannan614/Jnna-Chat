@@ -8,7 +8,7 @@ import org.gradle.api.Project
 
 /**
  * Applies [RemoveFirstLastFix] to every Android variant, rewriting the Android 15
- * `removeFirst()`/`removeLast()` calls in app + dependency classes at build time.
+ * `removeFirst`/`removeLast` calls in app + dependency classes at build time.
  *
  * Applied via `plugins { id("buildlogic.removefirstlast-fix") }` in a module that also applies AGP.
  */

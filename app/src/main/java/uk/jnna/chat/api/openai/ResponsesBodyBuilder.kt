@@ -28,11 +28,11 @@ private val SUMMARIZED_REASONING_FLAVORS = setOf(
  *
  * Two policies live here:
  *  - **Hosted search** is a transport decision, not a model-name guess. OpenAI's own switch and
- *    MiniMax's search toggle both become `tools: [{"type":"web_search"}]`, because MiniMax only
- *    exposes search on Responses at all.
+ *  MiniMax's search toggle both become `tools: [{"type":"web_search"}]`, because MiniMax only
+ *  exposes search on Responses at all.
  *  - **Effort** is clamped against the vendor's documented enum. The Chat path gets this from
- *    `customizeRequest`, but the Responses body is built before that, so `minimal` would otherwise
- *    reach an endpoint that only accepts low/medium/high/xhigh/max.
+ *  `customizeRequest`, but the Responses body is built before that, so `minimal` would otherwise
+ *  reach an endpoint that only accepts low/medium/high/xhigh/max.
  */
 internal fun buildResponsesRequestBody(
     config: ProviderConfig,

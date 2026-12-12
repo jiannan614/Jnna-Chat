@@ -1,7 +1,7 @@
 package uk.jnna.chat.api
 
 /**
- * Video events for the async job model (决定 G).
+ * Video events for the async job model.
  *
  * They live next to [StreamEvent] but in their own file: the sealed hierarchy allows subclasses in
  * the same package, and the 800-line budget of `LlmProvider.kt` is not spent on a second media
@@ -30,7 +30,7 @@ data class VideoProgress(
 ) : StreamEvent()
 
 /**
- * A job that outlived the local poll ceiling (决定 Q, 2026-12-09).
+ * A job that outlived the local poll ceiling (2026-12-09).
  *
  * This is deliberately **not** an error. A long clip legitimately takes longer than any ceiling a
  * phone can afford to hold open, and the vendor is still working on it — calling that a failure

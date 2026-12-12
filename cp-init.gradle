@@ -1,3 +1,8 @@
+// Init script: export the unit-test classpath to a file, for diagnosing
+// ClassNotFoundException on checkouts whose path contains non-ASCII characters.
+//
+// Usage: ./gradlew --init-script cp-init.gradle :app:exportTestClasspath
+
 gradle.projectsEvaluated {
     def app = rootProject.findProject(':app')
     if (app == null) return
@@ -5,8 +10,10 @@ gradle.projectsEvaluated {
         doLast {
             def testTask = app.tasks.findByName('testFdroidDebugUnitTest')
             def files = testTask.classpath.files
-            new File('E:/Jnna-chat-β/test-classpath.txt').text = files.collect { it.absolutePath }.join('\n')
-            println 'EXPORTED ' + files.size() + ' classpath entries'
+            def out = new File(app.layout.buildDirectory.get().asFile, 'test-classpath.txt')
+            out.parentFile.mkdirs()
+            out.text = files.collect { it.absolutePath }.join('\n')
+            println 'EXPORTED ' + files.size() + ' classpath entries to ' + out
         }
     }
 }

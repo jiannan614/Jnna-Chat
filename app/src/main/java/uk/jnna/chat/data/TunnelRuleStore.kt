@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** T-E5: routing rules get their own preferences file, for the same reason nodes do (决定 D). */
+/** routing rules get their own preferences file, for the same reason nodes do. */
 internal val Context.tunnelRuleDataStore by preferencesDataStore(name = "tunnel_rules")
 
 /**
@@ -54,7 +54,7 @@ internal fun archiveLegacyRules(
 )
 
 /**
- * T-E5: the user's routing rules, plus the state of the ones shipped by default.
+ * the user's routing rules, plus the state of the ones shipped by default.
  *
  * Default rules are **not** copied into storage. They are merged in on read, and a default the user
  * switched off is remembered by id — copying them in would make "the app updated its vendor list"

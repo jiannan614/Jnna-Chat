@@ -26,9 +26,9 @@ internal data class GeminiConversation(
  *  - an assistant turn is `role: "model"`, not `assistant`;
  *  - images are inline `{"inlineData": {"mimeType": …, "data": …}}` parts;
  *  - a tool round has no text role on this protocol. `functionCall` / `functionResponse` parts are
- *    only valid when the same request declares those functions, and this app never advertises a
- *    client callable, so a stored tool round is replayed as plain text instead of as parts the API
- *    would reject.
+ *  only valid when the same request declares those functions, and this app never advertises a
+ *  client callable, so a stored tool round is replayed as plain text instead of as parts the API
+ *  would reject.
  *
  * Prior assistant thinking is deliberately **not** replayed: Gemini returns thought parts with a
  * per-turn `thoughtSignature` that this app does not store, and a thought part without it is

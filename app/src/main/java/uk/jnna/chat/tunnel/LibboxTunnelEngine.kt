@@ -43,16 +43,16 @@ import uk.jnna.chat.util.CrashReporter
 import uk.jnna.chat.util.DebugLog
 
 /**
- * T-E3: the bridge to the embedded sing-box core (`libbox`, see NOTICE.md for the exact tag and
+ * the bridge to the embedded sing-box core (`libbox`, see NOTICE.md for the exact tag and
  * build recipe).
  *
  * What this class deliberately does **not** do is open a TUN device. The engine is started with a
  * configuration whose only inbound is a loopback SOCKS listener, so `openTun` is never called and
- * the app needs neither `VpnService` nor `BIND_VPN_SERVICE` (决定 Z, §10.6 R3). The one platform
+ * the app needs neither `VpnService` nor `BIND_VPN_SERVICE` (§10.6 R3). The one platform
  * service the core genuinely needs on Android is the default-interface monitor, which is what
  * [LibboxPlatform] implements.
  *
- * **46: libbox 1.14 no longer has an in-process box object.** 1.12 exposed `Libbox.newService()`
+ * **46: libbox 1.14 no longer has an in-process box object.** 1.12 exposed `Libbox.newService`
  * returning a `BoxService` the caller started and closed; 1.14 removed both and runs the box behind
  * a local gRPC "command server" (`Libbox.newCommandServer` + `startOrReloadService`), with state and
  * log lines read back through a `CommandClient` attached to the same loopback port. That is why
@@ -280,14 +280,14 @@ class LibboxTunnelEngine(private val context: Context) : TunnelEngine {
          * **46/47: the command server listens on a reserved loopback TCP port, not the default unix
          * socket.** With `commandServerListenPort == 0` the core listens on
          * `<basePath>/command.sock`, and the log client then has to reach it through a filesystem
-         * path inside the app's own storage — an extra path dependency (`connect()` would fail with
+         * path inside the app's own storage — an extra path dependency (`connect` would fail with
          * `connection refused`/`ENOENT` if the directory moved or the socket was recreated by a
          * reload) for no benefit. A reserved loopback port is explicit, and `dialWithRetry` in the
          * 1.14 client speaks TCP without a single filesystem assumption. The secret is what keeps a
          * stray local process from driving the core through that port.
          *
          * (46 documented this as a `chown`-to-unset-uid EPERM story. That was wrong: `setup.go`
-         * takes `sUserID = os.Getuid()`, i.e. this app's own uid, so no ownership change can fail.
+         * takes `sUserID = os.Getuid`, i.e. this app's own uid, so no ownership change can fail.
          * The port is a design choice, not a workaround.)
          */
         @Synchronized
@@ -377,7 +377,7 @@ class LibboxTunnelEngine(private val context: Context) : TunnelEngine {
  * **No VPN permission (44).** This app opens a loopback SOCKS listener, never a TUN device, so no
  * socket ever needs `VpnService.protect`: outbound sockets already follow the system's default
  * route. The two platform methods that decide whether the core believes that are the pair
- * `usePlatformAutoDetectInterfaceControl()` / `autoDetectInterfaceControl(fd)`; see their comments.
+ * `usePlatformAutoDetectInterfaceControl` / `autoDetectInterfaceControl(fd)`; see their comments.
  */
 private class LibboxPlatform(private val context: Context) : PlatformInterface {
 
@@ -424,7 +424,7 @@ private class LibboxPlatform(private val context: Context) : PlatformInterface {
      * ```go
      * result, err := w.iif.FindConnectionOwner(...)
      * if err != nil { return nil, err }
-     * return &adapter.ConnectionOwner{UserId: result.UserId, ...}, nil   // result == nil → panic
+     * return &adapter.ConnectionOwner{UserId: result.UserId, ...}, nil // result == nil → panic
      * ```
      *
      * A Go panic raised inside a JNI callback aborts the whole process — no Java stack, no
@@ -747,7 +747,7 @@ private class Int32List(private val values: List<Int>) : libbox.Int32Iterator {
  * The alternative — throwing — crosses the JNI boundary into the core, where a Java exception has no
  * `error` slot to land in on this call and becomes a process abort. An object whose descriptor is
  * `-1` and whose every operation does nothing cannot be mistaken for a working bridge, and cannot
- * kill the app either. `usePlatformBridge()` stays false, so nothing should ask.
+ * kill the app either. `usePlatformBridge` stays false, so nothing should ask.
  */
 private object InertBridgeSession : BridgeSession {
     override fun close() = Unit

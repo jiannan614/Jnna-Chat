@@ -64,11 +64,11 @@ data class EgressDecision(
  * accepted and did nothing. Now:
  *
  *  - a provider the user gave a route to uses exactly that route, and an unavailable route raises
- *    instead of silently going direct;
+ *  instead of silently going direct;
  *  - a provider with no stored choice follows [defaultRoute], which is tunnel while the tunnel runs,
- *    then the local proxy while its master switch is on and it is configured, then direct. That keeps
- *    the old "everything through the tunnel" behaviour for untouched providers while making the
- *    three-way choice real;
+ *  then the local proxy while its master switch is on and it is configured, then direct. That keeps
+ *  the old "everything through the tunnel" behaviour for untouched providers while making the
+ *  three-way choice real;
  *  - local endpoints (loopback, private ranges, `.local` style LAN names) never leave the device.
  *
  * Modes are stored by **provider identity**, not by display name: a custom provider keeps its choice

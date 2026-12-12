@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * W5 · G14: which models draw, and — more importantly — through which door.
+ * which models draw, and — more importantly — through which door.
  *
  * The two paradigms are not interchangeable: a standalone endpoint has no chat protocol and a
  * chat-integrated model answers `images/generations` with a 404, so a wrong classification fails in

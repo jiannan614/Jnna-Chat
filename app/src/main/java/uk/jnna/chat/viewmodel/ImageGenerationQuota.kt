@@ -8,7 +8,7 @@ package uk.jnna.chat.viewmodel
  *
  * Three independent limits, because a BYOK image call is billed per image:
  * - one request may ask for at most [MAX_IMAGES_PER_REQUEST] images (default
- *   [DEFAULT_IMAGES_PER_REQUEST]);
+ *  [DEFAULT_IMAGES_PER_REQUEST]);
  * - one Run may accumulate at most [MAX_IMAGES_PER_RUN] images;
  * - one local day may accumulate at most [MAX_IMAGES_PER_DAY] images.
  *

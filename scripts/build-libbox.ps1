@@ -1,13 +1,13 @@
-# Builds app/libs/libbox.aar from source (决定 Z, docs/网络代理与隧道URI-施工交接.md §10.6.1).
+# Builds app/libs/libbox.aar from source.
 #
 # The AAR is committed so a normal Gradle build needs no network and no Go toolchain; this script is
 # the record of how that binary was produced, and how to reproduce it.
 #
-#   LOCKED_TAG   sing-box release the engine is built from
-#   GO           Go toolchain root (1.23/1.24 both work for this tag)
-#   NDK          Android NDK (gomobile drives its clang)
+#  LOCKED_TAG sing-box release the engine is built from
+#  GO Go toolchain root (1.23/1.24 both work for this tag)
+#  NDK Android NDK (gomobile drives its clang)
 #
-# Windows note: gomobile's environ() panics on the "=::=::\" pseudo-variable every Windows process
+# Windows note: gomobile's environ panics on the "=:=:\" pseudo-variable every Windows process
 # inherits, so the tool is launched with a hand-built environment instead of the inherited one.
 # That is why this script does not simply call gomobile.
 

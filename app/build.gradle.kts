@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ksp)
-    // Build-time bytecode fix for the Android 15 removeFirst()/removeLast() crash (see build-logic).
+    // Build-time bytecode fix for the Android 15 removeFirst/removeLast crash (see build-logic).
     id("buildlogic.removefirstlast-fix")
 }
 
@@ -190,9 +190,9 @@ dependencies {
     implementation(libs.ktor.server.websockets)
     // Builds the WebUI's self-signed TLS certificate.
     implementation(libs.bouncycastle.pkix)
-    // 决定 Z: the embedded tunnel core (sing-box / libbox), built from source at the tag recorded in
+    // the embedded tunnel core (sing-box / libbox), built from source at the tag recorded in
     // NOTICE.md. It is a local AAR rather than a Maven coordinate because there is no published
-    // artifact this project is willing to trust — see docs/网络代理与隧道URI-施工交接.md §10.6.1.
+    // artifact this project is willing to trust. See NOTICE.md and scripts/build-libbox.ps1.
     implementation(files("libs/libbox.aar"))
     testImplementation(libs.ktor.server.test.host)
     debugImplementation(libs.androidx.compose.ui.tooling)

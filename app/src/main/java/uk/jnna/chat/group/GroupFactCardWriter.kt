@@ -9,9 +9,9 @@ import uk.jnna.chat.data.local.GroupFactCardEntity
  * layers:
  *  - `decision` → a fact card whose conclusion is the message's own conclusion;
  *  - `progress` → the same shape, and because the id is deterministic per subject the newer card
- *    *replaces* the older one instead of piling up;
+ *  *replaces* the older one instead of piling up;
  *  - `hard_rule` → never compressed, so no card (it is injected verbatim by L2 and would otherwise
- *    be summarised, defeating "不压缩");
+ *  be summarised, defeating "不压缩");
  *  - `chitchat` → not injected at all, so no card.
  *
  * The id is `<groupId>|<kind>|<subject>`: `groupId` keeps groups apart, `kind` keeps a progress card

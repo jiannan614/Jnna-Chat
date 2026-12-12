@@ -9,12 +9,12 @@ import java.util.Base64
 enum class TunnelType { VLESS, SHADOWSOCKS, TROJAN }
 
 /**
- * One parsed tunnel node (G19).
+ * One parsed tunnel node.
  *
  * [raw] is always kept: it is the only thing that can be copied back out byte-for-byte, and a node
  * whose fields we could not fully understand must still be exportable to an external client.
  * [unparsableFields] is what makes "we could not read this part" visible instead of silently
- * dropping it (决定 E).
+ * dropping it.
  */
 @Serializable
 data class TunnelNode(
@@ -33,7 +33,7 @@ data class TunnelNode(
     val method: String = "",
     /**
      * REALITY public key (`pbk`) — without it a REALITY node cannot be dialled at all, which is
-     * why it is a field of its own and not a note in [unparsableFields] (T-E1).
+     * why it is a field of its own and not a note in [unparsableFields].
      */
     val publicKey: String = "",
     /** REALITY short id (`sid`); empty is legal and means "no short id". */
@@ -64,14 +64,14 @@ data class TunnelNode(
 sealed interface TunnelParseResult {
     data class Parsed(val node: TunnelNode) : TunnelParseResult
 
-    /** Never thrown: a malformed URI is a value, not an exception (决定 E). */
+    /** Never thrown: a malformed URI is a value, not an exception. */
     data class Failed(val raw: String, val reason: String) : TunnelParseResult
 }
 
 /**
- * G19: VLESS / Shadowsocks / Trojan URI parsing.
+ * VLESS / Shadowsocks / Trojan URI parsing.
  *
- * Scope is deliberately parsing and management only (决定 B): the app never carries this traffic
+ * Scope is deliberately parsing and management only: the app never carries this traffic
  * itself — that would need an embedded Xray/sing-box core, i.e. native `.so` code, which the
  * architecture forbids. What the user gets is a node list they can copy into an external client.
  *
@@ -102,7 +102,7 @@ object TunnelUriParser {
             .filter { it.isNotEmpty() && !it.startsWith("#") && !it.startsWith("//") }
             .map(::parse)
 
-    // vless://uuid@host:port?params#name  and  trojan://password@host:port?params#name
+    // vless://uuid@host:port?params#name and trojan://password@host:port?params#name
     private fun parseUserInfoForm(raw: String, type: TunnelType): TunnelParseResult {
         val unparsable = mutableListOf<String>()
         val withoutScheme = raw.substringAfter("://")
@@ -154,8 +154,8 @@ object TunnelUriParser {
         )
     }
 
-    // ss://base64(method:password)@host:port?plugin=...#name   (SIP002)
-    // ss://base64(method:password@host:port)#name              (legacy, whole payload encoded)
+    // ss://base64(method:password)@host:port?plugin=...#name (SIP002)
+    // ss://base64(method:password@host:port)#name (legacy, whole payload encoded)
     private fun parseShadowsocks(raw: String): TunnelParseResult {
         val unparsable = mutableListOf<String>()
         val withoutScheme = raw.substringAfter("://")
@@ -206,7 +206,7 @@ object TunnelUriParser {
         val password = userInfo.substringAfter(':', "")
         if (method.isEmpty() || password.isEmpty()) unparsable += "method/password"
 
-        // The plugin parameter is a nested `<name>;opt=val` blob (T-E1): split into name and options
+        // The plugin parameter is a nested `<name>;opt=val` blob: split into name and options
         // so a config generator can decide what to do with it, instead of carrying it as a path.
         val params = parseQuery(query, unparsable)
         val plugin = params["plugin"].orEmpty()
@@ -227,7 +227,7 @@ object TunnelUriParser {
     }
 
     /**
-     * The query keys this parser understands (T-E1).
+     * The query keys this parser understands.
      *
      * Anything outside this set is reported in [TunnelNode.unparsableFields] instead of being
      * dropped in silence: with an engine in the picture a parameter we ignored is a connection that

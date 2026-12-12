@@ -627,10 +627,10 @@ private fun Modifier.overscanPane(bleed: Dp): Modifier = layout { measurable, co
  *
  * Three separate things have to line up:
  *  - the plate is 20 dp larger than the drawer on the top/left/bottom ([DrawerPaneBleed]), so its
- *    rim is drawn off-screen and the window clips it — no border along those edges;
+ *  rim is drawn off-screen and the window clips it — no border along those edges;
  *  - the plate keeps the drawer's own width on the right, where [feather] ramps its alpha to zero;
  *  - the fade is applied to the *whole* subtree (plate and content) in one offscreen layer, because
- *    fading only one of the two leaves either a visible pane edge or a strip of text over the chat.
+ *  fading only one of the two leaves either a visible pane edge or a strip of text over the chat.
  *
  * Nothing here changes layout: the pane is drawn around the drawer's existing bounds, so the
  * drawer's width, its anchors and its gestures behave exactly as before.

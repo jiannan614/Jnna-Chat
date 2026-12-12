@@ -16,9 +16,9 @@ import java.nio.charset.CodingErrorAction
  * a keyword match inside prose (for example `token:` or `key` mentioned by a user) must never
  * rewrite captured conversation content. Two strengths are used:
  * - [redactCredentialValues] for anything that can carry message content (bodies, wire lines,
- *   parsed stream content). It only masks credential-shaped values.
+ *  parsed stream content). It only masks credential-shaped values.
  * - [redactRequestMetadata] for request metadata (URLs, header values, identifiers) where no
- *   conversation content is expected and keyword-shaped secrets are common.
+ *  conversation content is expected and keyword-shaped secrets are common.
  */
 internal object DiagnosticRedactor {
     private const val REDACTED_SECRET = "[REDACTED_SECRET]"

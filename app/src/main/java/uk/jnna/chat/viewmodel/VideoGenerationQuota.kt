@@ -1,7 +1,7 @@
 package uk.jnna.chat.viewmodel
 
 /**
- * Cost gate for video generation (决定 S, 2026-12-09).
+ * Cost gate for video generation (2026-12-09).
  *
  * Pure policy, same as [ImageGenerationQuota]: no IO, no Android types, unit-testable.
  *
@@ -11,8 +11,8 @@ package uk.jnna.chat.viewmodel
  *  - **one clip per request**, no count parameter at all: nothing in the UI asks for several;
  *  - **one clip per Run**: a Run that already started a video may not start a second;
  *  - **a daily cap the user can change** ([MAX_VIDEOS_PER_DAY] is the default, not a law). The
- *    number is the user's money, so it belongs to them — the default only exists so that someone
- *    who never opens the setting is not exposed to a surprise bill.
+ *  number is the user's money, so it belongs to them — the default only exists so that someone
+ *  who never opens the setting is not exposed to a surprise bill.
  *
  * A rejection always means "do not submit": the caller must not spend.
  */
@@ -24,7 +24,7 @@ object VideoGenerationQuota {
     /** Clips one Run may accumulate. */
     const val MAX_VIDEOS_PER_RUN = 1
 
-    /** Default daily cap; the user may change it in settings (决定 S: UI 可调). */
+    /** Default daily cap; the user may change it in settings (UI 可调). */
     const val MAX_VIDEOS_PER_DAY = 20
 
     /** Bounds for the user-adjustable daily cap. Zero would silently disable the feature. */

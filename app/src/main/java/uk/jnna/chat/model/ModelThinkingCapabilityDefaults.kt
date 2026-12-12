@@ -177,10 +177,10 @@ object ModelThinkingCapabilityDefaults {
      * Gemini generations disagree on which thinking parameter exists at all:
      *  - 1.x predates thinking and rejects a `thinkingConfig`;
      *  - 2.5 takes `thinking_budget` (0 disables it on Flash / Flash-Lite, Pro has a 128 floor and
-     *    cannot disable it) and rejects `thinking_level`;
+     *  cannot disable it) and rejects `thinking_level`;
      *  - 3.x takes `thinking_level`, where MINIMAL exists on Flash but not on the Pro ids or 3.8;
      *  - 4.x takes `thinking_level` with LOW/MEDIUM/HIGH (XHIGH on the ids that document it) and
-     *    rejects both MINIMAL and `thinking_budget`.
+     *  rejects both MINIMAL and `thinking_budget`.
      * The level families also cannot turn thinking off, and 3.8 removed temperature / top_p / top_k.
      */
     private fun geminiCapability(model: String): ModelThinkingCapability {

@@ -15,10 +15,10 @@ import androidx.compose.runtime.Immutable
  * A pane's tint is only half the story; what sits *behind* it decides how much tint it can afford.
  *
  *  - [GlassGround.REFRACT] — the pane draws a blurred slice of the wallpaper. The slice is 84–92%
- *    opaque, so the film on top can be thin (34–66%) and the photo still reads. This is the only
- *    ground where "liquid glass" means anything.
+ *  opaque, so the film on top can be thin (34–66%) and the photo still reads. This is the only
+ *  ground where "liquid glass" means anything.
  *  - [GlassGround.AMBIENT] — a smooth colour field (settings, message bubbles). Nothing detailed is
- *    behind the pane, so a thin film is enough and preserves the glassy translucency.
+ *  behind the pane, so a thin film is enough and preserves the glassy translucency.
  *
  * A third ground for "arbitrary live content under the pane" used to exist. It was removed with the
  * frosted renderer, and the two remaining grounds are what the current painters actually implement —

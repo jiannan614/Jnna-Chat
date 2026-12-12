@@ -15,12 +15,12 @@ import uk.jnna.chat.model.ModelThinkingCapability
  * this app are anything but common:
  *
  *  - the reasoning switch has five wire shapes (`thinking.type`, `enable_thinking`,
- *    `reasoning_effort`, MiniMax's `adaptive`, Spark's effort-less switch) and each vendor clamps
- *    effort names to its own enum (`medium` does not exist for DeepSeek; `xhigh` does not exist
- *    for Hunyuan);
+ *  `reasoning_effort`, MiniMax's `adaptive`, Spark's effort-less switch) and each vendor clamps
+ *  effort names to its own enum (`medium` does not exist for DeepSeek; `xhigh` does not exist
+ *  for Hunyuan);
  *  - the web-search switch is even less uniform: DeepSeek and Spark declare server tools, GLM
- *    nests a config object inside a tool, Qwen/Hunyuan/ERNIE read top-level body fields, and
- *    Doubao/Kimi/MiniMax/Step do not offer it over Chat Completions at all.
+ *  nests a config object inside a tool, Qwen/Hunyuan/ERNIE read top-level body fields, and
+ *  Doubao/Kimi/MiniMax/Step do not offer it over Chat Completions at all.
  *
  * A flavor pins both decisions for one vendor. It is resolved from an explicit per-provider choice
  * (preset-created providers persist one) and otherwise from the endpoint host alone: a hand-added
@@ -93,12 +93,12 @@ enum class VendorFlavor(val wireValue: String) {
      * How this vendor exposes web search — the routing decision, declared once per vendor
      * instead of being re-derived from the model name at every call site.
      *
-     * [WebSearchTransport.CHAT_TOOLS]  a hosted tool in `tools[]` on Chat Completions
-     * [WebSearchTransport.CHAT_BODY]   a top-level switch on the Chat Completions body
+     * [WebSearchTransport.CHAT_TOOLS] a hosted tool in `tools[]` on Chat Completions
+     * [WebSearchTransport.CHAT_BODY] a top-level switch on the Chat Completions body
      * [WebSearchTransport.RESPONSES_API] the search only exists on the Responses transport,
-     *                                  so the same provider is routed there while it is on
+     *  so the same provider is routed there while it is on
      * [WebSearchTransport.CLIENT_SIDE] the vendor needs a separate search call the client must
-     *                                  orchestrate; declaring it keeps the UI honest (hidden)
+     *  orchestrate; declaring it keeps the UI honest (hidden)
      */
     val webSearchTransport: WebSearchTransport
         get() = when (this) {
@@ -184,7 +184,7 @@ enum class VendorFlavor(val wireValue: String) {
         /**
          * Every flavor, in declaration order.
          *
-         * This is the picker's list (决定 W, 2026-12-09): the whole enumeration, so a flavor added
+         * This is the picker's list (2026-12-09): the whole enumeration, so a flavor added
          * later shows up without touching the settings screen. It is deliberately not a curated
          * subset — a user whose relay really does speak a vendor dialect needs to be able to say so,
          * and the cost of a wrong pick is a 4xx they can undo from the same row.

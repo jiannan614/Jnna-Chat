@@ -108,7 +108,7 @@ object HttpClient {
             h.endsWith(".home") || h.endsWith(".internal")) return true
         // Tailscale MagicDNS: <machine>.<tailnet>.ts.net
         if (h == "ts.net" || h.endsWith(".ts.net")) return true
-        // Tailscale IPv6 ULA range fd7a:115c:a1e0::/48
+        // Tailscale IPv6 ULA range fd7a:115c:a1e0:/48
         if (h.startsWith("fd7a:115c:a1e0")) return true
         // Bare hostname with no dot → LAN name, not a public domain.
         if (!h.contains('.')) return true
@@ -156,7 +156,7 @@ object HttpClient {
      * 48: the app no longer has one global proxy slot.
      *
      * Until 47 `proxyConfig` was read by the base client's [proxySelector], and
-     * `TunnelEngineController.enable()` wrote the tunnel's SOCKS endpoint into it — so **every**
+     * `TunnelEngineController.enable` wrote the tunnel's SOCKS endpoint into it — so **every**
      * request left through the tunnel no matter what the per-provider choice said. A provider set to
      * 直连 still reached Google, which is exactly the symptom that exposed it. The slot is gone: the
      * base client is now genuinely direct, and the three egresses are three clients chosen per
@@ -440,7 +440,7 @@ object HttpClient {
             HttpClient.liveHandles.remove(this)
             scope?.unregister(this)
             // Cancel the Call even on normal completion: a no-op when already done,
-            // but guarantees any blocked readLine() on this handle is woken the moment
+            // but guarantees any blocked readLine on this handle is woken the moment
             // the response is torn down rather than waiting on the read timeout.
             runCatching { call.cancel() }
             response.getAndSet(null)?.close()
@@ -562,7 +562,7 @@ object HttpClient {
         val factory = if (callClient === client) callFactoryFor(providerId) else callClient
         val call = factory.newCall(request)
         val handle = StreamHandle(call, scope, trace, diagnosticContext, maxLineBytes, maxErrorBytes)
-        // Register before execute(): Stop must be able to cancel DNS, connect, TLS, request upload,
+        // Register before execute: Stop must be able to cancel DNS, connect, TLS, request upload,
         // and response-header wait rather than only an already-open response body.
         if (scope != null) scope.register(handle)
         liveHandles.add(handle)

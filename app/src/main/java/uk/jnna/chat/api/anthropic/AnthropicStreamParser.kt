@@ -19,12 +19,12 @@ import uk.jnna.chat.model.TokenUsage
  * payload, so the payload alone decides what happens. Every frame is projected onto the app's
  * existing [StreamEvent] set — no protocol-specific event reaches the pipeline:
  *
- *  - `text_delta`                       → [StreamEvent.TextChunk]
+ *  - `text_delta` → [StreamEvent.TextChunk]
  *  - `thinking_delta` / `signature_delta` → [StreamEvent.ThoughtChunk]
- *  - `tool_use` (+ `input_json_delta`)  → [StreamEvent.ToolCallUpdate] … [StreamEvent.ToolCallRequest]
+ *  - `tool_use` (+ `input_json_delta`) → [StreamEvent.ToolCallUpdate] … [StreamEvent.ToolCallRequest]
  *  - `server_tool_use` + `web_search_tool_result` → [StreamEvent.HostedToolCallUpdate] (+ citations)
- *  - `message_delta` / `message_stop`   → usage + terminal marker
- *  - `error`                            → a held [GenerationError] so the retry decision can be made
+ *  - `message_delta` / `message_stop` → usage + terminal marker
+ *  - `error` → a held [GenerationError] so the retry decision can be made
  *
  * Completion is proven by `message_stop`, never by socket EOF: a relay that cuts the connection at
  * a content-block boundary must be reported as incomplete, which is what [StreamTermination] does

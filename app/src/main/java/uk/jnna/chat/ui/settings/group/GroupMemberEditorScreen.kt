@@ -59,7 +59,7 @@ import uk.jnna.chat.viewmodel.ChatViewModel
 import java.util.UUID
 
 /**
- * 成员编辑 —— 群聊大修 §4.1 第二屏。
+ * 成员编辑 —— Group model: 第二屏。
  *
  * 身份 → 角色 → 生成 → 触发, with the §4.2 rules applied: nothing is edited in place (U2), the
  * thinking level is a segmented control over exactly the levels the model accepts (§3.2 + U3),

@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * W6 · G15: which models answer with a video.
+ * which models answer with a video.
  *
  * The failure mode this guards against is routing a chat model to a job endpoint (or the reverse):
  * both fail with an error the user cannot interpret.

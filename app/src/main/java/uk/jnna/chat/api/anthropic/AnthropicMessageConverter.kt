@@ -25,10 +25,10 @@ internal data class AnthropicConversation(
  *
  *  - the system prompt is a **top-level** `system` block array, not a `system` role message;
  *  - a tool round is an assistant `tool_use` block answered by a user `tool_result` block, both
- *    inside `messages[]`, instead of `tool_calls` + a `tool` role message;
+ *  inside `messages[]`, instead of `tool_calls` + a `tool` role message;
  *  - images are inline `{"type":"image","source":{"type":"base64",…}}` blocks;
  *  - the protocol requires the first message to be `user` and rejects an unanswered `tool_use` or
- *    an orphan `tool_result`, so both are repaired here rather than surfacing a remote 400.
+ *  an orphan `tool_result`, so both are repaired here rather than surfacing a remote 400.
  *
  * Prior assistant thinking is deliberately **not** replayed: Anthropic only accepts a thinking block
  * that carries the signature the server issued for that exact turn, and this app stores no

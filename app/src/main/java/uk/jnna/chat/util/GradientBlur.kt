@@ -222,7 +222,7 @@ fun Modifier.verticalEdgeFade(edgeFadeDp: Float = 20f, topWeight: Float = 1f, bo
 /**
  * Gradient blur using a fixed 9-tap separable kernel.
  *
- * The previous shader used a dense 2D grid and evaluated exp() for every tap,
+ * The previous shader used a dense 2D grid and evaluated exp for every tap,
  * which was much too expensive for a scrolling list. This version chains a
  * horizontal pass and a vertical pass. Each pass samples 9 texels with constant
  * Gaussian weights, so the total drops from hundreds of texture reads per pixel

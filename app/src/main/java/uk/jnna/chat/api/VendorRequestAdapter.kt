@@ -33,13 +33,13 @@ import uk.jnna.chat.model.ResolvedThinking
  *
  * Web-search notes per flavor:
  *  - DEEPSEEK / GLM / SPARK declare provider-hosted tools; the tool objects are built by
- *    [uk.jnna.chat.api.resolveHostedSearchTools] because they ride in `ProviderConfig.tools`, so
- *    this adapter leaves the request untouched for them.
+ *  [uk.jnna.chat.api.resolveHostedSearchTools] because they ride in `ProviderConfig.tools`, so
+ *  this adapter leaves the request untouched for them.
  *  - HUNYUAN / QWEN / ERNIE read top-level body fields, which only this adapter can add. QWEN also
- *    covers the models DashScope hosts: they search through the same `enable_search` body switch
- *    (and think through `enable_thinking`), never through the official endpoint's hosted tool.
+ *  covers the models DashScope hosts: they search through the same `enable_search` body switch
+ *  (and think through `enable_thinking`), never through the official endpoint's hosted tool.
  *  - DOUBAO / KIMI / MINIMAX / STEP have no Chat-side search switch (Responses-only or an
- *    independent search API), so their toggle stays off in the UI and nothing is injected.
+ *  independent search API), so their toggle stays off in the UI and nothing is injected.
  */
 internal object VendorRequestAdapter {
 

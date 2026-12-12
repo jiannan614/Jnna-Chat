@@ -10,11 +10,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-/** G20: the tunnel node list lives in its own preferences file, never in the settings store. */
+/** the tunnel node list lives in its own preferences file, never in the settings store. */
 internal val Context.tunnelNodeDataStore by preferencesDataStore(name = "tunnel_nodes")
 
 /**
- * G20: storage for parsed tunnel nodes (决定 D).
+ * storage for parsed tunnel nodes.
  *
  * It is a separate DataStore file rather than more keys in `SettingsManager`, for two reasons: that
  * class is already at the source-size cap, and a node list is a different kind of data — a

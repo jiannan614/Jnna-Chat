@@ -143,7 +143,7 @@ class AgoraForegroundServiceLeaseTest {
             stableCompletionNotificationId(ordinary),
             stableCompletionNotificationId(ordinary),
         )
-        // This Java/Kotlin string is a known hashCode() == Int.MIN_VALUE edge case.
+        // This Java/Kotlin string is a known hashCode == Int.MIN_VALUE edge case.
         assertEquals(Int.MIN_VALUE, "polygenelubricants".hashCode())
         assertEquals(0, stableCompletionNotificationId("polygenelubricants"))
     }

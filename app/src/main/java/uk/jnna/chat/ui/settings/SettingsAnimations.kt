@@ -28,7 +28,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 // ── Shared animation specs for settings page transitions ──
-//     One source of truth — tune here, every sub-page follows.
+//  One source of truth — tune here, every sub-page follows.
 
 private val SpringDamping = Spring.DampingRatioLowBouncy
 private val SpringStiff = Spring.StiffnessLow

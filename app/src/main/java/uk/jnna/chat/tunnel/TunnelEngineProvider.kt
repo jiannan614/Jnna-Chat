@@ -4,7 +4,7 @@ import android.content.Context
 import uk.jnna.chat.api.HttpClient
 
 /**
- * T-E4: the one engine controller per process.
+ * the one engine controller per process.
  *
  * A singleton rather than a DI entry because the engine must outlive the settings page — a user who
  * enables a node and then leaves the page is still using the tunnel.

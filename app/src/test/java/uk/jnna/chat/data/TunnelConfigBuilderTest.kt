@@ -11,7 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * T-E2: the configuration the engine is handed, asserted field by field.
+ * the configuration the engine is handed, asserted field by field.
  *
  * These are golden assertions rather than "the JSON parses": a config that is well-formed and wrong
  * produces a tunnel that never connects and an error the user cannot act on, so the shape itself is
@@ -64,7 +64,7 @@ class TunnelConfigBuilderTest {
         assertEquals("socks", inbound["type"]!!.jsonPrimitive.content)
         assertEquals("127.0.0.1", inbound["listen"]!!.jsonPrimitive.content)
         assertEquals("20808", inbound["listen_port"]!!.jsonPrimitive.content)
-        // A TUN inbound would need VpnService; the whole point of 决定 Z is that it does not.
+        // A TUN inbound would need VpnService; the whole point of is that it does not.
         assertFalse(json["inbounds"]!!.jsonArray.any { it.jsonObject["type"]?.jsonPrimitive?.content == "tun" })
     }
 

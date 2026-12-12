@@ -11,9 +11,9 @@ package uk.jnna.chat.api.util
  * This accumulator therefore:
  *  - ignores null/empty fragments, so a blank delta can never destroy accumulated content;
  *  - recognizes a growing snapshot (the fragment starts with everything accumulated so far) and
- *    keeps the longer value instead of concatenating;
+ *  keeps the longer value instead of concatenating;
  *  - ignores a stale or repeated snapshot, and only when the resend is long enough that a normal
- *    increment could not plausibly look like one (see [append]).
+ *  increment could not plausibly look like one (see [append]).
  *
  * Snapshot detection is deliberately scoped to tool arguments, which are structured JSON where the
  * relay bug is documented. It is NOT applied to answer text, where a legitimately repeated short

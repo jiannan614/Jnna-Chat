@@ -39,13 +39,13 @@ import java.util.concurrent.atomic.AtomicReference
  * ## Ownership tokens (unchanged semantics, scoped per conversation)
  *
  *  • The resource owner's UI token owns the shared UI mirror (isLoading/streamingMessage
- *    as seen through the registry). Advanced on EVERY stop and captured by each new generation.
- *    Token-gated mutators below only touch state while their captured token is current.
+ *  as seen through the registry). Advanced on EVERY stop and captured by each new generation.
+ *  Token-gated mutators below only touch state while their captured token is current.
  *
  *  • The resource owner's persistence token owns the model message's DB row. It advances when a
- *    new generation starts and when
- *    Stop transfers terminal-write ownership to [GenerationFinalizer], so the cancelled provider
- *    coroutine cannot race the dedicated STOPPED transaction.
+ *  new generation starts and when
+ *  Stop transfers terminal-write ownership to [GenerationFinalizer], so the cancelled provider
+ *  coroutine cannot race the dedicated STOPPED transaction.
  *
  * ## Slot lifecycle (requestSend / replacement compatibility / endGeneration / stop)
  *

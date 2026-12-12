@@ -93,7 +93,7 @@ internal fun rememberCrossWindowBlur(radius: Dp = 26.dp, dim: Float? = 0f): Bool
         }
         applied = applyDialogBlur(window, radiusPx, dim)
     }
-    // The dialog window is created and shown around this composition, and `show()` rewrites the
+    // The dialog window is created and shown around this composition, and `show` rewrites the
     // window attributes — a radius set during composition is silently reset to 0. Re-apply once the
     // window has drawn its first frame, which is the first moment the value survives.
     LaunchedEffect(window, radiusPx, dim, wantsBlur) {
@@ -126,7 +126,7 @@ private fun applyDialogBlur(
     if (params.blurBehindRadius != radiusPx ||
         params.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND == 0
     ) {
-        // Written directly rather than through setBackgroundBlurRadius(): the setter is a no-op
+        // Written directly rather than through setBackgroundBlurRadius: the setter is a no-op
         // once the dialog window has been shown, while a params assignment is dispatched.
         params.flags = params.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
         params.blurBehindRadius = radiusPx

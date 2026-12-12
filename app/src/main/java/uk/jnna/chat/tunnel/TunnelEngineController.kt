@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap
 data class ComboOutcome(val reachable: Boolean, val detail: String)
 
 /**
- * T-E4: start a node, point this app's HTTP client at it, and get out of the way.
+ * start a node, point this app's HTTP client at it, and get out of the way.
  *
  * The contract is **fail to direct**: every failure path ends with the engine stopped and the proxy
  * slot handed back to the manual settings, so a node that cannot connect leaves the app exactly as
@@ -22,7 +22,7 @@ data class ComboOutcome(val reachable: Boolean, val detail: String)
  * turns "my node is wrong" into "the app cannot reach the internet", which is the one failure users
  * cannot diagnose.
  *
- * There is no `VpnService` and no TUN device anywhere in this path (决定 Z, §10.6 R3): the engine
+ * There is no `VpnService` and no TUN device anywhere in this path (§10.6 R3): the engine
  * only opens a loopback SOCKS listener and this app's own requests are pointed at it. No other app's
  * traffic is touched and no permission beyond the network is needed.
  *
@@ -36,7 +36,7 @@ class TunnelEngineController(
      *
      * Until 47 this hook wrote into `HttpClient`'s single proxy configuration, which the base client
      * read for every request — so a provider set to 直连 still left through the tunnel. The slot is
-     * gone; `ProviderRoutingPolicy.defaultRoute()` and the explicit per-provider choice are what put
+     * gone; `ProviderRoutingPolicy.defaultRoute` and the explicit per-provider choice are what put
      * traffic on the tunnel now.
      */
     private val applyProxy: (HttpClient.ProxyConfig?) -> Unit = HttpClient::setTunnelProxy,
@@ -173,7 +173,7 @@ class TunnelEngineController(
     }
 
     /**
-     * The text behind "复制诊断信息": state, the redacted config the engine was actually given, and     * the engine's own last log lines. Redaction happens in [TunnelLogBuffer] and
+     * The text behind "复制诊断信息": state, the redacted config the engine was actually given, and * the engine's own last log lines. Redaction happens in [TunnelLogBuffer] and
      * [TunnelConfigRedactor], so this method never has to know what a secret looks like.
      *
      * The whole document goes through the redactor one last time on the way out (44). The first

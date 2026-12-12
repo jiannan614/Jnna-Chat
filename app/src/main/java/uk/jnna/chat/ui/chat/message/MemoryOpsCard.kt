@@ -91,7 +91,7 @@ private val MemoryOpsCardShape = RoundedCornerShape(18.dp)
  *
  * A row whose memory is no longer active (disabled from this card, hard-deleted in settings, or the
  * subject of a `delete` operation) is rendered grey with a strike-through. That is not decoration:
- * `MemoryPromptSection.build()` filters on `enabled`, so the struck line really is no longer
+ * `MemoryPromptSection.build` filters on `enabled`, so the struck line really is no longer
  * injected into the next request.
  */
 @Composable

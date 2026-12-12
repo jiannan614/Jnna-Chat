@@ -1,7 +1,7 @@
 # Jnna 单元测试跑法（唯一入口）
 #
-# 为什么需要这个脚本：本仓库主目录 E:\Jnna-chat-β 含非 ASCII 字符 β，Gradle 给测试 worker
-# 传的 classpath 参数文件会被按 GBK 解码，结果是每个测试类都 ClassNotFoundException
+# 为什么需要这个脚本：仓库路径可能含非 ASCII 字符。Gradle 给测试 worker 传的 classpath
+# 参数文件此时会被按 GBK 解码，结果是每个测试类都 ClassNotFoundException
 # （报错形如 "Could not execute test class ... ClassNotFoundException"，看起来像合并回归，
 #  实际与代码无关）。因此测试必须在纯 ASCII 路径的 git worktree 里跑。
 #
@@ -9,15 +9,15 @@
 # "Android SDK 36 requires Java 21"），且 compose-markdown 依赖是 Java 21 字节码
 # （UnsupportedClassVersionError: class file version 65.0）。JDK 17 只会产出假失败。
 #
-# 用法：
-#   pwsh -File scripts\run-unit-tests.ps1                      # 全量
-#   pwsh -File scripts\run-unit-tests.ps1 -TestFilter "*TunnelConfigBuilderTest"
-#   pwsh -File scripts\run-unit-tests.ps1 -JavaHome C:\path\to\jdk-21
+# 用法（在本仓库根目录执行）：
+#  pwsh -File scripts\run-unit-tests.ps1 # 全量
+#  pwsh -File scripts\run-unit-tests.ps1 -TestFilter "*TunnelConfigBuilderTest"
+#  pwsh -File scripts\run-unit-tests.ps1 -JavaHome C:\path\to\jdk-21
 #
 # 输出：末行打印 "tests=N failures=M" 与失败清单，并与基线（2585 / 5）对比。
 
 param(
-    [string]$RepoRoot = "E:\Jnna-chat-β",
+    [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path,
     [string]$WorktreePath = "C:\jnna-test",
     [string]$JavaHome = "",
     [string]$TestFilter = "",

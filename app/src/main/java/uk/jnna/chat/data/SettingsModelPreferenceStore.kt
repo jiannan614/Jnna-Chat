@@ -330,7 +330,7 @@ internal class SettingsModelPreferenceStore(
     }
 
     /**
-     * Changes one alias against the value currently stored on disk.  Callers must not rebuild
+     * Changes one alias against the value currently stored on disk. Callers must not rebuild
      * the complete alias map from a StateFlow snapshot: that snapshot can predate startup
      * identity migration and would restore legacy custom-provider keys after migration commits.
      */

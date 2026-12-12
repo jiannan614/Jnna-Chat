@@ -55,7 +55,7 @@ import java.io.File
 import java.util.UUID
 
 /**
- * 群聊大修 §4: the pieces both group screens share.
+ * Group model: the pieces both group screens share.
  *
  * Everything here exists to satisfy one of the UI rules: no inline inputs (U2), one avatar entry
  * (U7), no separate colour picker (U6), the app's own sheet instead of a hand-drawn dialog (U10),

@@ -13,13 +13,13 @@ import java.util.Locale
  * than a missing log call:
  *
  * - a Java-level crash is caught by [uk.jnna.chat.util.CrashReporter] and lands in
- *   `files/crash/pending.json` — that dialog exists, but the tunnel export never showed it;
+ *  `files/crash/pending.json` — that dialog exists, but the tunnel export never showed it;
  * - a crash inside the Go core never reaches Java at all. It does not need to: `Libbox.setup`
- *   redirects the core's stderr into `libbox-work/CrashReport-<source>.log`, so the Go panic or
- *   signal trace *is* on disk — nobody read that file before 47;
+ *  redirects the core's stderr into `libbox-work/CrashReport-<source>.log`, so the Go panic or
+ *  signal trace *is* on disk — nobody read that file before 47;
  * - a hard kill (SIGSEGV/SIGABRT before any handler runs) leaves neither, which is why every step
- *   of the start path is journalled here first, with `fsync`, and a `running.marker` is deleted only
- *   on an orderly stop. The journal therefore always answers "how far did it get".
+ *  of the start path is journalled here first, with `fsync`, and a `running.marker` is deleted only
+ *  on an orderly stop. The journal therefore always answers "how far did it get".
  *
  * Nothing in this file formats a node's identity; the caller runs the finished text through the same
  * redactor as the rest of the export.

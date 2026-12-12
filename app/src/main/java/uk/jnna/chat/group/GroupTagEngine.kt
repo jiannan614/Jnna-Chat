@@ -8,12 +8,12 @@ package uk.jnna.chat.group
  *
  * Two documented facts shape the result:
  *  - **Priority** is `hard_rule > decision > progress`, and the first category with a hit wins;
- *    a message that says both "必须" and "决定" is a hard rule, not a decision.
+ *  a message that says both "必须" and "决定" is a hard rule, not a decision.
  *  - **No hit is never chitchat.** The table lists `chitchat` as "上面都没命中", but the sentence
- *    right after it forbids defaulting to it (`禁止默认判 chitchat`, 保守默认) and prescribes
- *    `progress` with confidence 0.3 instead. The explicit instruction wins here: this engine
- *    therefore never emits [MessageTags.CHITCHAT], and the fallback is reported as uncertain so a
- *    later compression step can treat it conservatively.
+ *  right after it forbids defaulting to it (`禁止默认判 chitchat`, 保守默认) and prescribes
+ *  `progress` with confidence 0.3 instead. The explicit instruction wins here: this engine
+ *  therefore never emits [MessageTags.CHITCHAT], and the fallback is reported as uncertain so a
+ *  later compression step can treat it conservatively.
  */
 object GroupTagEngine {
 

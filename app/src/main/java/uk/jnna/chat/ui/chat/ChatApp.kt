@@ -184,7 +184,7 @@ fun ChatApp(
         chatWindow.isWindowFocused && !drawerState.shouldHandleBack
     // The three send paths (manual Send, queue drain, loop cycle) converge in the Controller at
     // notifySendAccepted, the single choke point for Direct + Queued send acceptances. Wiring the
-    // haptics there gives each visible accepted send one confirm(), independent of its send path.
+    // haptics there gives each visible accepted send one confirm, independent of its send path.
     // Covered acceptances are consumed silently instead of replaying feedback after an overlay exits.
     SendAcceptedHapticBindingEffect(viewModel, haptics, chatHapticActive)
 
@@ -788,7 +788,7 @@ fun ChatApp(
         isCompacting = isCompacting,
     )
     ChatForkConfirmationHost(pendingForkRequest, viewModel) { pendingForkRequest = null }
-    VideoSendConfirmHost(viewModel) // 决定 S: every video submission is confirmed first.
+    VideoSendConfirmHost(viewModel) // every video submission is confirmed first.
 }
 
 /**

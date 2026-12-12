@@ -92,7 +92,7 @@ internal data class StreamTermination(
  * Maps a transport exception raised while OPENING the request to a retryable error, or null when
  * replaying cannot help.
  *
- * These are thrown by `call.execute()` before any response headers exist, so they escaped the
+ * These are thrown by `call.execute` before any response headers exist, so they escaped the
  * providers' retry loops entirely and surfaced as a hard failure on the first flaky connection.
  * Nothing has been streamed at that point, so a replay is always safe.
  *

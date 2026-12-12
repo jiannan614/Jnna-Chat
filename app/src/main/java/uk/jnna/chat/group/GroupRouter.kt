@@ -28,10 +28,10 @@ data class GroupRoute(
  *
  * Order of decisions, exactly as frozen:
  *  1. **Address** wins in both modes and ignores the cap. "Address" is the owner's 2026-11-28
- *     clarification: the member name opens the message, or the message carries `@name`.
+ *  clarification: the member name opens the message, or the message carries `@name`.
  *  2. No address + **全听** → every member; D14 explicitly does not cap this.
  *  3. No address + **程序判断** → members named anywhere in the body, at most
- *     [MAX_PROGRAM_TARGETS]; earliest mention wins when more than five are named.
+ *  [MAX_PROGRAM_TARGETS]; earliest mention wins when more than five are named.
  *  4. No address + no body name in 程序判断 → nobody (§3: 命中失败则不调用).
  */
 object GroupRouter {

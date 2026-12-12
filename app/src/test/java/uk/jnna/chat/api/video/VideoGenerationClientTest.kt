@@ -25,7 +25,7 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * W6 · G15: submit → poll → download → persist, and the ways it must fail closed.
+ * submit → poll → download → persist, and the ways it must fail closed.
  */
 class VideoGenerationClientTest {
 
@@ -165,7 +165,7 @@ class VideoGenerationClientTest {
 
     @Test
     fun `a job still rendering at the ceiling stays resumable instead of failing`() = runBlocking {
-        // 决定 Q: the ceiling is not a failure. The vendor is still working, the job id is still
+        // the ceiling is not a failure. The vendor is still working, the job id is still
         // valid, and telling the user it failed would invite a resubmit that bills them twice.
         val transport = FakeTransport(
             onPost = { _, _ -> ok("""{"id":"vid_1"}""") },
@@ -248,7 +248,7 @@ class VideoGenerationClientTest {
 
     @Test
     fun `a clip length outside the suggested range still reaches the vendor`() = runBlocking {
-        // 决定 Y: the UI shapes the input to an integer and nothing else. A length the app would not
+        // the UI shapes the input to an integer and nothing else. A length the app would not
         // have suggested is still sent, because the vendor is the only authority on what it accepts
         // and its own 4xx is the answer the user can act on.
         val transport = FakeTransport(
@@ -273,7 +273,7 @@ class VideoGenerationClientTest {
 
     @Test
     fun `an odd clip length is passed straight through to the vendor`() = runBlocking {
-        // 决定 R: the local whitelist is gone. Vendors decide which lengths they accept, so a value
+        // the local whitelist is gone. Vendors decide which lengths they accept, so a value
         // in the legal range must reach them and their own 4xx is what the user reads.
         val transport = FakeTransport(
             onPost = { _, _ -> ok("""{"id":"vid_1"}""") },

@@ -99,20 +99,20 @@ object HttpVideoGenerationTransport : VideoGenerationTransport {
 }
 
 /**
- * Text-to-video client for the three vendor dialects (决定 G).
+ * Text-to-video client for the three vendor dialects.
  *
  * One job model for all of them: submit → poll → download → persist. The guarantees are the ones the
  * image client already gives, because the pipeline downstream is the same:
  *
  *  - a [VideoGenerated] event is only emitted for bytes that are durable on disk and
- *    ownership-registered;
+ *  ownership-registered;
  *  - any failure — validation, transport, decode, download, persist — surfaces as exactly one
- *    [StreamEvent.Error] and never as a half-finished video;
- *  - the poll ceiling is **not** a failure (决定 Q): a job still pending at the ceiling is reported
- *    as [VideoJobUnsettled] with its job id and poll URL, so the card keeps the job and a later
- *    pass can check on it once. Only a vendor-reported error fails the job;
+ *  [StreamEvent.Error] and never as a half-finished video;
+ *  - the poll ceiling is **not** a failure: a job still pending at the ceiling is reported
+ *  as [VideoJobUnsettled] with its job id and poll URL, so the card keeps the job and a later
+ *  pass can check on it once. Only a vendor-reported error fails the job;
  *  - a vendor error is surfaced with the vendor's own wording plus its `usage` block when it sends
- *    one, since a failed video job may still be billed.
+ *  one, since a failed video job may still be billed.
  */
 class VideoGenerationClient(
     private val providerName: String,
@@ -209,7 +209,7 @@ class VideoGenerationClient(
         val state = pollUntilSettled(handle, request.streamKey) { elapsed, status ->
             emit(VideoProgress(request.streamKey, elapsed, status))
         }
-        // 决定 Q: running out of the local ceiling is not a failure. The job id is still valid and
+        // running out of the local ceiling is not a failure. The job id is still valid and
         // the vendor is still rendering, so the card keeps the job instead of telling the user
         // their money is gone (which is what invites a resubmit that bills them twice).
         val unsettled = state as? VideoJobState.Unsettled
@@ -313,7 +313,7 @@ class VideoGenerationClient(
     /**
      * Polls until the job is settled or the ceiling is reached.
      *
-     * The ceiling no longer fails closed (决定 Q): a long clip legitimately outlasts any window a
+     * The ceiling no longer fails closed: a long clip legitimately outlasts any window a
      * phone can hold open, so an exhausted ceiling returns [VideoJobState.Unsettled] and the job id
      * travels out with it. Only a vendor-reported error is a failure.
      */
@@ -376,7 +376,7 @@ class VideoGenerationClient(
     private fun validate(request: VideoGenerationRequest): GenerationError? = when {
         request.prompt.isBlank() ->
             GenerationError.Configuration("A video prompt is required.")
-        // 决定 R + 决定 Y: no local opinion about clip length at all. Not a whitelist, and not a
+        // no local opinion about clip length at all. Not a whitelist, and not a
         // range either — the input is integer-shaped in the UI, and whatever the user typed reaches
         // the vendor, whose own 4xx is the answer they read. A local refusal can only ever be wrong
         // (vendors change which lengths they accept), and a refusal that stops the request also
@@ -391,7 +391,7 @@ class VideoGenerationClient(
     /**
      * The vendor's own error, plus the URL that produced it, plus its `usage` block when the failure
      * carries one — a failed video job may still be billed, and the user is the one who has to argue
-     * with the console (决定 G: 错误透出 `usage`).
+     * with the console (错误透出 `usage`).
      */
     private fun HttpClient.TextResponse.toApiError(url: String): GenerationError.Api {
         val base = providerHttpError(code, body)
@@ -444,17 +444,17 @@ class VideoGenerationClient(
 
     companion object {
         /**
-         * 决定 R: quick-pick lengths for UI chips only. Nothing validates against this set any
+         * quick-pick lengths for UI chips only. Nothing validates against this set any
          * more — the vendor is the authority on what it accepts.
          */
         val SUGGESTED_SECONDS = listOf(4, 6, 8, 12)
         const val DEFAULT_SECONDS = 8
 
-        /** 决定 R + 决定 Y: no local bound is enforced any more; kept as the UI's suggested range. */
+        /** no local bound is enforced any more; kept as the UI's suggested range. */
         const val MIN_SECONDS = 1
         const val MAX_SECONDS = 60
 
-        /** 决定 G + Q: 15 s between polls, 30 minutes before the local pass gives up waiting. */
+        /** 15 s between polls, 30 minutes before the local pass gives up waiting. */
         const val DEFAULT_POLL_INTERVAL_MILLIS: Long = 15_000L
         const val DEFAULT_JOB_CEILING_MILLIS: Long = 30 * 60_000L
 

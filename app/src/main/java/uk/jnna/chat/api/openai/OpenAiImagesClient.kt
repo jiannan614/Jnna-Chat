@@ -158,9 +158,9 @@ enum class ImagesWireDialect(
  *
  * Guarantees:
  *  - every `StreamEvent.ImageGenerated` it emits describes bytes that are already durable on disk
- *    and ownership-registered;
+ *  and ownership-registered;
  *  - any failure — validation, transport, decode, download, persist — surfaces as exactly one
- *    `StreamEvent.Error` and never as a half-finished image event;
+ *  `StreamEvent.Error` and never as a half-finished image event;
  *  - network and disk work never runs on the UI thread and never holds a lock.
  *
  * Image-to-image is intentionally not implemented (see [edit]).
@@ -396,7 +396,7 @@ class OpenAiImagesClient(
         copy(message = "$message (POST $url)")
 
     /**
-     * 决定 L：the vendor's own text stays first and untranslated; a one-line Chinese note is appended
+     * the vendor's own text stays first and untranslated; a one-line Chinese note is appended
      * only when the failure is the documented OpenAI account gate, because that one is otherwise
      * indistinguishable from a wrong key or a bad prompt.
      */
@@ -658,7 +658,7 @@ class OpenAiImagesClient(
         const val XAI_RESOLUTION_TIER: String = "1k"
 
         /**
-         * 决定 L: appended — never substituted — to the vendor's own error text when the failure is
+         * appended — never substituted — to the vendor's own error text when the failure is
          * OpenAI's documented organization-verification gate for the image models.
          */
         const val OPENAI_VERIFICATION_HINT: String =

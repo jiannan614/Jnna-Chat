@@ -16,14 +16,14 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * 群聊大修 Step 3 · §3.3 / §5.2 / §10.4 / §10.5 / §10.6: the turn budget and who is told about it.
+ * Group model: §5.2 / §10.4 / §10.5 / §10.6: the turn budget and who is told about it.
  *
  * The three things that can silently go wrong here, all of them money:
  *
  *  - a quota that hands out more slots than it has (members 2..N run concurrently);
  *  - a group without an image model quietly spending the 1:1 default;
  *  - a member that was told it may draw being dropped from the turn (members are never trimmed —
- *    the budget is spent by withholding the protocol, §1-I).
+ *  the budget is spent by withholding the protocol, §1-I).
  */
 class GroupTurnImageQuotaTest {
     private val provider: LlmProvider = mockk(relaxed = true)

@@ -9,11 +9,11 @@ import org.objectweb.asm.MethodVisitor
 import org.objectweb.asm.Opcodes
 
 /**
- * Build-time bytecode fix for the Android 15 `removeFirst()` / `removeLast()` incompatibility.
+ * Build-time bytecode fix for the Android 15 `removeFirst` / `removeLast` incompatibility.
  *
- * Java 21 added `removeFirst()` / `removeLast()` instance methods to `java.util.List`
+ * Java 21 added `removeFirst` / `removeLast` instance methods to `java.util.List`
  * (via `SequencedCollection`). Code compiled against the Android 15 (API 35) SDK resolves
- * `list.removeFirst()` / `list.removeLast()` to those new platform members, which do **not**
+ * `list.removeFirst` / `list.removeLast` to those new platform members, which do **not**
  * exist on Android 14 and earlier -> `NoSuchMethodError` at runtime.
  *
  * Some precompiled dependencies (e.g. `org.jetbrains:markdown`, whose `GeneratedLexerKt.pop`
@@ -22,10 +22,10 @@ import org.objectweb.asm.Opcodes
  * so the only robust fix is to rewrite the call sites at build time.
  *
  * This [AsmClassVisitorFactory] runs over **all** classes (app + dependencies) during dexing and
- * rewrites every no-arg `removeFirst()`/`removeLast()` on `List`-typed receivers into the
+ * rewrites every no-arg `removeFirst`/`removeLast` on `List`-typed receivers into the
  * always-available `remove(int)` equivalent:
- *   - `list.removeFirst()` -> `list.remove(0)`
- *   - `list.removeLast()`  -> `list.remove(list.size() - 1)`
+ *  - `list.removeFirst` -> `list.remove(0)`
+ *  - `list.removeLast` -> `list.remove(list.size - 1)`
  *
  * Receivers that natively have these methods (e.g. `Deque` / `LinkedList` / `ArrayDeque`) are left
  * untouched, so no semantics change.
@@ -82,7 +82,7 @@ private class RemoveFirstLastMethodVisitor(
             // -> remove(0)
             super.visitInsn(Opcodes.ICONST_0)
         } else {
-            // -> remove(size() - 1)
+            // -> remove(size - 1)
             super.visitInsn(Opcodes.DUP)                                   // [list, list]
             super.visitMethodInsn(opcode, owner, "size", "()I", isInterface) // [list, size]
             super.visitInsn(Opcodes.ICONST_1)                             // [list, size, 1]
@@ -93,7 +93,7 @@ private class RemoveFirstLastMethodVisitor(
 
     private companion object {
         // `List` subtypes that gained removeFirst/removeLast only in Java 21 and all expose
-        // remove(int)/size(). Deque/LinkedList/ArrayDeque are intentionally excluded.
+        // remove(int)/size. Deque/LinkedList/ArrayDeque are intentionally excluded.
         val LIST_OWNERS = setOf(
             "java/util/List",
             "java/util/ArrayList",

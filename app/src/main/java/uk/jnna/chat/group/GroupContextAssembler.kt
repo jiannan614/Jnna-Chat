@@ -40,9 +40,9 @@ data class GroupContextPackage(
  *
  * Two guarantees the owner froze:
  *  - **L2 is never compressed.** Hard-rule messages stay verbatim even when the recent window is
- *    trimmed to nothing, which is why the caller passes them separately from [recentMessages].
+ *  trimmed to nothing, which is why the caller passes them separately from [recentMessages].
  *  - **The two prompts stay separate** (D8): [GroupMemberEntity.rolePrompt] is the system position;
- *    [GroupMemberEntity.userPrompt] is one user message inside the conversation.
+ *  [GroupMemberEntity.userPrompt] is one user message inside the conversation.
  *
  * `recentMessages` arrives already windowed (L3 滑动窗口) — this assembler does not pick the window,
  * because the window size interacts with the token budget owned by the request builder.

@@ -188,7 +188,7 @@ internal class GenerationToolOverlay(
     }
 
     /**
-     * 决定 Q: the local pass ran out of time while the vendor is still rendering.
+     * the local pass ran out of time while the vendor is still rendering.
      *
      * The running placeholder is replaced by a card that owns the **vendor job id** — not the local
      * stream key — so the row can be found again after a restart, and [resumeArgs] carries what a

@@ -11,7 +11,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 
 /**
- * T-E2: [TunnelNode] + routing rules → a sing-box configuration.
+ * [TunnelNode] + routing rules → a sing-box configuration.
  *
  * Pure function on purpose: the engine is a native `.so` that no JVM test can load, so everything
  * that decides *what the engine is told* lives here where it can be asserted field by field. A
@@ -52,7 +52,7 @@ object TunnelConfigBuilder {
     /**
      * Builds the whole configuration.
      *
-     * @param listenPort the local SOCKS port the engine binds (T-E4 picks a free one).
+     * @param listenPort the local SOCKS port the engine binds (picks a free one).
      * @param rules user rules, applied in order after the forced ones.
      */
     fun build(
@@ -228,7 +228,7 @@ object TunnelConfigBuilder {
     }
 
     /**
-     * The rules that are not the user's to remove (决定 F, carried into 决定 Z).
+     * The rules that are not the user's to remove (carried into).
      *
      * Loopback and the three private ranges always go direct. The reason is unchanged from the HTTP
      * proxy bypass: a local Ollama endpoint reached through a remote node is a request that cannot
@@ -307,7 +307,7 @@ object TunnelConfigBuilder {
     }
 
     /**
-     * The rules shipped out of the box (T-E5): every vendor endpoint this app has already adapted
+     * The rules shipped out of the box: every vendor endpoint this app has already adapted
      * goes direct, because "OpenAI 兼容供应商直连、协议原生供应商走隧道" is the whole point of in-app routing.
      */
     fun defaultRules(): List<TunnelRoutingRule> = listOf(

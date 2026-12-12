@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 决定 S: the video gate, its resume arguments and its mandatory confirmation.
+ * the video gate, its resume arguments and its mandatory confirmation.
  *
  * These are pure units on purpose — the parts that decide whether the user's money moves must be
  * testable without a socket, a clock or a DataStore.

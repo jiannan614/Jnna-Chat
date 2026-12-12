@@ -156,11 +156,11 @@ val Typography = Typography(
 // reading body (15sp). Outfit's tall x-height makes 15sp read like ~16sp Roboto.
 //
 // Five semantic tiers — never reach past them on a chat Text:
-//   · Title   — brand 20 · sheet 19 · conversation 17   (the only sizes ≥17)
-//   · Input   — 16 (slightly above body for a comfortable touch target)
-//   · Body    — 16 both (one voice: see userBody)
-//   · Sub     — 13 (thought body; clearly subordinate to body)
-//   · Meta    — 12 labels/status · 11 micro (token counts, badges)
+//  · Title — brand 20 · sheet 19 · conversation 17 (the only sizes ≥17)
+//  · Input — 16 (slightly above body for a comfortable touch target)
+//  · Body — 16 both (one voice: see userBody)
+//  · Sub — 13 (thought body; clearly subordinate to body)
+//  · Meta — 12 labels/status · 11 micro (token counts, badges)
 //
 // Hierarchy is carried by SIZE + WEIGHT + COLOR together: e.g. the collapsed
 // "thought for Ns" eyebrow is meta(12) but Bold + primary, so it out-ranks the

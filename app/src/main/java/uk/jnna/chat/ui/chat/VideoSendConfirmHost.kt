@@ -6,7 +6,7 @@ import androidx.compose.runtime.getValue
 import uk.jnna.chat.viewmodel.ChatViewModel
 
 /**
- * 决定 S: the confirmation every video submission passes through.
+ * the confirmation every video submission passes through.
  *
  * It lives in its own host so the chat screen itself stays under the source-size cap, and so the
  * dialog is owned by exactly one place no matter which surface triggered the send. Confirming

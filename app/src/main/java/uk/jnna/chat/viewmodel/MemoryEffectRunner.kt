@@ -37,12 +37,12 @@ internal data class MemoryOpResult(
  *
  * Three invariants, in order of importance:
  *  1. **Never fail the message.** Every operation is individually guarded; one bad row cannot turn
- *     a successful reply into an ERROR, and this class never rethrows.
+ *  a successful reply into an ERROR, and this class never rethrows.
  *  2. **Never leave the resolved scope.** Every write is scoped: `save` lands in the current
- *     conversation or the global bucket, and `update`/`delete` carry `AND scope = ?` in SQL with the
- *     scope taken from the frozen ref maps — never from anything the model wrote.
+ *  conversation or the global bucket, and `update`/`delete` carry `AND scope = ?` in SQL with the
+ *  scope taken from the frozen ref maps — never from anything the model wrote.
  *  3. **Bounded.** Ten operations per reply, 500 characters per memory, 200 per profile field; the
- *     excess is recorded as missed rather than truncated silently.
+ *  excess is recorded as missed rather than truncated silently.
  *
  * Global writes (profile `set` and `save scope=user`) additionally require the explicit
  * "allow global writes" switch; with it off they are refused as missed, never silently persisted.

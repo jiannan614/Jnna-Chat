@@ -501,7 +501,7 @@ internal class MessageGenerationController(
             report(imageQuotaMessage(appContext, imageVerdict))
             return null
         }
-        // 决定 S: same shape for video, with its own ledger and the user's own daily cap. Read-only
+        // same shape for video, with its own ledger and the user's own daily cap. Read-only
         // here; the charge is taken where the job is actually submitted.
         val videoVerdict = admitVideoSend(appContext, modelId)
         if (videoVerdict is VideoGenerationQuota.Verdict.Rejected) {
@@ -535,7 +535,7 @@ internal class MessageGenerationController(
                 generationSnapshot = admissionSnapshot,
             )
             // Guidance acceptance is intentionally memory-only. The current provider pass
-            // observes it through hasQueuedSends(), but Room, the selected tree, and LazyColumn
+            // observes it through hasQueuedSends, but Room, the selected tree, and LazyColumn
             // cannot expose a bubble before the next durable boundary.
             state.enqueueSend(queued)
             try {
@@ -679,9 +679,9 @@ internal class MessageGenerationController(
      * `directOnly` is mandatory here, not an optimization. Both alternatives would need the
      * conversation lock this caller already holds:
      *  - waiting on `generating` deadlocks against a manual send that is itself blocked on the
-     *    lock, because that send can only release the slot after acquiring it;
+     *  lock, because that send can only release the slot after acquiring it;
      *  - a queued send is answered by a drain that also takes the lock, so this function would
-     *    have no job to join and would have to guess an outcome it never observed.
+     *  have no job to join and would have to guess an outcome it never observed.
      * [AutomationSendOutcome.SlotBusy] lets the Loop treat the cycle as not-run instead.
      *
      * [AutomationSendOutcome.Delivered.modelMessageId] is the row this send actually created.

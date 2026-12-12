@@ -90,7 +90,7 @@ class ChatViewModel(
      * Soft delete from the card: `enabled = false`.
      *
      * The row stays so the card can keep rendering what was removed, and
-     * `MemoryPromptSection.build()`'s `filter { it.enabled }` stops injecting it from the next
+     * `MemoryPromptSection.build`'s `filter { it.enabled }` stops injecting it from the next
      * request on. The settings page keeps its own hard delete ([deleteMemory]) — "删除" there means
      * remove the row, and this method is what the card's "不再记住" means instead.
      */
@@ -241,7 +241,7 @@ class ChatViewModel(
     }
 
     /** Callback invoked when any send path (manual/queue/loop) accepts a message.
-     *  ChatApp wires this to trigger a single haptics.confirm() for all three paths. */
+     *  ChatApp wires this to trigger a single haptics.confirm for all three paths. */
     @Volatile var onSendAccepted: ((conversationId: String, messageId: String) -> Unit)? = null
 
     val currentActiveModel: StateFlow<String> get() = selectionController.currentActiveModel
@@ -502,7 +502,7 @@ class ChatViewModel(
             memoryDao = { database.memoryDao() }, profileDao = { database.userProfileDao() }, chatDao = { database.chatDao() },
         )
     }
-    /** 决定 S: video is always confirmed first; the gate runs before anything is frozen or sent. */
+    /** video is always confirmed first; the gate runs before anything is frozen or sent. */
     internal val conversationComposerSubmission by lazy {
         ConversationComposerSubmissionController(
             scope = viewModelScope,
@@ -667,7 +667,7 @@ class ChatViewModel(
     val groupConversationIds: kotlinx.coroutines.flow.Flow<List<String>> =
         database.groupDao().observeGroupIds()
 
-    /** 群聊大修: every group write goes through one writer (see [GroupSettingsWriter]). */
+    /** Group model: every group write goes through one writer (see [GroupSettingsWriter]). */
     private val groupSettings = GroupSettingsWriter(
         groupDao = { database.groupDao() },
         renameConversation = { id, name -> chatRuntime.conversationLifecycle.rename(id, name) },

@@ -83,16 +83,16 @@ internal fun imageJobActionsOrNull(): GeneratedImageJobActions? =
  * Theme rules this file must keep (§11.2):
  * - a loaded image is opaque, so it gets no material at all — only a rounded frame;
  * - the pane states never sample a liquid-glass wallpaper slice (`backdrop` / `refract` stay
- *   false): the card scrolls with the list, and per-frame slice alignment eats scroll frames;
+ *  false): the card scrolls with the list, and per-frame slice alignment eats scroll frames;
  * - every pane state carries a hairline from [glassOutlineColor], otherwise an AMOLED background
- *   swallows a surfaceVariant pane whole;
+ *  swallows a surfaceVariant pane whole;
  * - the running animation is [GeneratedImagePendingDots], which already honours the motion policy;
  * - all text goes through [MaterialTheme.typography] so a custom font keeps its proportions.
  *
  * @param imagePaths every image path of the message, so the fullscreen viewer can page.
  * @param imageIndex this segment's position inside [imagePaths].
  * @param onConfirm / [onIgnore] / [onCancel] are null when the caller owns no job (direct path);
- *   the bridge path (§10) passes them and the buttons appear.
+ *  the bridge path (§10) passes them and the buttons appear.
  */
 @Composable
 internal fun GeneratedImageCard(

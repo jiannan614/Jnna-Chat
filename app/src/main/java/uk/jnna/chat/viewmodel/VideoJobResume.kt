@@ -22,20 +22,20 @@ import uk.jnna.chat.model.ToolVideoAttachment
 import uk.jnna.chat.util.DebugLog
 
 /**
- * 决定 Q: a video job that outlived its local pass is checked once when the user comes back.
+ * a video job that outlived its local pass is checked once when the user comes back.
  *
  * The contract is deliberately narrow:
  *
  *  - **never submits**. A resume only ever polls a job id that already exists at the vendor, so it
- *    cannot spend money the user did not approve;
+ *  cannot spend money the user did not approve;
  *  - **one poll per job per entry**, no loop: this runs on the conversation-open path, and a
- *    spinner that blocks opening a conversation is worse than a card that waits for the next open;
+ *  spinner that blocks opening a conversation is worse than a card that waits for the next open;
  *  - **still rendering → leave the card exactly as it is**. Nothing is written, so the row keeps
- *    saying "still generating" instead of being flattened into a fake failure;
+ *  saying "still generating" instead of being flattened into a fake failure;
  *  - **vendor error → the card fails** with the vendor's own wording. That is the only thing that
- *    counts as a failure;
+ *  counts as a failure;
  *  - **finished → download, persist, patch the card**, through the same channel the image bridge
- *    uses, so a message that was deleted meanwhile is never resurrected.
+ *  uses, so a message that was deleted meanwhile is never resurrected.
  */
 internal class VideoJobResumer(
     private val appContext: Context,
@@ -201,7 +201,7 @@ internal class VideoJobResumer(
 }
 
 /**
- * What a resumable video card must remember (决定 Q).
+ * What a resumable video card must remember.
  *
  * It rides in the segment's `toolArgs` as a tiny JSON object instead of a new column: the fields are
  * already serializable, a row written by an older build stays readable, and adding a Room column for

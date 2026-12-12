@@ -7,7 +7,7 @@ import org.junit.Test
 import uk.jnna.chat.viewmodel.customEndpointBaseUrlCandidates
 
 /**
- * G13: the protocol picker offers the two native protocols and the endpoint resolver stops
+ * the protocol picker offers the two native protocols and the endpoint resolver stops
  * returning nothing for them.
  */
 class CustomEndpointProtocolSelectionTest {

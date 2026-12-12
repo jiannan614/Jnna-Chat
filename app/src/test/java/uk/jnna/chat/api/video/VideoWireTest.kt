@@ -8,7 +8,7 @@ import org.junit.Test
 import uk.jnna.chat.data.VendorFlavor
 
 /**
- * W6 · G15: the three dialects, as data.
+ * the three dialects, as data.
  *
  * The client is one loop; everything vendor-shaped lives here, so a field rename is a change in a
  * table that has a test rather than a hunt through the loop.

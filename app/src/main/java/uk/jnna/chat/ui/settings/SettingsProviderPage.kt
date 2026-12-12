@@ -153,7 +153,7 @@ fun SettingsProviderPage(viewModel: ChatViewModel, onBack: () -> Unit) {
                 ) {
                         SettingsGroupColumn {
                             // Cloud providers: the one built-in adapter plus every vendor preset.
-                            // One flat list (决定 V, 2026-12-09): the app ships to a global audience,
+                            // One flat list (2026-12-09): the app ships to a global audience,
                             // so splitting vendors by region told users nothing they needed and made
                             // a preset look like a different kind of thing from its neighbours. Every
                             // preset here creates the same kind of record and behaves the same way.
@@ -488,7 +488,7 @@ private fun AddCustomProviderDialog(
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                // 决定 X (2026-12-09): the protocol stays a user choice. It is a fact about the
+                //  (2026-12-09): the protocol stays a user choice. It is a fact about the
                 // endpoint — what language it speaks — not a preference, and a relay that proxies
                 // Anthropic behind a host the app cannot recognise is exactly the case where guessing
                 // wrong breaks every request with no way for the user to fix it. What is added here

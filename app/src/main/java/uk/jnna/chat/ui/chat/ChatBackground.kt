@@ -79,7 +79,7 @@ internal fun ChatBackground(
      *
      * The chat screen is the **only** publisher. Settings also draws this wallpaper behind its own
      * cards, but it must not write: the overlay enters inside a scaled graphicsLayer, and
-     * `boundsInWindow()` *includes* render transforms — so its first placement callback fires
+     * `boundsInWindow` *includes* render transforms — so its first placement callback fires
      * while the page is still at 0.92 scale and would park a shrunken wallpaper rect in the
      * shared state. Nothing rewrites it afterwards (the layout never moves), so the chat's top
      * bar and composer would keep sampling their slice from that wrong rect — the "原生→液体"

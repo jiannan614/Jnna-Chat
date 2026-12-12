@@ -15,9 +15,9 @@ import java.time.format.DateTimeFormatter
  *
  * The notice is appended per transport because the model's job differs:
  *  - a hosted **tool** (GLM/Spark) must emit a `web_search` tool call; DeepSeek's search runs on
- *    the server without any client-visible call, so it is told the opposite;
+ *  the server without any client-visible call, so it is told the opposite;
  *  - a **body switch** (Qwen/Hunyuan/ERNIE) or the **Responses** transport (MiniMax) searches on
- *    the server once the request carries the switch — the model must not deny the capability.
+ *  the server once the request carries the switch — the model must not deny the capability.
  */
 internal fun webSearchPromptNotice(flavor: VendorFlavor): String? =
     when (flavor.webSearchTransport) {
