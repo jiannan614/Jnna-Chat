@@ -102,7 +102,7 @@ internal fun TunnelEngineStatusRow(
             } else {
                 R.string.tunnel_engine_status_failed
             },
-            *(if (state.reason == TunnelFailure.UNSUPPORTED_ABI) emptyArray else arrayOf(state.reason)),
+            *(if (state.reason == TunnelFailure.UNSUPPORTED_ABI) emptyArray() else arrayOf(state.reason)),
         ) to null
     }
     SettingsItem(
