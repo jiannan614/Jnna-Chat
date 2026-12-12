@@ -114,7 +114,7 @@ internal fun DisclaimerBlock(expanded: Boolean, onToggle: () -> Unit) {
                 )
             }
         }
-        if (expanded) {
+        SettingsFade(visible = expanded) {
             Text(
                 text = stringResource(R.string.proxy_disclaimer),
                 style = MaterialTheme.typography.bodySmall,
@@ -291,6 +291,9 @@ internal fun LocalProxySection(
                     },
                 )
             }
+            // 53: rows live inside one SettingsGroup, which draws the seam between them itself; an
+            // animated container would leave that seam behind after the rows had gone. The group's
+            // own items therefore switch together, exactly as a SettingsGroup row always has.
             if (authExpanded) {
                 add {
                     ProxyValueRow(

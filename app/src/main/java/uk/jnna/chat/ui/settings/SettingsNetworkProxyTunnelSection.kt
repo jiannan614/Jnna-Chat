@@ -1,6 +1,5 @@
 package uk.jnna.chat.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -141,7 +140,7 @@ internal fun TunnelNodeCard(
                     )
                 },
             )
-            AnimatedVisibility(visible = expanded) {
+            SettingsFade(visible = expanded) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     TunnelNodeDetails(node = node)
                     TunnelNodeActions(
